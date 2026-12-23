@@ -91,7 +91,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        if (savedInstanceState == null) openRequest.value = intent?.getStringExtra(EXTRA_OPEN)
+        if (savedInstanceState == null) {
+            openRequest.value = intent?.getStringExtra(EXTRA_OPEN)
+            handleAiIntent(intent)
+        }
         setContent {
             PlanrTheme {
                 // Status/nav bar icons follow PLANR's own theme, not just the system's.
@@ -135,6 +138,7 @@ class MainActivity : ComponentActivity() {
                         OPEN_NEW_ALARM -> "alarm:0"
                         OPEN_NEW_NOTE -> "note:0"
                         OPEN_SEARCH -> PAGE_SEARCH
+                        OPEN_AI -> "$PAGE_SETTINGS:CONNECTED"
                         else -> null
                     }
                     openRequest.value = null
@@ -183,7 +187,10 @@ class MainActivity : ComponentActivity() {
                     val id = parts.getOrNull(1)?.toLongOrNull() ?: 0L
                     val shownModule = if (parts.first() == "module") id.toInt() else -1
                     when (parts.firstOrNull()) {
-                        PAGE_SETTINGS -> SettingsScreen(m, onBack = back, onOpenAbout = { page = PAGE_ABOUT })
+                        PAGE_SETTINGS -> SettingsScreen(
+                            m, onBack = back, onOpenAbout = { page = PAGE_ABOUT },
+                            initialPage = parts.getOrNull(1),
+                        )
                         PAGE_ABOUT -> AboutScreen(m, onBack = back)
                         PAGE_SEARCH -> SearchScreen(
                             m, onBack = back,
@@ -249,6 +256,32 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         intent.getStringExtra(EXTRA_OPEN)?.let { openRequest.value = it }
+        handleAiIntent(intent)
+    }
+
+    /**
+     * CONECTR opened PLANR from an AI suggestion's notification: Accept applies
+     * it here (see [com.exosynk.planr.connect.PlanrAi.acceptFromNotification]);
+     * a plain tap shows the suggestions in Settings → Connected apps.
+     */
+    private fun handleAiIntent(intent: android.content.Intent?) {
+        intent ?: return
+        val ai = com.exosynk.planr.connect.PlanrAi
+        val id = intent.getStringExtra(ai.EXTRA_ACCEPT)
+        val token = intent.getStringExtra(ai.EXTRA_TOKEN)
+        val open = intent.getBooleanExtra(ai.EXTRA_OPEN, false)
+        intent.removeExtra(ai.EXTRA_ACCEPT)
+        intent.removeExtra(ai.EXTRA_TOKEN)
+        intent.removeExtra(ai.EXTRA_OPEN)
+        if (id != null && token != null) {
+            PlanrApp.instance.appScope.launch {
+                val message = runCatching { ai.acceptFromNotification(applicationContext, id, token) }.getOrNull()
+                if (message != null) com.exosynk.planr.ui.components.Snack.show(message)
+                else openRequest.value = OPEN_AI
+            }
+        } else if (open) {
+            openRequest.value = OPEN_AI
+        }
     }
 
     override fun onResume() {
@@ -285,6 +318,7 @@ class MainActivity : ComponentActivity() {
         const val OPEN_REMINDERS = "reminders"
         const val OPEN_NOTES = "notes"
         const val OPEN_ROUTINES = "routines"
+        const val OPEN_AI = "ai-suggestions"
 
         private const val PAGE_SETTINGS = "settings"
         private const val PAGE_INSIGHTS = "insights"
