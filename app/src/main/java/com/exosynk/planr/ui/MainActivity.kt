@@ -264,6 +264,7 @@ class MainActivity : ComponentActivity() {
             runCatching { com.exosynk.planr.connect.ConectrInbox.check(applicationContext) }
                 .getOrNull()?.let { com.exosynk.planr.ui.components.Snack.show("Brought in PLANR data from ${it.deviceName}") }
         }
+        PlanrApp.instance.appScope.launch { runCatching { com.exosynk.planr.connect.PlanrAi.onOpen(applicationContext) } }
         if (PlanrApp.instance.settings.current.xpencDues) {
             com.exosynk.planr.connect.XpencDues.watch(applicationContext)
             PlanrApp.instance.appScope.launch { runCatching { com.exosynk.planr.connect.XpencDues.sync(applicationContext) } }

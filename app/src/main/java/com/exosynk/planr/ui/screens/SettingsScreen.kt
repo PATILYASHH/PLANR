@@ -46,6 +46,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -726,7 +727,86 @@ private fun ConnectedAppsPage(resumeTick: Int) {
             )
         }
     }
+    Gap(16.dp)
+    AiSection(ready, resumeTick)
+}
 
+/**
+ * "Share with AI through CONECTR": the switch, and what AI apps suggested,
+ * each to accept or reject. See [com.exosynk.planr.connect.PlanrAi].
+ */
+@Composable
+private fun AiSection(ready: Boolean, resumeTick: Int) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val ai = com.exosynk.planr.connect.PlanrAi
+    val stored by ai.on.collectAsState()
+    val on = stored ?: ai.isOn(context)
+    val waiting by ai.suggestions.collectAsState()
+    var busy by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(resumeTick, on) {
+        if (on) withContext(Dispatchers.IO) { runCatching { ai.onOpen(context) } }
+    }
+
+    SectionCard {
+        ToggleRow(
+            "Share with AI through CONECTR",
+            "AI apps you connect to CONECTR, like Claude or ChatGPT, can read your lists, reminders and notes, " +
+                "and suggest new ones. Nothing changes here until you accept it.",
+            on,
+            enabled = ready || on,
+        ) { value ->
+            scope.launch(Dispatchers.IO) { runCatching { ai.setOn(context, value) } }
+        }
+        if (on) {
+            Gap(8.dp)
+            Text(
+                if (waiting.isEmpty()) {
+                    "No suggestions waiting. Ask Claude or another AI app connected to CONECTR to add a reminder " +
+                        "or a note; it shows up here."
+                } else {
+                    "${waiting.size} ${if (waiting.size == 1) "suggestion" else "suggestions"} waiting"
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            waiting.forEach { s ->
+                Gap(12.dp)
+                Text(s.summary, style = MaterialTheme.typography.titleSmall)
+                if (!s.supported) {
+                    Text(
+                        "PLANR can't do this one yet.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    TextButton(enabled = busy == null, onClick = {
+                        busy = s.id
+                        scope.launch {
+                            withContext(Dispatchers.IO) { runCatching { ai.reject(context, s) } }
+                            busy = null
+                        }
+                    }) { Text("Reject") }
+                    FilledTonalButton(enabled = busy == null && s.supported, onClick = {
+                        busy = s.id
+                        scope.launch {
+                            val error = withContext(Dispatchers.IO) {
+                                runCatching { ai.accept(context, s) }.getOrElse { it.message ?: "Something went wrong" }
+                            }
+                            busy = null
+                            Toast.makeText(
+                                context,
+                                if (error == null) "Added" else "Couldn't add it: $error",
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        }
+                    }) { Text("Accept") }
+                }
+            }
+        }
+    }
 }
 
 private data class LabsApp(val name: String, val blurb: String, val tag: String)

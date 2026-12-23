@@ -72,6 +72,7 @@ class PlanrApp : Application() {
         appScope.launch { rescheduleEverything(this@PlanrApp) }
         watchChanges()
         if (settings.current.xpencDues) com.exosynk.planr.connect.XpencDues.watch(this)
+        if (com.exosynk.planr.connect.PlanrAi.isOn(this)) com.exosynk.planr.connect.PlanrAi.watch(this)
     }
 
     /** Upgrading from v0.2: give credit for Off-Grid sessions completed before XP existed. */
@@ -117,7 +118,11 @@ class PlanrApp : Application() {
             }
         }
         appScope.launch {
-            changes.debounce(30_000).collect { runCatching { com.exosynk.planr.data.AutoBackup.runIfDue(this@PlanrApp) } }
+            changes.debounce(30_000).collect {
+                runCatching { com.exosynk.planr.data.AutoBackup.runIfDue(this@PlanrApp) }
+                // What AI apps may read, when the user turned that on.
+                runCatching { com.exosynk.planr.connect.PlanrAi.publish(this@PlanrApp) }
+            }
         }
     }
 
