@@ -64,6 +64,22 @@ class SmartParserTest {
         assertEquals("Pay rent", r.title)
     }
 
+    @Test fun firstWeekdayOfNextMonthKeepsContactAndTime() {
+        val now = LocalDateTime.of(2026, 12, 8, 21, 36)
+        val r = p("call Parth on the first Monday of next month at 9am", now)
+        assertEquals(LocalDateTime.of(2027, 1, 4, 9, 0), r.at)
+        assertEquals("Call Parth", r.title)
+        assertEquals(ContactIntent(ContactAction.CALL, "Parth"), r.contact)
+    }
+
+    @Test fun firstWeekdayOfNextMonthWithoutTimeIsAllDay() {
+        val now = LocalDateTime.of(2026, 12, 8, 21, 36)
+        val r = p("pay rent first Friday of next month", now)
+        assertEquals(LocalDateTime.of(2027, 1, 1, 0, 0), r.at)
+        assertEquals("Pay rent", r.title)
+        assertTrue(r.allDay)
+    }
+
     @Test fun datesWithMonths() {
         assertEquals(LocalDateTime.of(2026, 12, 25, 10, 0), p("gift shopping 25th december 10am").at)
         assertEquals(LocalDateTime.of(2027, 3, 1, 0, 0), p("renew passport march 1st").at.let { it })

@@ -126,6 +126,12 @@ object SmartParser {
             cut(Regex("\\btoday\\b", opt)) != null -> date = today
         }
         if (date == null) {
+            cut(Regex("\\b(?:on )?(?:the )?first $WEEKDAY of next month\\b", opt))?.let { m ->
+                val dow = WEEKDAYS[m.groupValues[1].take(3).lowercase()]!!
+                date = today.plusMonths(1).with(TemporalAdjusters.firstInMonth(dow))
+            }
+        }
+        if (date == null) {
             cut(Regex("\\b(on |this |next |coming )?$WEEKDAY\\b", opt))?.let { m ->
                 val dow = WEEKDAYS[m.groupValues[2].take(3).lowercase()]!!
                 val isThis = m.groupValues[1].trim().equals("this", true)
