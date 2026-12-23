@@ -108,6 +108,51 @@ object Conectr {
         null
     }
 
+    // ── Share with AI (PlanrAi.kt) ───────────────────────────────────────────
+
+    /**
+     * Hands CONECTR the `planr-ai` snapshot; null means PLANR stopped sharing,
+     * so CONECTR deletes its copy. False when CONECTR isn't there or is too
+     * old to know it. Blocking IPC.
+     */
+    fun sendAiSnapshot(context: Context, json: String?): Boolean = callOk(context, "aiSnapshot", json)
+
+    /** The AI apps' suggestions CONECTR holds for PLANR (`requests.json`), or null. Blocking IPC. */
+    fun aiRequests(context: Context): String? {
+        if (status(context) != Status.OK) return null
+        return try {
+            context.contentResolver.call(URI, "aiRequests", null, null)?.getString("json")
+        } catch (e: RuntimeException) {
+            null
+        }
+    }
+
+    /** What the user did with suggestion [id]: applied, rejected or failed. Blocking IPC. */
+    fun aiAnswer(context: Context, id: String, status: String, result: String?): Boolean {
+        if (status(context) != Status.OK) return false
+        return try {
+            val extras = android.os.Bundle().apply {
+                putString("status", status)
+                if (result != null) putString("result", result)
+            }
+            context.contentResolver.call(URI, "aiAnswer", id, extras)?.getBoolean("ok") ?: false
+        } catch (e: RuntimeException) {
+            false
+        }
+    }
+
+    /** Asks CONECTR for a fresh round with the server. Blocking IPC. */
+    fun aiSync(context: Context): Boolean = callOk(context, "aiSync", null)
+
+    private fun callOk(context: Context, method: String, arg: String?): Boolean {
+        if (status(context) != Status.OK) return false
+        return try {
+            context.contentResolver.call(URI, method, arg, null)?.getBoolean("ok") ?: false
+        } catch (e: RuntimeException) {
+            false
+        }
+    }
+
     /** Opens CONECTR, or its download page when it isn't installed. */
     fun open(context: Context) {
         val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE)

@@ -2,6 +2,9 @@
 
 All notable changes to PLANR. Full notes for each release are in [release-notes/](release-notes/) and on the [Releases](https://github.com/PATILYASHH/PLANR/releases) page.
 
+## 0.8.0 (2026-12-23)
+- **Share with AI through CONECTR** (Settings → Connected apps, off by default): AI apps you connect to CONECTR can read your lists, reminders and notes and suggest new ones. Nothing goes in until you accept it.
+
 ## 0.7.1 (2026-12-23)
 - XPENC dues now include loan EMIs: Auto-pay into a loan reads "Home loan EMI", a loan with no Auto rule gets "Pay Car loan EMI" monthly; goal auto-saves read "Save for Trip".
 - XPENC dues as reminders is on by default (off still sticks).
