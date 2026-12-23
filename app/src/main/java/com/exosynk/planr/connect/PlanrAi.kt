@@ -275,9 +275,10 @@ object PlanrAi {
     suspend fun accept(context: Context, s: Suggestion): String? {
         val db = PlanrApp.instance.db
         val lists = db.reminderCategoryDao().getAll().map { it.id }.toSet()
+        val reminders = db.reminderDao().getAll().associateBy { it.id }
         val error = try {
             val result = JSONObject()
-            when (val change = plan(s, { db.reminderDao().get(it) }, { it in lists }, System.currentTimeMillis())) {
+            when (val change = plan(s, { reminders[it] }, { it in lists }, System.currentTimeMillis())) {
                 is Change.AddReminder -> result.put("reminderId", Reminders.save(context, change.reminder))
                 is Change.Complete -> Reminders.complete(context, change.id).also { result.put("reminderId", change.id) }
                 is Change.Update -> result.put("reminderId", Reminders.save(context, change.reminder))
