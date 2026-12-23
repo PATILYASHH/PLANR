@@ -85,9 +85,15 @@ private val dayLetters = listOf("M", "T", "W", "T", "F", "S", "S")
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
-fun SettingsScreen(modifier: Modifier, onBack: () -> Unit, onOpenAbout: () -> Unit = {}) {
+fun SettingsScreen(
+    modifier: Modifier,
+    onBack: () -> Unit,
+    onOpenAbout: () -> Unit = {},
+    /** A [SettingsPage] name to open on, e.g. CONNECTED for AI suggestions. */
+    initialPage: String? = null,
+) {
     // Settings is a menu of modules, each its own page (like XPENC's), so no page is a wall of switches.
-    var pageName by rememberSaveable { mutableStateOf<String?>(null) }
+    var pageName by rememberSaveable { mutableStateOf(initialPage) }
     val page = pageName?.let { n -> SettingsPage.entries.firstOrNull { it.name == n } }
     val back: () -> Unit = {
         if (page != null) {

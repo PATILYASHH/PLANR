@@ -2,6 +2,9 @@
 
 All notable changes to PLANR. Full notes for each release are in [release-notes/](release-notes/) and on the [Releases](https://github.com/PATILYASHH/PLANR/releases) page.
 
+## 0.8.1 (2026-12-23)
+- Accept AI suggestions straight from CONECTR's notification; a tap on it opens them in Settings → Connected apps.
+
 ## 0.8.0 (2026-12-23)
 - **Share with AI through CONECTR** (Settings → Connected apps, off by default): AI apps you connect to CONECTR can read your lists, reminders and notes and suggest new ones. Nothing goes in until you accept it.
 

@@ -141,6 +141,21 @@ object Conectr {
         }
     }
 
+    /**
+     * True when CONECTR issued [token] for accepting suggestion [id] (once, for
+     * a few minutes): the user really tapped Accept on its notification. Blocking IPC.
+     */
+    fun aiConfirmAccept(context: Context, id: String, token: String): Boolean {
+        if (status(context) != Status.OK) return false
+        return try {
+            context.contentResolver.call(
+                URI, "aiConfirmAccept", id, android.os.Bundle().apply { putString("token", token) },
+            )?.getBoolean("ok") ?: false
+        } catch (e: RuntimeException) {
+            false
+        }
+    }
+
     /** Asks CONECTR for a fresh round with the server. Blocking IPC. */
     fun aiSync(context: Context): Boolean = callOk(context, "aiSync", null)
 

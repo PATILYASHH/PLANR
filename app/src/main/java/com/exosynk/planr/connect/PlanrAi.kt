@@ -308,6 +308,29 @@ object PlanrAi {
         _suggestions.value = _suggestions.value.filterNot { it.id == id }
     }
 
+    // ── From CONECTR's notification ─────────────────────────────────────────
+
+    /** Extras CONECTR puts on PLANR's launch intent (its MainActivity). */
+    const val EXTRA_ACCEPT = "com.yash.xpenc.conectr.extra.AI_ACCEPT"
+    const val EXTRA_TOKEN = "com.yash.xpenc.conectr.extra.AI_TOKEN"
+    const val EXTRA_OPEN = "com.yash.xpenc.conectr.extra.AI_OPEN"
+
+    /**
+     * Accept tapped on CONECTR's notification: applies suggestion [id] once
+     * CONECTR confirms [token] (so no other app can accept one by launching
+     * PLANR). Returns what to tell the user, or null when the token wasn't
+     * CONECTR's. Blocking IPC.
+     */
+    suspend fun acceptFromNotification(context: Context, id: String, token: String): String? {
+        if (!Conectr.aiConfirmAccept(context, id, token)) return null
+        if (!isOn(context)) return "Turn on Share with AI in Settings → Connected apps first"
+        refresh(context)
+        val s = suggestions.value.firstOrNull { it.id == id } ?: return "That suggestion was already answered"
+        if (!s.supported) return "PLANR can't do this one yet"
+        val error = accept(context, s)
+        return if (error == null) "Added: ${s.summary}" else "Couldn't add it: $error"
+    }
+
     // ── Keeping in step ─────────────────────────────────────────────────────
 
     private var observer: ContentObserver? = null
