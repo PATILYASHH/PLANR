@@ -315,20 +315,25 @@ object PlanrAi {
     const val EXTRA_TOKEN = "com.yash.xpenc.conectr.extra.AI_TOKEN"
     const val EXTRA_OPEN = "com.yash.xpenc.conectr.extra.AI_OPEN"
 
+    /** What an Accept from CONECTR's notification came to. */
+    data class AcceptOutcome(val message: String, val applied: Boolean)
+
     /**
      * Accept tapped on CONECTR's notification: applies suggestion [id] once
      * CONECTR confirms [token] (so no other app can accept one by launching
      * PLANR). Returns what to tell the user, or null when the token wasn't
      * CONECTR's. Blocking IPC.
      */
-    suspend fun acceptFromNotification(context: Context, id: String, token: String): String? {
+    suspend fun acceptFromNotification(context: Context, id: String, token: String): AcceptOutcome? {
         if (!Conectr.aiConfirmAccept(context, id, token)) return null
-        if (!isOn(context)) return "Turn on Share with AI in Settings → Connected apps first"
+        if (!isOn(context)) return AcceptOutcome("Turn on Share with AI in Settings → Connected apps first", false)
         refresh(context)
-        val s = suggestions.value.firstOrNull { it.id == id } ?: return "That suggestion was already answered"
-        if (!s.supported) return "PLANR can't do this one yet"
+        val s = suggestions.value.firstOrNull { it.id == id }
+            ?: return AcceptOutcome("PLANR couldn't find that suggestion in CONECTR's list", false)
+        if (!s.supported) return AcceptOutcome("PLANR can't do this one yet", false)
         val error = accept(context, s)
-        return if (error == null) "Added: ${s.summary}" else "Couldn't add it: $error"
+        return if (error == null) AcceptOutcome("Added: ${s.summary}", true)
+        else AcceptOutcome("Couldn't add it: $error", false)
     }
 
     // ── Keeping in step ─────────────────────────────────────────────────────

@@ -18,17 +18,23 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /** A short message at the bottom of the screen, optionally with one action (e.g. Undo). */
 data class SnackMessage(val text: String, val action: String? = null, val onAction: (() -> Unit)? = null)
 
 /** App-wide snackbar: call [show] from anywhere; MainActivity displays it. */
 object Snack {
-    val messages = MutableSharedFlow<SnackMessage>(extraBufferCapacity = 8)
+    // A channel, not a SharedFlow: a message shown before MainActivity's
+    // screen collects (PLANR just opened, say from CONECTR's notification)
+    // waits for it instead of being dropped.
+    private val channel = Channel<SnackMessage>(capacity = 8, onBufferOverflow = kotlinx.coroutines.channels.BufferOverflow.DROP_OLDEST)
+    val messages: Flow<SnackMessage> = channel.receiveAsFlow()
 
     fun show(text: String, action: String? = null, onAction: (() -> Unit)? = null) {
-        messages.tryEmit(SnackMessage(text, action, onAction))
+        channel.trySend(SnackMessage(text, action, onAction))
     }
 }
 

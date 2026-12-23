@@ -275,9 +275,11 @@ class MainActivity : ComponentActivity() {
         intent.removeExtra(ai.EXTRA_OPEN)
         if (id != null && token != null) {
             PlanrApp.instance.appScope.launch {
-                val message = runCatching { ai.acceptFromNotification(applicationContext, id, token) }.getOrNull()
-                if (message != null) com.exosynk.planr.ui.components.Snack.show(message)
-                else openRequest.value = OPEN_AI
+                val outcome = runCatching { ai.acceptFromNotification(applicationContext, id, token) }
+                    .getOrElse { e -> com.exosynk.planr.connect.PlanrAi.AcceptOutcome("Couldn't accept it: ${e.message ?: e.javaClass.simpleName}", false) }
+                outcome?.let { com.exosynk.planr.ui.components.Snack.show(it.message) }
+                // Anything short of applied: show the suggestions, where it can be answered by hand.
+                if (outcome?.applied != true) openRequest.value = OPEN_AI
             }
         } else if (open) {
             openRequest.value = OPEN_AI
