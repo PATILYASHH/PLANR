@@ -51,7 +51,7 @@ object PlanrAi {
     val ACTIONS = setOf("add_reminder", "complete_reminder", "update_reminder", "add_note")
 
     private const val PREFS = "planr_ai"
-    private val AI_URI: Uri = Uri.parse("content://${Conectr.AUTHORITY}/ai")
+    private val AI_URI: Uri by lazy { Uri.parse("content://${Conectr.AUTHORITY}/ai") }
 
     // ── The switch ──────────────────────────────────────────────────────────
 
