@@ -2,6 +2,9 @@
 
 All notable changes to PLANR. Full notes for each release are in [release-notes/](release-notes/) and on the [Releases](https://github.com/PATILYASHH/PLANR/releases) page.
 
+## 0.8.2 (2026-12-24)
+- AI suggestions from CONECTR go in once, even if CONECTR missed your answer; missed answers are sent again when PLANR opens, and a suggestion PLANR can't save is reported as failed.
+
 ## 0.8.1 (2026-12-23)
 - Accept AI suggestions straight from CONECTR's notification; a tap on it opens them in Settings → Connected apps.
 
