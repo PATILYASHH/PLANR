@@ -179,9 +179,41 @@ object PlanrAi {
     /** What's waiting, as last read from CONECTR, minus what's been answered here. */
     val suggestions: StateFlow<List<Suggestion>> = _suggestions
 
-    /** Reads CONECTR's list again. Blocking IPC. */
+    /** Reads CONECTR's list again, minus what this phone already answered. Blocking IPC. */
     fun refresh(context: Context) {
-        _suggestions.value = if (isOn(context)) parseSuggestions(Conectr.aiRequests(context)) else emptyList()
+        _suggestions.value = if (isOn(context)) {
+            val answered = answers(context).answered()
+            parseSuggestions(Conectr.aiRequests(context)).filterNot { it.id in answered }
+        } else {
+            emptyList()
+        }
+    }
+
+    // ── Answers ─────────────────────────────────────────────────────────────
+
+    private fun answers(context: Context): AiAnswers {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        return AiAnswers(
+            read = { prefs.getString("answers", null) },
+            write = { prefs.edit(commit = true) { putString("answers", it) } },
+        )
+    }
+
+    /** Guards the answers list, and the suggestions being answered right now (a double tap, two screens). */
+    private val answerLock = Any()
+    private val answering = mutableSetOf<String>()
+
+    private fun remember(context: Context, answer: AiAnswers.Answer) =
+        synchronized(answerLock) { answers(context).remember(answer) }
+
+    /** Hands CONECTR every answer it hasn't taken yet; the rest go on the next open. Blocking IPC. */
+    fun deliverAnswers(context: Context) {
+        val waiting = synchronized(answerLock) { answers(context).undelivered() }
+        for (a in waiting) {
+            // Still being applied: its real answer follows.
+            if (a.result?.contains(AiAnswers.INTERRUPTED) == true && synchronized(answerLock) { a.id in answering }) continue
+            if (Conectr.aiAnswer(context, a.id, a.status, a.result)) remember(context, a.asDelivered)
+        }
     }
 
     /** Why a suggestion can't be applied as it stands. */
@@ -271,37 +303,65 @@ object PlanrAi {
         }
     }
 
-    /** Applies [s] and tells CONECTR. Returns the error to show, or null when it went in. Blocking IPC. */
+    /**
+     * Applies [s] and tells CONECTR. Returns the error to show, or null when
+     * it went in. Once per suggestion, whatever CONECTR still lists: the
+     * answer is written down before PLANR changes anything, so not even
+     * closing PLANR halfway can add it twice. Blocking IPC.
+     */
     suspend fun accept(context: Context, s: Suggestion): String? {
-        val db = PlanrApp.instance.db
-        val lists = db.reminderCategoryDao().getAll().map { it.id }.toSet()
-        val reminders = db.reminderDao().getAll().associateBy { it.id }
-        val error = try {
-            val result = JSONObject()
-            when (val change = plan(s, { reminders[it] }, { it in lists }, System.currentTimeMillis())) {
-                is Change.AddReminder -> result.put("reminderId", Reminders.save(context, change.reminder))
-                is Change.Complete -> Reminders.complete(context, change.id).also { result.put("reminderId", change.id) }
-                is Change.Update -> result.put("reminderId", Reminders.save(context, change.reminder))
-                is Change.AddNote -> {
-                    result.put("noteId", db.noteDao().upsert(change.note))
-                    PlanrWidget.refresh(context)
-                }
-            }
-            Conectr.aiAnswer(context, s.id, "applied", result.toString())
-            null
-        } catch (e: ApplyException) {
-            Conectr.aiAnswer(context, s.id, "failed", JSONObject().put("error", e.message).toString())
-            e.message
+        synchronized(answerLock) {
+            if (s.id in answers(context).answered() || !answering.add(s.id)) return "Already answered"
         }
-        answered(s.id)
-        publish(context)
-        return error
+        try {
+            remember(context, AiAnswers.Answer(s.id, "failed", failure(AiAnswers.INTERRUPTED)))
+            val db = PlanrApp.instance.db
+            var error: String? = null
+            val answer = try {
+                val lists = db.reminderCategoryDao().getAll().map { it.id }.toSet()
+                val reminders = db.reminderDao().getAll().associateBy { it.id }
+                val result = JSONObject()
+                when (val change = plan(s, { reminders[it] }, { it in lists }, System.currentTimeMillis())) {
+                    is Change.AddReminder -> result.put("reminderId", Reminders.save(context, change.reminder))
+                    is Change.Complete -> Reminders.complete(context, change.id).also { result.put("reminderId", change.id) }
+                    is Change.Update -> result.put("reminderId", Reminders.save(context, change.reminder))
+                    is Change.AddNote -> {
+                        result.put("noteId", db.noteDao().upsert(change.note))
+                        PlanrWidget.refresh(context)
+                    }
+                }
+                AiAnswers.Answer(s.id, "applied", result.toString())
+            } catch (e: ApplyException) {
+                error = e.message
+                AiAnswers.Answer(s.id, "failed", failure(e.message ?: "PLANR refused it"))
+            } catch (e: Exception) {
+                // PLANR's own storage failing: say so to the AI app too, not just here.
+                if (e is kotlinx.coroutines.CancellationException) throw e
+                error = "Something went wrong"
+                AiAnswers.Answer(s.id, "failed", failure("PLANR could not save it"))
+            }
+            remember(context, answer)
+            answered(s.id)
+            synchronized(answerLock) { answering.remove(s.id) }
+            deliverAnswers(context)
+            if (error == null) publish(context)
+            return error
+        } finally {
+            synchronized(answerLock) { answering.remove(s.id) }
+        }
     }
+
+    private fun failure(message: String) = JSONObject().put("error", message).toString()
 
     /** Turns [s] down. Blocking IPC. */
     fun reject(context: Context, s: Suggestion) {
-        Conectr.aiAnswer(context, s.id, "rejected", null)
+        synchronized(answerLock) {
+            if (s.id in answering) return
+            val all = answers(context)
+            if (s.id !in all.answered()) all.remember(AiAnswers.Answer(s.id, "rejected"))
+        }
         answered(s.id)
+        deliverAnswers(context)
     }
 
     private fun answered(id: String) {
@@ -348,10 +408,11 @@ object PlanrAi {
             .onSuccess { observer = o }
     }
 
-    /** PLANR opened: a fresh snapshot, a fresh round of suggestions. */
+    /** PLANR opened: answers CONECTR missed, a fresh snapshot, a fresh round of suggestions. */
     suspend fun onOpen(context: Context) {
         if (!isOn(context)) return
         watch(context)
+        deliverAnswers(context)
         publish(context)
         Conectr.aiSync(context)
         refresh(context)
