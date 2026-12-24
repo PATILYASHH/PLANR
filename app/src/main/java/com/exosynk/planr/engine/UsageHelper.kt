@@ -49,34 +49,30 @@ class UsageHelper(private val context: Context) {
     }
 
     /**
-     * Sums foreground time from raw RESUMED/PAUSED events in [start, end). An app
-     * already in front at [start] is counted from [start]; one still in front at
-     * [end] is counted up to [end].
+     * Foreground time per package in [start, end), from raw usage events. The maths
+     * lives in [ForegroundTime]; this only reads and translates the events.
      */
     private fun usageBetween(start: Long, end: Long): Map<String, Long> {
-        val totals = HashMap<String, Long>()
-        val resumedAt = HashMap<String, Long>()
-        val events = runCatching { usm.queryEvents(start, end) }.getOrNull() ?: return emptyMap()
+        val raw = runCatching { usm.queryEvents(start, end) }.getOrNull() ?: return emptyMap()
+        val events = ArrayList<UsageEvent>()
         val e = UsageEvents.Event()
-        val seen = HashSet<String>()
-        while (events.hasNextEvent()) {
-            events.getNextEvent(e)
-            val pkg = e.packageName ?: continue
-            when (e.eventType) {
-                UsageEvents.Event.ACTIVITY_RESUMED -> resumedAt[pkg] = e.timeStamp
-                UsageEvents.Event.ACTIVITY_PAUSED,
-                UsageEvents.Event.ACTIVITY_STOPPED -> {
-                    // A pause with no resume in range: the app was already open at [start].
-                    val began = resumedAt.remove(pkg)
-                        ?: if (pkg !in seen && e.eventType == UsageEvents.Event.ACTIVITY_PAUSED) start
-                        else null
-                    if (began != null) totals[pkg] = (totals[pkg] ?: 0L) + (e.timeStamp - began)
-                }
+        while (raw.hasNextEvent()) {
+            raw.getNextEvent(e)
+            val type = when (e.eventType) {
+                UsageEvents.Event.ACTIVITY_RESUMED -> UsageEvent.Type.RESUMED
+                UsageEvents.Event.ACTIVITY_PAUSED -> UsageEvent.Type.PAUSED
+                UsageEvents.Event.ACTIVITY_STOPPED -> UsageEvent.Type.STOPPED
+                UsageEvents.Event.SCREEN_INTERACTIVE -> UsageEvent.Type.SCREEN_ON
+                UsageEvents.Event.SCREEN_NON_INTERACTIVE -> UsageEvent.Type.SCREEN_OFF
+                UsageEvents.Event.KEYGUARD_SHOWN -> UsageEvent.Type.KEYGUARD_SHOWN
+                UsageEvents.Event.KEYGUARD_HIDDEN -> UsageEvent.Type.KEYGUARD_HIDDEN
+                UsageEvents.Event.DEVICE_SHUTDOWN -> UsageEvent.Type.SHUTDOWN
+                UsageEvents.Event.DEVICE_STARTUP -> UsageEvent.Type.STARTUP
+                else -> continue
             }
-            seen += pkg
+            events += UsageEvent(type, e.timeStamp, e.packageName, e.className)
         }
-        // Apps still in the foreground at the end of the range
-        resumedAt.forEach { (pkg, began) -> totals[pkg] = (totals[pkg] ?: 0L) + (end - began) }
+        val totals = HashMap(ForegroundTime.totals(events, start, end))
         totals.remove(context.packageName)
         return totals
     }
