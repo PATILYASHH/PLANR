@@ -29,16 +29,18 @@ class TimeText(val is24Hour: Boolean, val locale: Locale = Locale.getDefault()) 
         else -> d.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", locale))
     }
 
-    /** "Tomorrow at 18:00", "Today, all day". */
-    fun at(at: LocalDateTime, allDay: Boolean, now: LocalDateTime): String {
-        val day = day(at.toLocalDate(), now.toLocalDate())
+    /** "Tomorrow at 18:00", "Today, all day"; [inSentence] "tomorrow at 18:00". */
+    fun at(at: LocalDateTime, allDay: Boolean, now: LocalDateTime, inSentence: Boolean = false): String {
+        val date = at.toLocalDate()
+        val today = now.toLocalDate()
+        val day = day(date, today).let { if (inSentence && date in today.minusDays(1)..today.plusDays(1)) it.lowercase() else it }
         return if (allDay) "$day, all day" else "$day at ${time(at.toLocalTime())}"
     }
 
     /** A saved day mask in words: "Mon to Fri", "Mon, Wed". */
-    fun days(mask: Int): String = when (mask) {
-        0 -> "Once"
-        EVERY_DAY -> "Every day"
+    fun days(mask: Int, inSentence: Boolean = false): String = when (mask) {
+        0 -> if (inSentence) "once" else "Once"
+        EVERY_DAY -> if (inSentence) "every day" else "Every day"
         WEEKDAYS -> "${short(DayOfWeek.MONDAY)} to ${short(DayOfWeek.FRIDAY)}"
         WEEKEND -> "${short(DayOfWeek.SATURDAY)} and ${short(DayOfWeek.SUNDAY)}"
         else -> DayOfWeek.entries.filter { mask and dayBit(it) != 0 }.joinToString(", ") { short(it) }

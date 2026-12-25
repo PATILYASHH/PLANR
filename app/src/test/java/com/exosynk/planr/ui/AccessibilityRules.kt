@@ -56,7 +56,9 @@ private fun SemanticsNode.cutOffWords(): List<String> {
     return drawn.flatMap { t ->
         val lines = 0 until t.lineCount
         val words = t.layoutInput.text
-        val tooWide = lines.any { t.isLineEllipsized(it) || t.getLineRight(it) - t.getLineLeft(it) > t.size.width + 1 }
+        // What was typed into a field that doesn't grow is as wide as it wants to be, and mostly out of sight.
+        val outOfSight = config.contains(SemanticsActions.SetText) && t.size.width > size.width
+        val tooWide = outOfSight || lines.any { t.isLineEllipsized(it) || t.getLineRight(it) - t.getLineLeft(it) > t.size.width + 1 }
         val tooHigh = t.multiParagraph.didExceedMaxLines || t.multiParagraph.height > t.size.height + 1
         val broken = lines.map(t::getLineEnd).any { it in 1 until words.length && words[it - 1].isLetterOrDigit() && words[it].isLetterOrDigit() }
         listOfNotNull("\"$words\" is cut off".takeIf { tooWide || tooHigh }, "\"$words\" is broken in the middle of a word".takeIf { broken })

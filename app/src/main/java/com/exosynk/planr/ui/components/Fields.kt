@@ -26,6 +26,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.dp
@@ -35,7 +36,7 @@ import com.exosynk.planr.ui.theme.PlanrTheme
 /**
  * A text field with its name above it, which stays when something is typed.
  *
- * @param lines how many to show at first; more than one makes it grow with the text.
+ * @param lines how many to show at first. It grows with what is typed; at 1 that stays free of line breaks.
  * @param error what is wrong with what was typed, in words.
  */
 @Composable
@@ -67,14 +68,14 @@ fun PlanrField(
     BasicTextField(
         value = shown,
         onValueChange = {
-            typed = it
-            if (it.text != value) onValueChange(it.text)
+            // Same length, so the cursor stays where it is.
+            typed = if (lines == 1) it.copy(text = it.text.replace('\n', ' ')) else it
+            if (typed.text != value) onValueChange(typed.text)
         },
         modifier = modifier.fillMaxWidth().semantics { if (error != null) error(error) },
         textStyle = style,
-        singleLine = lines == 1,
         minLines = lines,
-        keyboardOptions = keyboard,
+        keyboardOptions = if (lines == 1 && keyboard.imeAction == ImeAction.Unspecified) keyboard.copy(imeAction = ImeAction.Next) else keyboard,
         keyboardActions = actions,
         interactionSource = touch,
         cursorBrush = SolidColor(look.link),

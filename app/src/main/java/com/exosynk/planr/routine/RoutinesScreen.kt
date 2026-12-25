@@ -6,14 +6,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -38,15 +35,15 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.toastOnMain
 import com.exosynk.planr.ui.components.Gap
-import com.exosynk.planr.ui.components.ModuleHeader
+import com.exosynk.planr.ui.components.withMargins
 import com.exosynk.planr.ui.components.SectionCard
 import com.exosynk.planr.ui.theme.Success
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-fun RoutinesScreen(modifier: Modifier, onEdit: (Long) -> Unit, onBack: (() -> Unit)? = null) {
-    if (onBack != null) androidx.activity.compose.BackHandler(onBack = onBack)
+fun RoutinesScreen(room: PaddingValues, top: @Composable () -> Unit, open: (String) -> Unit) {
+    val onEdit = { id: Long -> open("routine:$id") }
     val app = PlanrApp.instance
     val context = LocalContext.current
     val routines by app.db.routineDao().observeAll().collectAsState(initial = emptyList())
@@ -68,18 +65,13 @@ fun RoutinesScreen(modifier: Modifier, onEdit: (Long) -> Unit, onBack: (() -> Un
     )
     val templates = Routines.templates().filter { t -> routines.none { it.name == t.name } }
 
-    Box(modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(20.dp, 24.dp, 20.dp, 96.dp),
+            contentPadding = room.withMargins(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
-                if (onBack != null) {
-                    androidx.compose.material3.IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
-                    }
-                }
-                ModuleHeader("Routines", "If this happens, then PLANR does that, and can undo it afterwards.")
+                top()
                 val running = routines.filter { it.id in active }
                 if (running.isNotEmpty()) {
                     Gap(8.dp)
@@ -154,11 +146,5 @@ fun RoutinesScreen(modifier: Modifier, onEdit: (Long) -> Unit, onBack: (() -> Un
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { onEdit(0L) },
-            icon = { Icon(Icons.Default.Add, null) },
-            text = { Text("New routine") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-        )
     }
 }

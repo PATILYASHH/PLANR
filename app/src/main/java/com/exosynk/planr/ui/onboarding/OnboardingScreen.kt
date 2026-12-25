@@ -64,7 +64,9 @@ import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.data.ThemeMode
 import com.exosynk.planr.engine.Notifier
 import com.exosynk.planr.smart.Contacts
-import com.exosynk.planr.smart.SmartAddBar
+import com.exosynk.planr.smart.AddForm
+import com.exosynk.planr.smart.SmartAdd
+import com.exosynk.planr.ui.components.Snack
 import com.exosynk.planr.today.DeviceCalendar
 import com.exosynk.planr.ui.components.AppIcon
 import com.exosynk.planr.ui.components.Gap
@@ -258,11 +260,7 @@ private fun TryItStep(onDone: () -> Unit) {
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Gap(16.dp)
-    SmartAddBar(
-        initialText = "call Parth tomorrow at 9 am",
-        onAdded = onDone,
-        onMoreOptions = { onDone() },
-    )
+    AddForm(null, "call Parth tomorrow at 9 am", onAdd = { r, contact -> SmartAdd.addAndSay(r, contact) { Snack.show(it) }; onDone() }, onOpen = null)
     Gap(12.dp)
     Text(
         "More to try: “wake me at 6:30 weekdays”, “vitamins every day at 9 pm”, “note: gift ideas”.",

@@ -26,7 +26,6 @@ import com.exosynk.planr.ui.theme.Success
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -54,6 +53,7 @@ import androidx.lifecycle.compose.LifecycleEventEffect
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.engine.Notifier
 import com.exosynk.planr.ui.components.Gap
+import com.exosynk.planr.ui.components.withMargins
 import com.exosynk.planr.ui.components.SectionCard
 import com.exosynk.planr.ui.components.daysText
 import com.exosynk.planr.ui.theme.Danger
@@ -67,7 +67,8 @@ import java.time.format.FormatStyle
 import java.util.Date
 
 @Composable
-fun AlarmScreen(modifier: Modifier, onEdit: (Long) -> Unit) {
+fun AlarmScreen(room: PaddingValues, top: @Composable () -> Unit, open: (String) -> Unit) {
+    val onEdit = { id: Long -> open("alarm:$id") }
     val app = PlanrApp.instance
     val context = LocalContext.current
     val alarms by app.db.alarmDao().observeAll().collectAsState(initial = emptyList())
@@ -86,12 +87,13 @@ fun AlarmScreen(modifier: Modifier, onEdit: (Long) -> Unit) {
     val next = Alarms.nextOf(alarms, groups, now)
     val grouped = alarms.groupBy { a -> a.groupId?.takeIf { id -> groups.any { it.id == id } } }
 
-    Box(modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         LazyColumn(
-            contentPadding = PaddingValues(20.dp, 24.dp, 20.dp, 96.dp),
+            contentPadding = room.withMargins(),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             item {
+                top()
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(
@@ -135,12 +137,6 @@ fun AlarmScreen(modifier: Modifier, onEdit: (Long) -> Unit) {
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { onEdit(0L) },
-            icon = { Icon(Icons.Default.Add, null) },
-            text = { Text("Add alarm") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-        )
     }
 
     groupDialog?.let { g ->

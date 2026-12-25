@@ -36,7 +36,6 @@ import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -60,7 +59,7 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.ui.components.Gap
-import com.exosynk.planr.ui.components.ModuleHeader
+import com.exosynk.planr.ui.components.withMargins
 import com.exosynk.planr.ui.theme.Danger
 import com.exosynk.planr.ui.theme.Success
 import kotlinx.coroutines.launch
@@ -77,7 +76,7 @@ val CATEGORY_COLORS = listOf(
 ).map { it.toInt() }
 
 @Composable
-fun RemindersScreen(modifier: Modifier, onEdit: (Long) -> Unit) {
+fun RemindersScreen(room: PaddingValues, top: @Composable () -> Unit, open: (String) -> Unit) {
     val app = PlanrApp.instance
     val context = LocalContext.current
     val all by app.db.reminderDao().observeAll().collectAsState(initial = emptyList())
@@ -90,12 +89,11 @@ fun RemindersScreen(modifier: Modifier, onEdit: (Long) -> Unit) {
     val inCategory = all.filter { category == null || it.categoryId == category }
     val shown = inCategory.filter { view.matches(it, today) }
 
-    Box(modifier.fillMaxSize()) {
-        LazyColumn(contentPadding = PaddingValues(20.dp, 24.dp, 20.dp, 96.dp)) {
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(contentPadding = room.withMargins()) {
             item {
-                ModuleHeader("Reminders", "Things to do, with or without a time.") {
-                    TextButton(onClick = { managing = true }) { Text("Categories") }
-                }
+                top()
+                TextButton(onClick = { managing = true }) { Text("Categories") }
                 Gap(12.dp)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     ReminderView.entries.forEach { v ->
@@ -121,19 +119,12 @@ fun RemindersScreen(modifier: Modifier, onEdit: (Long) -> Unit) {
                     }
                 }
                 Gap(8.dp)
-                if (view != ReminderView.COMPLETED) {
-                    com.exosynk.planr.smart.SmartAddBar(
-                        placeholder = "Type it like you'd say it: “call Parth at 9 am”",
-                        onMoreOptions = { onEdit(0L) },
-                    )
-                    Gap(8.dp)
-                }
                 if (shown.isEmpty()) {
                     EmptyState(
                         Icons.Outlined.CheckCircle,
                         emptyText(view),
                         if (view == ReminderView.COMPLETED) "Tick a reminder off and it shows up here."
-                        else "Type above the way you'd say it, e.g. “call Parth at 9 am”.",
+                        else "Tap + and type it the way you'd say it, e.g. “call Parth at 9 am”.",
                     )
                 } else if (view != ReminderView.COMPLETED) {
                     Text(
@@ -150,16 +141,10 @@ fun RemindersScreen(modifier: Modifier, onEdit: (Long) -> Unit) {
             }
             items(shown, key = { it.id }) { r ->
                 SwipeReminder(r, Modifier.animateItem()) {
-                    ReminderRow(r, categories.firstOrNull { it.id == r.categoryId }, today, onClick = { onEdit(r.id) })
+                    ReminderRow(r, categories.firstOrNull { it.id == r.categoryId }, today, onClick = { open("reminder:${r.id}") })
                 }
             }
         }
-        ExtendedFloatingActionButton(
-            onClick = { onEdit(0L) },
-            icon = { Icon(Icons.Default.Add, null) },
-            text = { Text("New reminder") },
-            modifier = Modifier.align(Alignment.BottomEnd).padding(20.dp),
-        )
     }
 
     if (managing) CategoryDialog(categories) { managing = false }

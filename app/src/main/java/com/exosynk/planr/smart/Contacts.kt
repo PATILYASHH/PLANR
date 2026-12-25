@@ -46,6 +46,16 @@ object Contacts {
         return out.values.sortedWith(compareBy({ rank(it.name, q) }, { it.name.length })).take(limit)
     }
 
+    /**
+     * The one person [typed] can only mean: each of its words is a whole word of their name, and of
+     * nobody else's. Null is for asking, so that no reminder gets the wrong number.
+     */
+    fun clearMatch(people: List<ContactMatch>, typed: String): ContactMatch? {
+        fun words(s: String) = s.lowercase().split(' ', '-', '.').filter { it.isNotEmpty() }
+        val wanted = words(typed)
+        return people.filter { words(it.name).containsAll(wanted) }.singleOrNull()
+    }
+
     /** 0 = exact name, 1 = a word starts with the query, 2 = anything else. */
     internal fun rank(name: String, query: String): Int {
         val n = name.lowercase()

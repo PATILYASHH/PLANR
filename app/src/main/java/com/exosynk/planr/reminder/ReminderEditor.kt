@@ -34,7 +34,7 @@ import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.notes.Note
 import com.exosynk.planr.smart.ContactBar
 import com.exosynk.planr.smart.SmartParser
-import com.exosynk.planr.smart.whenText
+import com.exosynk.planr.time.TimeText
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
@@ -152,7 +152,7 @@ fun ReminderEditor(
                 label = {
                     Text(
                         "Set " + listOfNotNull(
-                            smartAt?.let { whenText(it, smart.allDay) },
+                            smartAt?.let { TimeText.of(context).at(it, smart.allDay, LocalDateTime.now()) },
                             smart.repeat.takeIf { it != Repeat.NONE }?.title?.lowercase(),
                         ).joinToString(", ") + " and tidy title",
                     )

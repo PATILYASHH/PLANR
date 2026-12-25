@@ -5,33 +5,13 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.imePadding
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
+import com.exosynk.planr.alarm.toastOnMain
 import com.exosynk.planr.ui.MainActivity
-import com.exosynk.planr.ui.components.Gap
 import com.exosynk.planr.ui.theme.PlanrTheme
 
 /**
- * "Share → PLANR" and the text-selection menu's "PLANR": the shared text goes
- * through the smart parser ("Dentist Tue 4pm", "call Parth at 9") and is saved
- * as a reminder, alarm or note in one tap.
+ * "Share → PLANR", the text-selection menu's "PLANR" and the Quick add tile: the Add sheet over
+ * whatever is on screen, with the shared text in it ("Dentist Tue 4pm", "call Parth at 9").
  */
 class ShareActivity : ComponentActivity() {
 
@@ -41,40 +21,12 @@ class ShareActivity : ComponentActivity() {
         val shared = sharedText(intent)
         setContent {
             PlanrTheme {
-                Box(
-                    Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.45f))
-                        .clickable(remember { MutableInteractionSource() }, indication = null) { finish() },
-                    contentAlignment = Alignment.BottomCenter,
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
-                            .background(MaterialTheme.colorScheme.background)
-                            .clickable(remember { MutableInteractionSource() }, indication = null) { }
-                            .navigationBarsPadding().imePadding().padding(16.dp),
-                    ) {
-                        Text("Add to PLANR", style = MaterialTheme.typography.titleLarge, modifier = Modifier.padding(start = 4.dp))
-                        Gap(8.dp)
-                        SmartAddBar(
-                            initialText = shared,
-                            placeholder = "What should PLANR remember?",
-                            onAdded = { finish() },
-                            onMoreOptions = { kind ->
-                                startActivity(
-                                    Intent(this@ShareActivity, MainActivity::class.java)
-                                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                                        .putExtra(
-                                            MainActivity.EXTRA_OPEN,
-                                            when (kind) {
-                                                SmartKind.REMINDER -> MainActivity.OPEN_NEW_REMINDER
-                                                SmartKind.ALARM -> MainActivity.OPEN_NEW_ALARM
-                                                SmartKind.NOTE -> MainActivity.OPEN_NEW_NOTE
-                                            },
-                                        ),
-                                )
-                                finish()
-                            },
-                        )
-                    }
+                AddSheet(null, shared, onDismiss = ::finish, onAdded = { toastOnMain(applicationContext, it) }) { page ->
+                    startActivity(
+                        Intent(this, MainActivity::class.java)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                            .putExtra(MainActivity.EXTRA_OPEN, "new-" + page.substringBefore(':')),
+                    )
                 }
             }
         }

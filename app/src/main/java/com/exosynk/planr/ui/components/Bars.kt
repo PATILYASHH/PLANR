@@ -8,9 +8,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -48,7 +51,9 @@ import androidx.compose.ui.graphics.rememberGraphicsLayer
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -62,6 +67,22 @@ import androidx.compose.ui.unit.dp
 import com.exosynk.planr.ui.Tab
 import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.PlanrTheme
+
+// ── Around a page ───────────────────────────────────────────────────────
+
+/** Text stops being easy to read when lines get longer than this. */
+val WIDEST_CONTENT = 640.dp
+
+/** What the bars take, plus PLANR's margins, which take up the rest of a wide screen. */
+@Composable
+fun PaddingValues.withMargins(): PaddingValues {
+    val direction = LocalLayoutDirection.current
+    val side = maxOf(16.dp, (LocalConfiguration.current.screenWidthDp.dp - WIDEST_CONTENT) / 2)
+    return PaddingValues(
+        calculateStartPadding(direction) + side, calculateTopPadding(),
+        calculateEndPadding(direction) + side, calculateBottomPadding() + 24.dp,
+    )
+}
 
 // ── Tops ────────────────────────────────────────────────────────────────
 
@@ -196,10 +217,10 @@ fun PlanrNavBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit, modifier: Mod
                 else -> Column(Modifier.fillMaxWidth().background(look.bar), horizontalAlignment = Alignment.CenterHorizontally) {
                     Box(Modifier.fillMaxWidth().height(1.dp).background(look.hairline))
                     Row(
-                        Modifier.widthIn(max = 640.dp).heightIn(min = 75.dp).selectableGroup().padding(horizontal = 8.dp),
+                        Modifier.widthIn(max = WIDEST_CONTENT).heightIn(min = 75.dp).selectableGroup().padding(horizontal = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        val style = fitted(listOf(left, right), (minOf(screen, 640.dp) - 16.dp - 68.dp) / 2)
+                        val style = fitted(listOf(left, right), (minOf(screen, WIDEST_CONTENT) - 16.dp - 68.dp) / 2)
                         Tabs(left, tab, onTab, style, Modifier.weight(1f))
                         Add(onAdd, Modifier.padding(horizontal = 6.dp).size(56.dp))
                         Tabs(right, tab, onTab, style, Modifier.weight(1f))

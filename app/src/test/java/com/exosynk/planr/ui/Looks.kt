@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.test.core.app.ActivityScenario
 import com.exosynk.planr.ui.theme.LOOKS
@@ -54,6 +55,12 @@ fun ComposeTestRule.forEachLook(content: @Composable () -> Unit, check: (Look) -
     show(look, content = content) { check(look) }
     show(look, text = 2f, width = 320, content = content) { check(look) }
 }
+
+/** Waits for work outside the screen too, such as saving: [ComposeTestRule.waitUntil] alone lets none of it report back. */
+fun ComposeTestRule.waitTill(done: () -> Boolean) = waitUntil(5_000) { waitForIdle(); done() }
+
+/** Waits until [text] can be read somewhere, exactly like this. */
+fun ComposeTestRule.waitTillShown(text: String) = waitTill { onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
 /**
  * Draws the phone's screen into `<PLANR_SHOTS>/<name>.png` for a person to look at. Does nothing

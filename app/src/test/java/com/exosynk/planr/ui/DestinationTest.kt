@@ -1,0 +1,27 @@
+package com.exosynk.planr.ui
+
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class DestinationTest {
+
+    @Test fun shortcutsOpenWhatTheySay() {
+        assertEquals(Destination(page = "reminder:0"), destinationFor("new-reminder"))
+        assertEquals(Destination(page = "alarm:0"), destinationFor("new-alarm"))
+        assertEquals(Destination(page = "note:0"), destinationFor("new-note"))
+        assertEquals(Destination(page = "search"), destinationFor("search"))
+        assertEquals(Destination(Tab.REMINDERS), destinationFor("reminders"))
+        assertEquals(Destination(Tab.ALARMS), destinationFor("alarm"))
+        assertEquals(Destination(Tab.NOTES), destinationFor("notes"))
+        assertEquals(Destination(Tab.ALARMS, routines = true), destinationFor("routines"))
+        assertEquals(Destination(Tab.ALARMS, page = "routine:0", routines = true), destinationFor("new-routine"))
+        assertEquals(Destination(Tab.TODAY, suggestions = true), destinationFor("ai-suggestions"))
+    }
+
+    /** Widgets and tiles that are already on a home screen keep asking for what they always did. */
+    @Test fun shortcutsToWhatIsGoneOpenToday() {
+        for (open in listOf("habit", "focus", "offgrid", "today", "anything", "", null)) {
+            assertEquals("$open", Destination(Tab.TODAY), destinationFor(open))
+        }
+    }
+}

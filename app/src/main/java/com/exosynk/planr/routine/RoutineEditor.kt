@@ -57,9 +57,10 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
     val groups by app.db.alarmGroupDao().observeAll().collectAsState(initial = emptyList())
 
     var loaded by remember { mutableStateOf(routineId == 0L) }
-    var name by remember { mutableStateOf("") }
+    val draft = remember { com.exosynk.planr.smart.Drafts.routine.also { com.exosynk.planr.smart.Drafts.routine = null } }
+    var name by remember { mutableStateOf(draft?.name.orEmpty()) }
     var enabled by remember { mutableStateOf(true) }
-    var trigger by remember { mutableStateOf<Trigger>(Trigger.Time(7 * 60)) }
+    var trigger by remember { mutableStateOf(draft?.parsedTrigger ?: Trigger.Time(7 * 60)) }
     var actions by remember { mutableStateOf(listOf<Action>()) }
     var undo by remember { mutableStateOf(true) }
     var pickingAppFor by remember { mutableStateOf<Int?>(null) } // index of the action

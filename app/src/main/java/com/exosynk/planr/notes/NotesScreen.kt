@@ -15,19 +15,16 @@ import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.PushPin
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SmallFloatingActionButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -42,7 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.ui.components.Gap
-import com.exosynk.planr.ui.components.ModuleHeader
+import com.exosynk.planr.ui.components.withMargins
 
 /** Card colours (index 0 = default surface). Muted so they work on the dark theme. */
 val NOTE_COLORS = listOf(
@@ -60,9 +57,8 @@ fun noteColor(index: Int): Color {
     return Color(if (com.exosynk.planr.ui.theme.isLightScheme()) NOTE_COLORS_LIGHT[index] else NOTE_COLORS[index])
 }
 
-/** [onOpen] gets a note id, 0 for a new text note or -1 for a new checklist. */
 @Composable
-fun NotesScreen(modifier: Modifier, onOpen: (Long) -> Unit) {
+fun NotesScreen(room: PaddingValues, top: @Composable () -> Unit, open: (String) -> Unit) {
     val app = PlanrApp.instance
     val notes by app.db.noteDao().observeAll().collectAsState(initial = emptyList())
     val reminders by app.db.reminderDao().observeAll().collectAsState(initial = emptyList())
@@ -74,16 +70,16 @@ fun NotesScreen(modifier: Modifier, onOpen: (Long) -> Unit) {
         query.isBlank() || n.title.contains(query, true) || n.preview.contains(query, true)
     }
 
-    Box(modifier.fillMaxSize()) {
+    Box(Modifier.fillMaxSize()) {
         LazyVerticalStaggeredGrid(
             columns = StaggeredGridCells.Fixed(2),
-            contentPadding = PaddingValues(20.dp, 24.dp, 20.dp, 120.dp),
+            contentPadding = room.withMargins(),
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalItemSpacing = 10.dp,
         ) {
             item(span = StaggeredGridItemSpan.FullLine) {
                 Column {
-                    ModuleHeader("Notes", "Ideas, lists and anything worth keeping.")
+                    top()
                     Gap(12.dp)
                     OutlinedTextField(
                         value = query,
@@ -111,18 +107,7 @@ fun NotesScreen(modifier: Modifier, onOpen: (Long) -> Unit) {
                     }
                 }
             }
-            items(shown, key = { it.id }) { n -> NoteCard(n, n.id in withReminder) { onOpen(n.id) } }
-        }
-        Column(Modifier.align(Alignment.BottomEnd).padding(20.dp), horizontalAlignment = Alignment.End) {
-            SmallFloatingActionButton(onClick = { onOpen(NEW_CHECKLIST) }) {
-                Icon(Icons.Outlined.Checklist, contentDescription = "New checklist")
-            }
-            Gap(12.dp)
-            ExtendedFloatingActionButton(
-                onClick = { onOpen(0L) },
-                icon = { Icon(Icons.Default.Add, null) },
-                text = { Text("New note") },
-            )
+            items(shown, key = { it.id }) { n -> NoteCard(n, n.id in withReminder) { open("note:${n.id}") } }
         }
     }
 }

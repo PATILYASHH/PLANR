@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,16 +27,11 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.Alarm
-import androidx.compose.material.icons.outlined.AutoMode
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Circle
 import androidx.compose.material.icons.outlined.Event
-import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Repeat
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -69,11 +63,9 @@ import com.exosynk.planr.alarm.AlarmTime
 import com.exosynk.planr.reminder.ContactActions
 import com.exosynk.planr.reminder.Reminders
 import com.exosynk.planr.reminder.Repeat
-import com.exosynk.planr.smart.SmartAddBar
-import com.exosynk.planr.smart.SmartKind
 import com.exosynk.planr.ui.components.Gap
+import com.exosynk.planr.ui.components.withMargins
 import com.exosynk.planr.ui.theme.Accent
-import com.exosynk.planr.ui.theme.AccentSoft
 import com.exosynk.planr.ui.theme.Success
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -93,26 +85,12 @@ private val NoteGreen = Color(0xFF5BD6A0)
 private val AlarmOrange = Color(0xFFFFB86B)
 private val EventPurple = Color(0xFFC792EA)
 
-/** Where Today's buttons go. */
-class TodayNav(
-    val newAlarm: () -> Unit,
-    val newReminder: () -> Unit,
-    val newNote: () -> Unit,
-    val openAlarm: (Long) -> Unit,
-    val openReminder: (Long) -> Unit,
-    val openNote: (Long) -> Unit,
-    val routines: () -> Unit,
-    val settings: () -> Unit,
-    val about: () -> Unit,
-    val search: () -> Unit,
-)
-
 /**
  * The hub: type anything (smart add), see the month with dots for reminders,
  * notes and alarms, and everything planned for the selected day.
  */
 @Composable
-fun TodayScreen(modifier: Modifier, nav: TodayNav) {
+fun TodayScreen(room: PaddingValues, top: @Composable () -> Unit, open: (String) -> Unit, day: LocalDate?, onDay: (LocalDate?) -> Unit) {
     val app = PlanrApp.instance
     val context = LocalContext.current
     val alarms by app.db.alarmDao().observeAll().collectAsState(initial = emptyList())
@@ -123,8 +101,8 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = LocalDateTime.now() } }
     val today = now.toLocalDate()
-    var selectedEpoch by rememberSaveable { mutableStateOf(today.toEpochDay()) }
-    val selected = LocalDate.ofEpochDay(selectedEpoch)
+    val selected = day ?: today
+    fun select(d: LocalDate) = onDay(d.takeIf { it != today })
     var monthView by rememberSaveable { mutableStateOf(false) }
     var shownMonthEpoch by rememberSaveable { mutableStateOf(today.withDayOfMonth(1).toEpochDay()) }
     val shownMonth = YearMonth.from(LocalDate.ofEpochDay(shownMonthEpoch))
@@ -162,46 +140,18 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
             com.exosynk.planr.reminder.ReminderTime.toLocal(r.dueAt).toLocalDate().isBefore(today)
     }
 
-    LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 16.dp, 20.dp, 32.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = room.withMargins()) {
         item {
-            // Header
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        today.format(DateTimeFormatter.ofPattern("EEEE")),
-                        style = MaterialTheme.typography.headlineMedium,
-                    )
-                    Text(
-                        today.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG)),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(onClick = nav.search) { Icon(Icons.Outlined.Search, contentDescription = "Search") }
-                IconButton(onClick = nav.about) { Icon(Icons.Outlined.Info, contentDescription = "About PLANR") }
-                IconButton(onClick = nav.settings) { Icon(Icons.Outlined.Settings, contentDescription = "Settings") }
-            }
-            Gap(16.dp)
+            top()
+            Gap(8.dp)
             SyncBanner()
-            SmartAddBar(
-                defaultDay = selected.takeIf { it != today },
-                placeholder = if (selected == today) "Try “call Parth at 9 am” or “wake me at 6:30”"
-                else "Add to ${selected.format(DateTimeFormatter.ofPattern("EEE d MMM"))}: “dentist at 4 pm”",
-                onMoreOptions = { kind ->
-                    when (kind) {
-                        SmartKind.REMINDER -> nav.newReminder()
-                        SmartKind.ALARM -> nav.newAlarm()
-                        SmartKind.NOTE -> nav.newNote()
-                    }
-                },
-            )
-            Gap(16.dp)
 
             // Calendar
             Column(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
                     .background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp).animateContentSize()
                     // Swipe left/right across the calendar for the next/previous week or month.
-                    .pointerInput(monthView, selectedEpoch, shownMonthEpoch) {
+                    .pointerInput(monthView, selected, shownMonthEpoch) {
                         var total = 0f
                         detectHorizontalDragGestures(
                             onDragStart = { total = 0f },
@@ -213,7 +163,7 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
                                 }
                                 if (step != 0L) {
                                     if (monthView) shownMonthEpoch = shownMonth.plusMonths(step).atDay(1).toEpochDay()
-                                    else selectedEpoch = selected.plusWeeks(step).toEpochDay()
+                                    else select(selected.plusWeeks(step))
                                 }
                             },
                         ) { _, amount -> total += amount }
@@ -228,11 +178,11 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
                     )
                     IconButton(onClick = {
                         if (monthView) shownMonthEpoch = shownMonth.minusMonths(1).atDay(1).toEpochDay()
-                        else selectedEpoch = selected.minusWeeks(1).toEpochDay()
+                        else select(selected.minusWeeks(1))
                     }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = "Previous") }
                     IconButton(onClick = {
                         if (monthView) shownMonthEpoch = shownMonth.plusMonths(1).atDay(1).toEpochDay()
-                        else selectedEpoch = selected.plusWeeks(1).toEpochDay()
+                        else select(selected.plusWeeks(1))
                     }) { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = "Next") }
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.padding(horizontal = 4.dp)) {
@@ -244,7 +194,7 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
                     Spacer(Modifier.weight(1f))
                     if (selected != today) {
                         TextButton(onClick = {
-                            selectedEpoch = today.toEpochDay()
+                            select(today)
                             shownMonthEpoch = today.withDayOfMonth(1).toEpochDay()
                         }) { Text("Today") }
                     }
@@ -278,7 +228,7 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
                                 events = eventDays[day]?.size ?: 0,
                                 alarms = CalendarModel.alarmsOn(day, alarms, groups, now).isNotEmpty(),
                                 modifier = Modifier.weight(1f),
-                            ) { selectedEpoch = day.toEpochDay() }
+                            ) { select(day) }
                         }
                     }
                     d = d.plusWeeks(1)
@@ -333,7 +283,7 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
                     AgendaReminder(
                         com.exosynk.planr.today.ReminderOccurrence(r, com.exosynk.planr.reminder.ReminderTime.toLocal(r.dueAt!!), true),
                         overdue = true,
-                        onOpen = { nav.openReminder(r.id) },
+                        onOpen = { open("reminder:${r.id}") },
                     )
                 }
                 Gap(8.dp)
@@ -341,7 +291,7 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
             val dayEvents = eventDays[selected].orEmpty()
             if (agenda.isEmpty && dayEvents.isEmpty()) {
                 Text(
-                    "Nothing planned. Type above to add a reminder, alarm or note for this day.",
+                    "Nothing planned. Tap + to add a reminder, alarm or note for this day.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
@@ -367,11 +317,11 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
                     subtitle = if (selected == today) {
                         AlarmTime.next(a, now)?.takeIf { it.toLocalDate() == today }?.let { AlarmTime.untilText(now, it) } ?: "Rang already"
                     } else null,
-                    onClick = { nav.openAlarm(a.id) },
+                    onClick = { open("alarm:${a.id}") },
                 )
             }
             agenda.reminders.forEach { occ ->
-                AgendaReminder(occ, overdue = false, onOpen = { nav.openReminder(occ.reminder.id) })
+                AgendaReminder(occ, overdue = false, onOpen = { open("reminder:${occ.reminder.id}") })
             }
             agenda.notes.forEach { n ->
                 AgendaRow(
@@ -379,25 +329,8 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
                     tint = NoteGreen,
                     title = n.title.ifBlank { n.preview.lineSequence().firstOrNull().orEmpty() }.ifBlank { "Note" },
                     subtitle = n.preview.takeIf { n.title.isNotBlank() && it.isNotBlank() }?.lineSequence()?.firstOrNull(),
-                    onClick = { nav.openNote(n.id) },
+                    onClick = { open("note:${n.id}") },
                 )
-            }
-            Gap(24.dp)
-
-            // Quick actions
-            Text("Quick actions", style = MaterialTheme.typography.titleLarge)
-            Gap(8.dp)
-            val actions = listOf(
-                Triple(Icons.Outlined.Alarm, "Alarm", nav.newAlarm),
-                Triple(Icons.Outlined.TaskAlt, "Reminder", nav.newReminder),
-                Triple(Icons.AutoMirrored.Outlined.StickyNote2, "Note", nav.newNote),
-                Triple(Icons.Outlined.AutoMode, "Routines", nav.routines),
-            )
-            actions.chunked(2).forEach { row ->
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    row.forEach { (icon, label, go) -> QuickAction(icon, label, Modifier.weight(1f), go) }
-                }
-                Gap(10.dp)
             }
         }
     }
@@ -572,18 +505,3 @@ private fun AgendaReminder(occ: ReminderOccurrence, overdue: Boolean, onOpen: ()
     }
 }
 
-@Composable
-private fun QuickAction(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
-    Column(
-        modifier.aspectRatio(1.25f).clip(RoundedCornerShape(20.dp))
-            .background(MaterialTheme.colorScheme.surfaceContainer).clickable(onClick = onClick).padding(12.dp),
-        verticalArrangement = Arrangement.Center,
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.size(40.dp).clip(CircleShape).background(AccentSoft), contentAlignment = Alignment.Center) {
-            Icon(icon, null, tint = Accent)
-        }
-        Gap(6.dp)
-        Text(label, style = MaterialTheme.typography.labelLarge)
-    }
-}
