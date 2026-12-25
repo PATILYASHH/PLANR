@@ -97,7 +97,8 @@ From top to bottom:
 5. **Your day**: all-day items first, then everything in time order: phone
    calendar events, alarms, reminders. On today, a line marks the time now.
    Reminders have a tick, everything else an icon and its type in words.
-6. **Notes edited this day**, only when there are some.
+6. **Notes edited this day**, only when there are some. **My call:** the preview
+   didn't show it, but PLANR does this today and people may use it.
 7. Once, until answered: an offer to show the phone's calendar here.
 
 Picking another day shows that day the same way, without Overdue and the time
@@ -140,7 +141,8 @@ from CONECTR opens this sheet.
 - Alarms: "Next: Wake up, Monday at 07:00", then groups, each with a switch for
   the whole group, then the rest. Each alarm shows its time, name, days in
   words, how it stops, a ⋮ menu (Skip next, Move to group, Duplicate, Delete)
-  and a switch. One that is off says "Off".
+  and a switch. One that is off says "Off". **My call:** the ⋮ menu isn't in the
+  preview; without it those four would hide behind a long press.
 - If something could stop an alarm from ringing, a card says so with a **Fix**
   button for each part.
 - Routines: a card each with **When** and **Then** in words, a switch, **Run
@@ -173,9 +175,9 @@ themselves, as today.
 ### Ringing screen
 
 Follows the theme's dark side. Snooze and Stop can be dragged, as today, or
-tapped: Snooze works on the first tap, Stop asks for a second one so that a
-sleepy touch doesn't end an alarm. With TalkBack or a switch device one action
-is enough. The sums and the morning brief stay, without the habit lines.
+tapped. **My call:** Snooze works on the first tap, Stop asks for a second one so
+that a sleepy touch doesn't end an alarm. With TalkBack or a switch device one
+action is enough. The sums and the morning brief stay, without the habit lines.
 
 ### Widgets and tiles
 
