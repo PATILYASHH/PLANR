@@ -23,7 +23,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import com.exosynk.planr.PlanrApp
@@ -120,7 +119,3 @@ private fun LookType.material(): Typography {
 val Accent: Color @Composable @ReadOnlyComposable get() = PlanrTheme.look.link
 val Danger = Color(0xFFFF6B6B)
 val Success = Color(0xFF5BD6A0)
-
-@Composable
-@ReadOnlyComposable
-fun isLightScheme(): Boolean = MaterialTheme.colorScheme.background.luminance() > 0.5f

@@ -62,7 +62,7 @@ class RoutineTest {
     @Test fun checklistRoundTripAndFromText() {
         val items = listOf(ChecklistItem("milk", true), ChecklistItem("eggs \"large\""))
         assertEquals(items, Checklist.decode(Checklist.encode(items)))
-        assertEquals(listOf(ChecklistItem("a"), ChecklistItem("b")), Checklist.fromText("- a\n\n☐ b\n"))
+        assertEquals(listOf(ChecklistItem("a"), ChecklistItem("b"), ChecklistItem("c", done = true)), Checklist.fromText("- a\n\n☐ b\n☑ c"))
         assertEquals(emptyList<ChecklistItem>(), Checklist.decode("garbage"))
     }
 }

@@ -42,6 +42,7 @@ import com.exosynk.planr.connect.PlanrAi
 import com.exosynk.planr.connect.XpencDues
 import com.exosynk.planr.data.AutoBackup
 import com.exosynk.planr.notes.Note
+import com.exosynk.planr.notes.name
 import com.exosynk.planr.reminder.ContactButton
 import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.reminder.ReminderCategory
@@ -362,11 +363,10 @@ private fun NotesOfTheDay(notes: List<Note>, isToday: Boolean, open: (String) ->
         notes.forEachIndexed { i, n ->
             key(n.id) {
                 if (i > 0) RowLine()
-                val lines = n.preview.lineSequence().filter { it.isNotBlank() }.iterator()
-                val title = n.title.ifBlank { if (lines.hasNext()) lines.next() else "Note" }
-                val more = if (lines.hasNext()) lines.next() else null
+                val lines = n.preview.lineSequence().filter { it.isNotBlank() }
+                val more = if (n.title.isBlank()) lines.drop(1).firstOrNull() else lines.firstOrNull()
                 ItemRow(
-                    title, onClick = { open("note:${n.id}") },
+                    n.name, onClick = { open("note:${n.id}") },
                     lead = { HueTile(Glyph.NOTE, noteHue(n.color)) },
                     detail = more?.let { { DetailLine(Bit(it)) } },
                 )

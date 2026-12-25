@@ -20,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.data.Backup
 import com.exosynk.planr.notes.Note
+import com.exosynk.planr.notes.name
 import com.exosynk.planr.smart.ContactBar
 import com.exosynk.planr.smart.ContactSheet
 import com.exosynk.planr.smart.Drafts
@@ -93,7 +94,8 @@ fun ReminderEditor(
             fromNoteId != null -> app.db.noteDao().get(fromNoteId)?.let { blank.copy(title = it.name.take(120), noteId = it.id) } ?: blank
             else -> blank
         }
-        form = draft?.takeIf { reminderId == 0L } ?: before
+        // Made a moment earlier, which alone isn't a change.
+        form = draft?.takeIf { reminderId == 0L }?.copy(createdAt = blank.createdAt) ?: before
     }
     val r = form ?: return
     fun set(how: Reminder.() -> Reminder) { form = form?.how() }
@@ -146,7 +148,7 @@ fun ReminderEditor(
             PickRow("Contact", r.contact?.said ?: "Nobody", choose(Choosing.CONTACT))
             note?.let {
                 RowLine()
-                PickRow("Note", it.name.ifBlank { "Untitled" }, { onOpenNote(it.id) })
+                PickRow("Note", it.name, { onOpenNote(it.id) })
             }
             RowLine()
             SwitchRow("Pin to top", r.pinned, { set { copy(pinned = it) } })
@@ -218,8 +220,6 @@ private fun SmartResult.saysMore(r: Reminder, due: LocalDateTime?): Boolean {
     val otherTime = at != null && (due == null || allDay != r.allDay || at.toLocalDate() != due.toLocalDate() || (!allDay && at != due))
     return otherTime || (repeat != Repeat.NONE && repeat != r.repeatRule)
 }
-
-private val Note.name: String get() = title.ifBlank { preview.lineSequence().firstOrNull().orEmpty() }
 
 private fun nextHour(now: LocalDateTime): LocalDateTime = now.truncatedTo(ChronoUnit.HOURS).plusHours(1)
 

@@ -85,15 +85,7 @@ object Backup {
             p.categories.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color)) }
         })
         root.put("reminders", JSONArray().apply { p.reminders.forEach { put(json(it)) } })
-        root.put("notes", JSONArray().apply {
-            p.notes.forEach { n ->
-                put(JSONObject().apply {
-                    put("id", n.id); put("title", n.title); put("body", n.body); put("checklist", n.checklist)
-                    put("isChecklist", n.isChecklist); put("color", n.color); put("pinned", n.pinned)
-                    put("archived", n.archived); put("createdAt", n.createdAt); put("updatedAt", n.updatedAt)
-                })
-            }
-        })
+        root.put("notes", JSONArray().apply { p.notes.forEach { put(json(it)) } })
         root.put("routines", JSONArray().apply { p.routines.forEach { put(json(it)) } })
     }
 
@@ -112,21 +104,7 @@ object Backup {
             ReminderCategory(id, o.optString("name", "List").take(24).ifBlank { "List" }, o.optInt("color", 0xFF7C9CFF.toInt()))
         }.distinctBy { it.id }
         val categoryIds = categories.map { it.id }.toSet()
-        val notes = root.optJSONArray("notes").objects().mapNotNull { o ->
-            val id = o.optLong("id", 0L).takeIf { it > 0 } ?: return@mapNotNull null
-            Note(
-                id = id,
-                title = o.optString("title", "").take(120),
-                body = o.optString("body", "").take(20_000),
-                checklist = o.optString("checklist", ""),
-                isChecklist = o.optBoolean("isChecklist", false),
-                color = o.optInt("color", 0).coerceIn(0, 7),
-                pinned = o.optBoolean("pinned", false),
-                archived = o.optBoolean("archived", false),
-                createdAt = o.optLong("createdAt", 0L),
-                updatedAt = o.optLong("updatedAt", 0L),
-            )
-        }.distinctBy { it.id }
+        val notes = root.optJSONArray("notes").objects().map(::note).filter { it.id > 0 }.distinctBy { it.id }
         val noteIds = notes.map { it.id }.toSet()
         val reminders = root.optJSONArray("reminders").objects().map(::reminder).filter { it.id > 0 && it.title.isNotBlank() }
             .map { r -> r.copy(categoryId = r.categoryId?.takeIf { it in categoryIds }, noteId = r.noteId?.takeIf { it in noteIds }) }
@@ -188,6 +166,25 @@ object Backup {
             o.optBoolean("undoOnEnd", true), id = o.optLong("id", 0L), enabled = o.optBoolean("enabled", true),
         )
     }
+
+    fun json(n: Note): JSONObject = JSONObject().apply {
+        put("id", n.id); put("title", n.title); put("body", n.body); put("checklist", n.checklist)
+        put("isChecklist", n.isChecklist); put("color", n.color); put("pinned", n.pinned)
+        put("archived", n.archived); put("createdAt", n.createdAt); put("updatedAt", n.updatedAt)
+    }
+
+    fun note(o: JSONObject): Note = Note(
+        id = o.optLong("id", 0L),
+        title = o.optString("title", "").take(120),
+        body = o.optString("body", "").take(20_000),
+        checklist = o.optString("checklist", ""),
+        isChecklist = o.optBoolean("isChecklist", false),
+        color = o.optInt("color", 0).coerceIn(0, 7),
+        pinned = o.optBoolean("pinned", false),
+        archived = o.optBoolean("archived", false),
+        createdAt = o.optLong("createdAt", 0L),
+        updatedAt = o.optLong("updatedAt", 0L),
+    )
 
     fun json(r: Reminder): JSONObject = JSONObject().apply {
         put("id", r.id); put("title", r.title); put("notes", r.notes)

@@ -7,6 +7,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
@@ -15,12 +16,18 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.espresso.Espresso
+import androidx.test.platform.app.InstrumentationRegistry
 import com.exosynk.planr.PlanrApp
+import com.exosynk.planr.alarm.Alarm
+import com.exosynk.planr.notes.Note
 import com.exosynk.planr.reminder.Reminder
+import com.exosynk.planr.reminder.ReminderTime
 import com.exosynk.planr.settle
 import com.exosynk.planr.time.dayLabel
 import com.exosynk.planr.ui.components.Snack
@@ -72,6 +79,22 @@ class ShellTest {
         }
     }
 
+    @Test fun everyTabIsReadableAndReachableInEveryLook() {
+        runBlocking {
+            app.db.reminderDao().upsert(Reminder(title = "Buy a cake", dueAt = ReminderTime.toMillis(LocalDate.now().atTime(23, 59))))
+            app.db.alarmDao().upsert(Alarm(label = "Wake up", hour = 7, daysMask = 0b0011111))
+            app.db.noteDao().upsert(Note(title = "Gift ideas", body = "Headphones, a plant", color = 3))
+        }
+        val inIt = mapOf(Tab.TODAY to "Buy a cake", Tab.REMINDERS to "Buy a cake", Tab.ALARMS to "Wake up", Tab.NOTES to "Gift ideas")
+        phone.forEachLook({ PlanrRoot(null) }, ALL_OF_IT) {
+            for (tab in Tab.entries) {
+                bar(tab).performClick()
+                phone.waitTillShown(inIt.getValue(tab))
+                phone.assertAccessible()
+            }
+        }
+    }
+
     @Test fun leavingAPageReturnsToTheTabItCameFrom() = planr {
         bar(Tab.NOTES).performClick()
         press("Settings")
@@ -95,6 +118,35 @@ class ShellTest {
             phone.onNode(hasSetTextAction() and hasText("cake")).assertExists()
             phone.onNodeWithText("Buy a cake").assertExists()
         }
+    }
+
+    @Test fun aScreenReaderSaysWhichPageOpened() = planr(MainActivity.OPEN_NEW_REMINDER) {
+        phone.waitTillShown("New reminder")
+        phone.onNode(SemanticsMatcher.expectValue(SemanticsProperties.PaneTitle, "New reminder")).assertExists()
+    }
+
+    /** A note can be open twice: under its reminder, and from there again. */
+    @Test fun whatIsWrittenFurtherOnIsThereOnTheWayBack() = planr(MainActivity.OPEN_NEW_NOTE) {
+        phone.waitTillShown("New note")
+        phone.type("Title", "Party")
+        phone.press("Remind me")
+        phone.waitTillShown("New reminder")
+        phone.press("Save")
+        phone.waitTillShown("Reminders")
+        phone.onNode(hasText("Party") and hasClickAction() and !hasSetTextAction()).performClick()
+        phone.waitTillShown("Edit reminder")
+        phone.waitTillShown("Party")
+        phone.onNode(hasText("Note") and hasText("Party") and hasClickAction()).performScrollTo().performClick()
+        phone.waitTillShown("Write something")
+        phone.type("Write something", "Bring a cake")
+        Espresso.pressBack()
+        phone.waitTillShown("Edit reminder")
+        Espresso.pressBack()
+        phone.waitTillShown("Remind me")
+        phone.waitTillShown("Bring a cake")
+        Espresso.pressBack()
+        phone.waitForIdle()
+        assertEquals(listOf("Party" to "Bring a cake"), runBlocking { app.db.noteDao().getAll() }.map { it.title to it.body })
     }
 
     @Test fun routinesHaveTheirPlaceBesideAlarms() = planr("routines") {
@@ -156,6 +208,48 @@ class ShellTest {
             // Turning the phone doesn't open it again.
             planr.recreate()
             phone.waitForIdle()
+            title("Today").assertIsDisplayed()
+        }
+    }
+
+    @Test fun aFormThatIsLeftEmptyClosesWithoutAQuestion() = planr {
+        // Millisecond by millisecond, or it would only go wrong now and then.
+        for ((kind, onlyThere) in listOf("Reminder" to "Pin to top", "Alarm" to "Vibrate", "Routine" to "Add a step", "Note" to "Notes save themselves.")) {
+            phone.press("Add to your day")
+            Thread.sleep(5)
+            phone.press(kind)
+            phone.waitTillShown(onlyThere)
+            phone.press(if (kind == "Note") "Back" else "Close")
+            phone.waitTill { phone.gone(onlyThere) }
+            title("Today").assertIsDisplayed()
+        }
+    }
+
+    /** Writing a reminder, looking something up elsewhere, and coming back through a widget or a notification. */
+    @Test fun whatIsHalfWrittenIsNotThrownAwayByAWidget() {
+        val tap = Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_NEW_REMINDER)
+        ActivityScenario.launch<MainActivity>(tap).use { planr ->
+            fun comeBackTo(open: String) {
+                planr.moveToState(Lifecycle.State.CREATED)
+                planr.onActivity { InstrumentationRegistry.getInstrumentation().callActivityOnNewIntent(it, Intent(tap).putExtra(MainActivity.EXTRA_OPEN, open)) }
+                planr.moveToState(Lifecycle.State.RESUMED)
+                phone.waitForIdle()
+            }
+            phone.waitTillShown("New reminder")
+            phone.type("Title", "Buy a cake")
+            comeBackTo(MainActivity.OPEN_NOTES)
+            phone.onNode(hasSetTextAction() and hasText("Buy a cake")).assertExists()
+            phone.press("Close")
+            phone.press("Discard")
+            phone.waitTill { phone.gone("Pin to top") }
+            title("Notes").assertIsDisplayed()
+
+            // A form with nothing in it isn't in the way.
+            phone.press("Add to your day")
+            phone.press("Reminder")
+            phone.waitTillShown("Pin to top")
+            comeBackTo(MainActivity.OPEN_TODAY)
+            phone.waitTill { phone.gone("Pin to top") }
             title("Today").assertIsDisplayed()
         }
     }

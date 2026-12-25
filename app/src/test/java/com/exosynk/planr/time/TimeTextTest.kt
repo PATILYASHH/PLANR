@@ -49,6 +49,15 @@ class TimeTextTest {
         assertEquals("Wednesday 23 December", t.day(today.minusDays(2), today))
     }
 
+    @Test fun daysGoneByAreShort() {
+        assertEquals("Today", t.past(today, today))
+        assertEquals("Yesterday", t.past(today.minusDays(1), today))
+        assertEquals("Wednesday", t.past(today.minusDays(2), today))
+        assertEquals("Saturday", t.past(today.minusDays(6), today))
+        assertEquals("a week ago was a Friday too", "18 December", t.past(today.minusDays(7), today))
+        assertEquals("25 December 2025", t.past(today.minusYears(1), today))
+    }
+
     @Test fun dayAndTimeTogether() {
         assertEquals("Tomorrow at 18:00", t.at(today.plusDays(1).atTime(18, 0), false, now))
         assertEquals("Today, all day", t.at(today.atStartOfDay(), true, now))

@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
@@ -45,10 +46,12 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
@@ -60,6 +63,7 @@ import com.exosynk.planr.ui.theme.PlanrTheme
 import com.exosynk.planr.ui.theme.moves
 import com.exosynk.planr.ui.theme.plainTile
 import com.exosynk.planr.ui.theme.tint
+import kotlin.math.roundToInt
 
 /** An icon that only decorates: what it means is in the words beside it, or in the name of the control around it. */
 @Composable
@@ -67,6 +71,13 @@ fun Pic(glyph: Glyph, modifier: Modifier = Modifier, size: Dp = 24.dp, tint: Col
     Icon(glyph.vector(PlanrTheme.look, line), contentDescription = null, modifier.size(size), tint)
 
 /** Dims what can't be used now. */
+/** Puts the middle of a picture beside the middle of the first line of text in [style], which itself has to be `alignByBaseline()`. */
+@Composable
+internal fun RowScope.besideLine(style: TextStyle): Modifier {
+    val half = with(LocalDensity.current) { style.fontSize.toPx() * .35f }
+    return Modifier.alignBy { (it.measuredHeight / 2 + half).roundToInt() }
+}
+
 internal fun Modifier.fade(enabled: Boolean) = if (enabled) this else alpha(.45f)
 
 // ── Colour marks ────────────────────────────────────────────────────────

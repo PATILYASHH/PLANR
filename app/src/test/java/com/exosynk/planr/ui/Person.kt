@@ -60,8 +60,24 @@ fun ComposeTestRule.type(label: String, text: String) {
 
 fun ComposeTestRule.gone(text: String): Boolean = onAllNodes(says(text)).fetchSemanticsNodes().isEmpty()
 
-/** Everything a screen reader finds from top to bottom, on what is in front. */
+/**
+ * Everything a screen reader finds on what is in front, in the order that Compose gives it: what is
+ * beside each other is a row and is read from left to right, and the rows from top to bottom.
+ */
 fun ComposeTestRule.spoken(): List<String> {
     fun SemanticsNode.all(): List<SemanticsNode> = listOf(this) + children.flatMap { it.all() }
-    return onAllNodes(isRoot()).onLast().fetchSemanticsNode().all().sortedBy { it.positionInRoot.y }.map { it.spokenName() }.filter { it.isNotEmpty() }
+    class Row(var top: Float, var bottom: Float, val nodes: MutableList<SemanticsNode>)
+    val rows = mutableListOf<Row>()
+    for (n in onAllNodes(isRoot()).onLast().fetchSemanticsNode().all().filter { it.spokenName().isNotEmpty() }) {
+        val top = n.positionInRoot.y
+        val bottom = top + n.size.height
+        val row = rows.firstOrNull { maxOf(it.top, top) < minOf(it.bottom, bottom) }
+        if (row == null) rows += Row(top, bottom, mutableListOf(n))
+        else {
+            row.top = maxOf(row.top, top)
+            row.bottom = minOf(row.bottom, bottom)
+            row.nodes += n
+        }
+    }
+    return rows.sortedWith(compareBy({ it.top }, { it.bottom })).flatMap { row -> row.nodes.sortedBy { it.positionInRoot.x } }.map { it.spokenName() }
 }

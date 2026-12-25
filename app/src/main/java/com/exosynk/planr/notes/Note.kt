@@ -50,11 +50,9 @@ object Checklist {
     }
 
     /** Plain text → checklist (one item per non-blank line). */
-    fun fromText(text: String): List<ChecklistItem> =
-        text.lines().map { it.trim().removePrefix("- ").removePrefix("☐ ").removePrefix("☑ ") }
-            .filter { it.isNotBlank() }.map { ChecklistItem(it) }
-
-    fun toText(items: List<ChecklistItem>): String = items.joinToString("\n") { it.text }
+    fun fromText(text: String): List<ChecklistItem> = text.lines().map { it.trim() }
+        .map { ChecklistItem(it.removePrefix("- ").removePrefix("☐ ").removePrefix("☑ "), done = it.startsWith("☑ ")) }
+        .filter { it.text.isNotBlank() }
 }
 
 @Dao

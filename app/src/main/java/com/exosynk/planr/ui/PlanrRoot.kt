@@ -32,6 +32,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -67,6 +68,7 @@ import com.exosynk.planr.smart.AddSheet
 import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.today.TodayScreen
 import com.exosynk.planr.ui.components.ConfirmDialog
+import com.exosynk.planr.ui.components.LocalUnsaved
 import com.exosynk.planr.ui.components.PlanrNavBar
 import com.exosynk.planr.ui.components.PlanrSnackbar
 import com.exosynk.planr.ui.components.Segmented
@@ -142,7 +144,9 @@ fun PlanrRoot(asked: Destination?, onThere: () -> Unit = {}) {
             if (page != null) {
                 kept.SaveableStateProvider(page.visit) {
                     BackHandler(onBack = leave)
-                    Page(page.name, open, leave, Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)))
+                    CompositionLocalProvider(LocalUnsaved provides { pages.mark(page, it) }) {
+                        Page(page.name, open, leave, Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)))
+                    }
                 }
             } else {
                 val pick = { to: Tab ->

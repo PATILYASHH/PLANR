@@ -63,6 +63,8 @@ class BackupTest {
         assertEquals(alarm, Backup.alarm(Backup.json(alarm)))
         val routine = planner.routines[0].copy(id = 0, enabled = false)
         assertEquals(routine, Backup.routine(Backup.json(routine)))
+        val note = planner.notes[0].copy(id = 0, color = 3, archived = true)
+        assertEquals(note, Backup.note(Backup.json(note)))
     }
 
     @Test fun aNewFileHoldsOnlyWhatPlanrPlans() {

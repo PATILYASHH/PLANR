@@ -40,13 +40,36 @@ class PagesTest {
         assertNotEquals(first, pages.top)
     }
 
+    private fun openHalfFilled(name: String) {
+        pages.open(name)
+        pages.mark(pages.top!!, true)
+    }
+
     @Test fun aFormThatIsHalfFilledStaysUnderneathWhatAWidgetOpens() {
         pages.open("settings")
-        pages.open("reminder:0")
+        openHalfFilled("reminder:0")
         pages.openFromOutside("note:0")
         assertEquals(listOf("reminder:0", "note:0"), open())
+        // Forms with nothing in them don't pile up.
+        pages.openFromOutside("alarm:0")
+        assertEquals(listOf("reminder:0", "alarm:0"), open())
+    }
+
+    @Test fun aFormThatIsHalfFilledStaysOnTopOfTheTabThatANotificationOpens() {
+        openHalfFilled("reminder:5")
+        pages.open("search")
+        pages.openFromOutside(null)
+        assertEquals(listOf("reminder:5"), open())
+        pages.mark(pages.top!!, false)
         pages.openFromOutside(null)
         assertTrue(open().isEmpty())
+    }
+
+    @Test fun aHalfFilledFormStaysOpenWhenThePageUnderItIsOpenedAgain() {
+        pages.open("note:3")
+        openHalfFilled("reminder:5")
+        pages.open("note:3")
+        assertEquals(listOf("note:3", "reminder:5", "note:3"), open())
     }
 
     @Test fun openPagesSurviveTheScreenBeingRebuilt() {
@@ -56,6 +79,15 @@ class PagesTest {
         assertEquals(pages.all, again.all)
         again.open("note:0")
         assertTrue(again.all.map { it.visit }.toSet().size == 3)
+    }
+
+    @Test fun whatIsHalfFilledIsStillKnownAfterThat() {
+        pages.open("alarm:5")
+        openHalfFilled("reminder:0:5")
+        val again = Pages.restore(pages.save())
+        assertEquals(pages.all, again.all)
+        again.openFromOutside(null)
+        assertEquals(listOf("reminder:0:5"), again.all.map { it.name })
     }
 
     /** What an older PLANR saved can be handed to this one right after an update. */

@@ -123,6 +123,9 @@ interface ReminderDao {
     @Query("UPDATE reminders SET noteId = NULL WHERE noteId = :noteId")
     suspend fun unlinkNote(noteId: Long)
 
+    @Query("UPDATE reminders SET noteId = :noteId WHERE id IN (:ids) AND noteId IS NULL")
+    suspend fun linkNote(noteId: Long, ids: List<Long>)
+
     @Query("DELETE FROM reminders")
     suspend fun deleteAll()
 

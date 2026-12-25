@@ -30,6 +30,13 @@ class TimeText(val is24Hour: Boolean, val locale: Locale = Locale.getDefault()) 
         else -> d.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", locale))
     }
 
+    /** A day gone by, in short: "Today", "Yesterday", "Tuesday", "12 December". */
+    fun past(d: LocalDate, today: LocalDate): String = when {
+        !d.isBefore(today.minusDays(1)) -> day(d, today)
+        d.isAfter(today.minusDays(7)) -> d.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
+        else -> d.format(DateTimeFormatter.ofPattern(if (d.year == today.year) "d MMMM" else "d MMMM yyyy", locale))
+    }
+
     /** A day with its date, for a form: "Tomorrow, 26 December", "Friday, 8 January 2027". */
     fun date(d: LocalDate, today: LocalDate): String {
         val near = d in today.minusDays(1)..today.plusDays(1)
