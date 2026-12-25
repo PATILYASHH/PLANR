@@ -3,7 +3,7 @@ package com.exosynk.planr.data.db
 import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.PrimaryKey
-import java.time.DayOfWeek
+import com.exosynk.planr.time.dayBit
 import java.time.LocalDateTime
 
 /**
@@ -69,8 +69,6 @@ fun Schedule.packageSet(): Set<String> =
     packages.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toSet()
 
 fun Set<String>.toPackageString(): String = sorted().joinToString(",")
-
-fun dayBit(day: DayOfWeek): Int = 1 shl (day.value - 1)
 
 /** True if the schedule covers [now]. */
 fun Schedule.isActiveAt(now: LocalDateTime): Boolean {

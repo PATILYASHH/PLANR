@@ -1,20 +1,17 @@
 package com.exosynk.planr.routine
 
-import com.exosynk.planr.data.db.Schedule
-import com.exosynk.planr.data.db.dayBit
-import com.exosynk.planr.data.db.isActiveAt
-import com.exosynk.planr.data.db.windowEnd
+import com.exosynk.planr.time.MinuteWindow
+import com.exosynk.planr.time.dayBit
 import java.time.LocalDateTime
 
 /** Pure time math for time-triggered routines (unit-tested). */
 object RoutineTime {
 
-    private fun Trigger.Time.asSchedule() =
-        Schedule(name = "", startMinute = start, endMinute = end, daysMask = days)
+    private val Trigger.Time.window get() = MinuteWindow(start, end, days)
 
     /** True while a time *window* is running. */
     fun isInWindow(t: Trigger.Time, now: LocalDateTime): Boolean =
-        t.isWindow && t.asSchedule().isActiveAt(now)
+        t.isWindow && t.window.isActiveAt(now)
 
     /** Next start strictly after [now]. */
     fun nextStart(t: Trigger.Time, now: LocalDateTime): LocalDateTime? {
@@ -30,7 +27,7 @@ object RoutineTime {
     /** Next moment the routine engine must wake up for this trigger (a start, or the end of a running window). */
     fun nextBoundary(t: Trigger.Time, now: LocalDateTime): LocalDateTime? {
         val start = nextStart(t, now)
-        val end = if (isInWindow(t, now)) t.asSchedule().windowEnd(now) else null
+        val end = if (isInWindow(t, now)) t.window.endAt(now) else null
         return listOfNotNull(start, end).minOrNull()
     }
 }

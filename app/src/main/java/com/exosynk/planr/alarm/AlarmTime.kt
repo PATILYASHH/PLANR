@@ -1,6 +1,6 @@
 package com.exosynk.planr.alarm
 
-import com.exosynk.planr.data.db.dayBit
+import com.exosynk.planr.time.dayBit
 import java.time.Duration
 import java.time.LocalDate
 import java.time.LocalDateTime

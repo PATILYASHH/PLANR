@@ -4,11 +4,11 @@ import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.alarm.AlarmGroup
 import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.alarm.AlarmTime
-import com.exosynk.planr.data.db.dayBit
 import com.exosynk.planr.notes.Note
 import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.reminder.ReminderTime
 import com.exosynk.planr.reminder.Repeat
+import com.exosynk.planr.time.dayBit
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
