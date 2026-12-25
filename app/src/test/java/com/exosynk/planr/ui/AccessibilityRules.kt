@@ -26,6 +26,9 @@ private fun SemanticsNodeInteractionsProvider.nodes(merged: Boolean): List<Seman
     return onAllNodes(isRoot(), useUnmergedTree = !merged).fetchSemanticsNodes().flatMap { it.andBelow() }
 }
 
+/** A day of a calendar: "Friday 8 January 2027", "Saturday 26 December, selected, 2 planned". */
+private val DAY = Regex("""\p{L}+ \d{1,2} \p{L}+( \d{4})?(, .*)?""")
+
 private fun SemanticsNode.isControl(): Boolean =
     listOf(SemanticsActions.OnClick, SemanticsActions.SetText, SemanticsActions.SetProgress).any { config.contains(it) }
 
@@ -43,7 +46,7 @@ private fun SemanticsNode.problems(): List<String> {
     val height = size.height / density
     val screen = generateSequence(this) { it.parent }.last().size.width
     val left = positionInRoot.x
-    val narrowest = if (name.endsWith(" planned")) minOf(48f, (screen / density - 24) / 7) else 48f
+    val narrowest = if (DAY.matches(name)) minOf(48f, (screen / density - 24) / 7) else 48f
     val scrollsSideways = generateSequence(this) { it.parent }.any { it.config.contains(SemanticsProperties.HorizontalScrollAxisRange) }
     return listOfNotNull(
         "a control without a name at $boundsInRoot".takeIf { name.isEmpty() },

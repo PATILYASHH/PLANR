@@ -38,6 +38,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -45,10 +46,12 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.reminder.dueText
+import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.ui.components.EditorPage
 import com.exosynk.planr.ui.components.Gap
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
+import java.time.LocalDateTime
 
 /**
  * Notes save automatically when you leave. [noteId]: an id, 0 = new note, [NEW_CHECKLIST] = new checklist.
@@ -225,7 +228,7 @@ fun NoteEditor(
                 AssistChip(
                     onClick = { scope.launch { persist(); onOpenReminder(r.id) } },
                     leadingIcon = { Icon(Icons.Outlined.Notifications, null) },
-                    label = { Text(r.title + (r.dueAt?.let { " · " + dueText(r) } ?: "") + if (r.completed) " · done" else "") },
+                    label = { Text(r.title + (r.dueText(TimeText.of(LocalContext.current), LocalDateTime.now())?.let { " · $it" } ?: "") + if (r.completed) " · done" else "") },
                 )
             }
         }

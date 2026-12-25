@@ -1,5 +1,6 @@
 package com.exosynk.planr.reminder
 
+import android.content.Context
 import android.content.Intent
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
@@ -20,16 +21,18 @@ fun ReminderTick(r: Reminder, enabled: Boolean = true) {
     }
 }
 
+/** What its button says: "Call Mum". */
+val ReminderContact.said: String get() = "${action.verb} $name"
+val ReminderContact.icon: Glyph get() = if (action == ContactAction.CALL) Glyph.CALL else Glyph.MESSAGE
+
 /** Calls or writes to the person a reminder is about. */
+fun reach(context: Context, c: ReminderContact) {
+    val intent = ContactActions.intent(context, c)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    if (intent == null || runCatching { context.startActivity(intent) }.isFailure) Snack.show("No app on this phone can do that")
+}
+
 @Composable
 fun ContactButton(c: ReminderContact) {
     val context = LocalContext.current
-    IconAction(
-        if (c.action == ContactAction.CALL) Glyph.CALL else Glyph.MESSAGE, "${c.action.verb} ${c.name}",
-        onClick = {
-            val intent = ContactActions.intent(context, c)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            if (intent == null || runCatching { context.startActivity(intent) }.isFailure) Snack.show("No app on this phone can do that")
-        },
-        tint = PlanrTheme.look.link,
-    )
+    IconAction(c.icon, c.said, { reach(context, c) }, tint = PlanrTheme.look.link)
 }

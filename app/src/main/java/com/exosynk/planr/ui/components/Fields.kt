@@ -16,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -38,6 +39,7 @@ import com.exosynk.planr.ui.theme.PlanrTheme
  *
  * @param lines how many to show at first. It grows with what is typed; at 1 that stays free of line breaks.
  * @param error what is wrong with what was typed, in words.
+ * @param whole selects what is in it when it is tapped, to be typed over.
  */
 @Composable
 fun PlanrField(
@@ -51,6 +53,7 @@ fun PlanrField(
     keyboard: KeyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences),
     actions: KeyboardActions = KeyboardActions.Default,
     trailing: (@Composable () -> Unit)? = null,
+    whole: Boolean = false,
 ) {
     val look = PlanrTheme.look
     val touch = remember { MutableInteractionSource() }
@@ -58,6 +61,7 @@ fun PlanrField(
     // The cursor starts after text that is already there.
     var typed by remember { mutableStateOf(TextFieldValue(value, TextRange(value.length))) }
     val shown = if (typed.text == value) typed else TextFieldValue(value, TextRange(value.length))
+    LaunchedEffect(focused) { if (whole && focused) typed = shown.copy(selection = TextRange(0, shown.text.length)) }
     val shape = RoundedCornerShape(look.shape.control)
     val edge = when {
         error != null -> look.danger

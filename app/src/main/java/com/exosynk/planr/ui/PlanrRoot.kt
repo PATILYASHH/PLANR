@@ -157,7 +157,7 @@ fun PlanrRoot(asked: Destination?, onThere: () -> Unit = {}) {
                             Tab.TODAY -> TodayScreen(
                                 room, top, day, { pickedDay = it?.toEpochDay() }, open, onAdd = { adding = true }, onSuggestions = { reviewing = true },
                             )
-                            Tab.REMINDERS -> RemindersScreen(room, top, open)
+                            Tab.REMINDERS -> RemindersScreen(room, top, open, onAdd = { adding = true })
                             Tab.ALARMS -> {
                                 val both = @Composable {
                                     Column {

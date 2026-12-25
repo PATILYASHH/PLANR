@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -44,7 +45,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.reminder.dueText
+import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.ui.components.daysText
+import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -69,6 +72,7 @@ fun SearchScreen(
     val notes by db.noteDao().observeAll().collectAsState(initial = emptyList())
     val routines by db.routineDao().observeAll().collectAsState(initial = emptyList())
     var query by rememberSaveable { mutableStateOf("") }
+    val t = TimeText.of(LocalContext.current)
     val focus = remember { FocusRequester() }
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
 
@@ -77,7 +81,7 @@ fun SearchScreen(
     val sections: List<Pair<String, List<Hit>>> = if (q.isEmpty()) emptyList() else listOf(
         "Reminders" to reminders.filter { it.title.has() || it.notes.has() || (it.contactName?.has() == true) }.map { r ->
             Hit(Icons.Outlined.TaskAlt, r.title, listOfNotNull(
-                r.dueAt?.let { dueText(r) } ?: "Anytime",
+                r.dueText(t, LocalDateTime.now()) ?: "Any time",
                 "done".takeIf { r.completed },
                 r.contactName,
             ).joinToString(" · ")) { openReminder(r.id) }

@@ -49,6 +49,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
 import com.exosynk.planr.ui.theme.Glyph
+import com.exosynk.planr.ui.theme.Hue
 import com.exosynk.planr.ui.theme.NoteTint
 import com.exosynk.planr.ui.theme.PlanrTheme
 import kotlinx.coroutines.launch
@@ -138,9 +139,9 @@ fun ChoiceSheet(title: String, options: List<String>, selected: Int, onPick: (In
     }
 }
 
-/** An option with a round mark, which is filled when it is the picked one. */
+/** An option with a round mark, which is filled when it is the picked one. [dot] is the colour of the list it names. */
 @Composable
-fun ChoiceRow(label: String, selected: Boolean, detail: String? = null, onPick: () -> Unit) {
+fun ChoiceRow(label: String, selected: Boolean, detail: String? = null, dot: Hue? = null, onPick: () -> Unit) {
     val look = PlanrTheme.look
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(look.shape.control)).selectable(selected, role = Role.RadioButton, onClick = onPick)
@@ -148,7 +149,8 @@ fun ChoiceRow(label: String, selected: Boolean, detail: String? = null, onPick: 
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Pic(if (selected) Glyph.CHECK_CIRCLE else Glyph.RADIO_EMPTY, tint = if (selected) look.link else look.outline)
-        Column(Modifier.weight(1f).padding(start = 14.dp)) {
+        if (dot != null) Box(Modifier.padding(start = 14.dp)) { HueDot(dot) }
+        Column(Modifier.weight(1f).padding(start = if (dot != null) 10.dp else 14.dp)) {
             Text(label, style = look.type.item, color = look.text)
             if (detail != null) Text(detail, style = look.type.detail, color = look.muted)
         }

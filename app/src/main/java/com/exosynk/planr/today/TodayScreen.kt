@@ -52,7 +52,9 @@ import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.ui.components.Bit
 import com.exosynk.planr.ui.components.ButtonKind
 import com.exosynk.planr.ui.components.ButtonPair
+import com.exosynk.planr.ui.components.CardRows
 import com.exosynk.planr.ui.components.DetailLine
+import com.exosynk.planr.ui.components.EmptyCard
 import com.exosynk.planr.ui.components.GivingRow
 import com.exosynk.planr.ui.components.HueTile
 import com.exosynk.planr.ui.components.ItemRow
@@ -213,21 +215,8 @@ private fun SuggestionsCard(count: Int, onReview: () -> Unit) {
 @Composable
 private fun Overdue(overdue: List<Reminder>, a: Around) {
     if (overdue.isEmpty()) return
-    var all by rememberSaveable { mutableStateOf(false) }
-    val rows = if (all || overdue.size <= OVERDUE_SHOWN + 1) overdue else overdue.take(OVERDUE_SHOWN)
     SectionHead("Overdue", top = 16.dp)
-    PlanrCard {
-        rows.forEachIndexed { i, r ->
-            key(r.id) {
-                if (i > 0) RowLine()
-                OverdueRow(r, a)
-            }
-        }
-        if (rows.size < overdue.size) {
-            RowLine()
-            PlanrButton("Show ${overdue.size - rows.size} more", { all = true }, Modifier.padding(horizontal = 4.dp), kind = ButtonKind.TEXT)
-        }
-    }
+    PlanrCard { CardRows(overdue, { it.id }, first = OVERDUE_SHOWN) { OverdueRow(it, a) } }
 }
 
 @Composable
@@ -264,10 +253,10 @@ private fun YourDay(plan: DayPlan, date: LocalDate, a: Around, onAdd: () -> Unit
     val entries = plan.allDay + plan.timed
     SectionHead("Your day", top = 16.dp)
     if (entries.isEmpty()) {
-        PlanrCard(padding = PaddingValues(16.dp)) {
-            Text(if (date == a.today) "Nothing planned for today" else "Nothing planned for this day", style = PlanrTheme.type.value, color = PlanrTheme.look.text)
-            if (!date.isBefore(a.today)) PlanrButton("Add something", onAdd, Modifier.padding(top = 12.dp), kind = ButtonKind.TONAL, icon = Glyph.ADD)
-        }
+        EmptyCard(
+            if (date == a.today) "Nothing planned for today" else "Nothing planned for this day",
+            action = "Add something".takeIf { !date.isBefore(a.today) }, onAction = onAdd,
+        )
         return
     }
     val times = entries.map { it.time(a.t) }

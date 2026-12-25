@@ -6,6 +6,8 @@ import android.graphics.PixelFormat
 import android.graphics.RenderNode
 import android.hardware.HardwareBuffer
 import android.media.ImageReader
+import android.view.Gravity
+import android.view.WindowManager
 import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -25,10 +27,13 @@ import java.io.File
 
 private val shots: String? = System.getenv("PLANR_SHOTS")
 
-/** Shows [content] in [look] on a phone [width] dp wide with text [text] times as large, then runs [check]. */
-fun ComposeTestRule.show(look: Look, text: Float = 1f, width: Int = 360, content: @Composable () -> Unit, check: () -> Unit) {
+/** A phone high enough that nothing in a list is still out of sight, and so not made yet. */
+const val ALL_OF_IT = 4000
+
+/** Shows [content] in [look] on a phone [width] by [height] dp large with text [text] times as large, then runs [check]. */
+fun ComposeTestRule.show(look: Look, text: Float = 1f, width: Int = 360, height: Int = 780, content: @Composable () -> Unit, check: () -> Unit) {
     // Pictures are drawn at the preview's size, to be put beside it.
-    RuntimeEnvironment.setQualifiers(if (shots == null) "w${width}dp-h780dp-xhdpi" else "w390dp-h844dp-xhdpi")
+    RuntimeEnvironment.setQualifiers(if (shots == null) "w${width}dp-h${height}dp-xhdpi" else "w390dp-h844dp-xhdpi")
     RuntimeEnvironment.setFontScale(text)
     try {
         ActivityScenario.launch(ComponentActivity::class.java).use { phone ->
@@ -51,9 +56,9 @@ fun ComposeTestRule.show(look: Look, text: Float = 1f, width: Int = 360, content
  * All five looks, on an ordinary phone and on one set up for someone who sees little: text at
  * double size and everything else enlarged too, which leaves a screen 320 dp wide.
  */
-fun ComposeTestRule.forEachLook(content: @Composable () -> Unit, check: (Look) -> Unit) = LOOKS.forEach { look ->
-    show(look, content = content) { check(look) }
-    show(look, text = 2f, width = 320, content = content) { check(look) }
+fun ComposeTestRule.forEachLook(content: @Composable () -> Unit, height: Int = 780, check: (Look) -> Unit) = LOOKS.forEach { look ->
+    show(look, height = height, content = content) { check(look) }
+    show(look, text = 2f, width = 320, height = height, content = content) { check(look) }
 }
 
 /** Waits for work outside the screen too, such as saving: [ComposeTestRule.waitUntil] alone lets none of it report back. */
@@ -72,9 +77,11 @@ fun shot(name: String) {
     val screen = RenderNode("screen").apply { setPosition(0, 0, m.widthPixels, m.heightPixels) }
     val canvas = screen.beginRecording()
     WindowInspector.getGlobalWindowViews().forEach { v ->
-        // Dialogs are centred by the phone's window manager, which isn't here.
+        // The phone's window manager would put them in their places, but isn't here: a menu where it asks to be, a dialog in the middle.
+        val window = v.layoutParams as? WindowManager.LayoutParams
         canvas.save()
-        canvas.translate((m.widthPixels - v.width) / 2f, (m.heightPixels - v.height) / 2f)
+        if (window != null && window.gravity and Gravity.TOP == Gravity.TOP) canvas.translate(window.x.toFloat(), window.y.toFloat())
+        else canvas.translate((m.widthPixels - v.width) / 2f, (m.heightPixels - v.height) / 2f)
         v.draw(canvas)
         canvas.restore()
     }

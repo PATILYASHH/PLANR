@@ -5,6 +5,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -21,7 +22,7 @@ import androidx.test.espresso.Espresso
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.settle
-import com.exosynk.planr.today.dayLabel
+import com.exosynk.planr.time.dayLabel
 import com.exosynk.planr.ui.components.Snack
 import com.exosynk.planr.ui.onboarding.Onboarding
 import com.exosynk.planr.ui.theme.ClassicLight
@@ -156,6 +157,22 @@ class ShellTest {
             planr.recreate()
             phone.waitForIdle()
             title("Today").assertIsDisplayed()
+        }
+    }
+
+    @Test fun turningThePhoneKeepsWhatWasFilledIn() {
+        val tap = Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_NEW_REMINDER)
+        ActivityScenario.launch<MainActivity>(tap).use { planr ->
+            phone.waitTillShown("New reminder")
+            phone.type("Title", "Buy a cake")
+            phone.press("Pin to top")
+            planr.recreate()
+            phone.waitTillShown("New reminder")
+            phone.onNode(hasSetTextAction() and hasText("Buy a cake")).assertExists()
+            phone.find("Pin to top").assertIsOn()
+            // It is still known what was changed.
+            phone.press("Close")
+            phone.onNodeWithText("Discard your changes?").assertIsDisplayed()
         }
     }
 }

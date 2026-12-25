@@ -3,8 +3,11 @@ package com.exosynk.planr.data
 import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.alarm.AlarmGroup
 import com.exosynk.planr.notes.Note
+import com.exosynk.planr.reminder.AlertStyle
+import com.exosynk.planr.reminder.ContactAction
 import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.reminder.ReminderCategory
+import com.exosynk.planr.reminder.Repeat
 import com.exosynk.planr.routine.Routine
 import com.exosynk.planr.routine.RoutineCodec
 import com.exosynk.planr.routine.RoutineUpgrade
@@ -91,22 +94,7 @@ object Backup {
         root.put("reminderCategories", JSONArray().apply {
             p.categories.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color)) }
         })
-        root.put("reminders", JSONArray().apply {
-            p.reminders.forEach { r ->
-                put(JSONObject().apply {
-                    put("id", r.id); put("title", r.title); put("notes", r.notes)
-                    r.dueAt?.let { put("dueAt", it) }; put("allDay", r.allDay); put("repeat", r.repeat)
-                    put("earlyMinutes", r.earlyMinutes); r.categoryId?.let { put("categoryId", it) }
-                    put("pinned", r.pinned); put("alertStyle", r.alertStyle); put("completed", r.completed)
-                    r.completedAt?.let { put("completedAt", it) }; r.noteId?.let { put("noteId", it) }
-                    put("createdAt", r.createdAt)
-                    r.contactName?.let { put("contactName", it) }
-                    r.contactNumber?.let { put("contactNumber", it) }
-                    r.contactAction?.let { put("contactAction", it) }
-                    r.externalKey?.let { put("externalKey", it) }
-                })
-            }
-        })
+        root.put("reminders", JSONArray().apply { p.reminders.forEach { put(json(it)) } })
         root.put("notes", JSONArray().apply {
             p.notes.forEach { n ->
                 put(JSONObject().apply {
@@ -183,36 +171,9 @@ object Backup {
             )
         }.distinctBy { it.id }
         val noteIds = notes.map { it.id }.toSet()
-        val reminders = root.optJSONArray("reminders").objects().mapNotNull { o ->
-            val id = o.optLong("id", 0L).takeIf { it > 0 } ?: return@mapNotNull null
-            val title = o.optString("title", "").take(120).ifBlank { return@mapNotNull null }
-            Reminder(
-                id = id,
-                title = title,
-                notes = o.optString("notes", "").take(1000),
-                dueAt = if (o.has("dueAt")) o.optLong("dueAt") else null,
-                allDay = o.optBoolean("allDay", false),
-                repeat = o.optString("repeat", "NONE").let { v ->
-                    if (com.exosynk.planr.reminder.Repeat.entries.any { it.name == v }) v else "NONE"
-                },
-                earlyMinutes = o.optInt("earlyMinutes", 0).coerceIn(0, 7 * 24 * 60),
-                categoryId = if (o.has("categoryId")) o.optLong("categoryId").takeIf { it in categoryIds } else null,
-                pinned = o.optBoolean("pinned", false),
-                alertStyle = o.optString("alertStyle", "NOTIFICATION").let { v ->
-                    if (com.exosynk.planr.reminder.AlertStyle.entries.any { it.name == v }) v else "NOTIFICATION"
-                },
-                completed = o.optBoolean("completed", false),
-                completedAt = if (o.has("completedAt")) o.optLong("completedAt") else null,
-                noteId = if (o.has("noteId")) o.optLong("noteId").takeIf { it in noteIds } else null,
-                createdAt = o.optLong("createdAt", 0L),
-                contactName = o.optString("contactName", "").take(80).takeIf { it.isNotBlank() },
-                contactNumber = o.optString("contactNumber", "").take(40).takeIf { it.isNotBlank() },
-                contactAction = o.optString("contactAction", "").takeIf { v ->
-                    com.exosynk.planr.reminder.ContactAction.entries.any { it.name == v }
-                },
-                externalKey = o.optString("externalKey", "").take(120).takeIf { it.isNotBlank() },
-            )
-        }.distinctBy { it.id }
+        val reminders = root.optJSONArray("reminders").objects().map(::reminder).filter { it.id > 0 && it.title.isNotBlank() }
+            .map { r -> r.copy(categoryId = r.categoryId?.takeIf { it in categoryIds }, noteId = r.noteId?.takeIf { it in noteIds }) }
+            .distinctBy { it.id }
         val routines = root.optJSONArray("routines").objects().mapNotNull { o ->
             val id = o.optLong("id", 0L).takeIf { it > 0 } ?: return@mapNotNull null
             val saved = o.optJSONObject("trigger")?.toString() ?: return@mapNotNull null
@@ -224,6 +185,42 @@ object Backup {
         }.distinctBy { it.id }
         return PlannerData(groups, alarms, categories, reminders, notes, routines)
     }
+
+    // ── One of each, also for keeping what is filled into a form ────────
+
+    fun json(r: Reminder): JSONObject = JSONObject().apply {
+        put("id", r.id); put("title", r.title); put("notes", r.notes)
+        r.dueAt?.let { put("dueAt", it) }; put("allDay", r.allDay); put("repeat", r.repeat)
+        put("earlyMinutes", r.earlyMinutes); r.categoryId?.let { put("categoryId", it) }
+        put("pinned", r.pinned); put("alertStyle", r.alertStyle); put("completed", r.completed)
+        r.completedAt?.let { put("completedAt", it) }; r.noteId?.let { put("noteId", it) }
+        put("createdAt", r.createdAt)
+        r.contactName?.let { put("contactName", it) }
+        r.contactNumber?.let { put("contactNumber", it) }
+        r.contactAction?.let { put("contactAction", it) }
+        r.externalKey?.let { put("externalKey", it) }
+    }
+
+    fun reminder(o: JSONObject): Reminder = Reminder(
+        id = o.optLong("id", 0L),
+        title = o.optString("title", "").take(120),
+        notes = o.optString("notes", "").take(1000),
+        dueAt = if (o.has("dueAt")) o.optLong("dueAt") else null,
+        allDay = o.optBoolean("allDay", false),
+        repeat = o.optString("repeat").takeIf { v -> Repeat.entries.any { it.name == v } } ?: Repeat.NONE.name,
+        earlyMinutes = o.optInt("earlyMinutes", 0).coerceIn(0, 7 * 24 * 60),
+        categoryId = if (o.has("categoryId")) o.optLong("categoryId") else null,
+        pinned = o.optBoolean("pinned", false),
+        alertStyle = o.optString("alertStyle").takeIf { v -> AlertStyle.entries.any { it.name == v } } ?: AlertStyle.NOTIFICATION.name,
+        completed = o.optBoolean("completed", false),
+        completedAt = if (o.has("completedAt")) o.optLong("completedAt") else null,
+        noteId = if (o.has("noteId")) o.optLong("noteId") else null,
+        createdAt = o.optLong("createdAt", 0L),
+        contactName = o.optString("contactName", "").take(80).takeIf { it.isNotBlank() },
+        contactNumber = o.optString("contactNumber", "").take(40).takeIf { it.isNotBlank() },
+        contactAction = o.optString("contactAction").takeIf { v -> ContactAction.entries.any { it.name == v } },
+        externalKey = o.optString("externalKey", "").take(120).takeIf { it.isNotBlank() },
+    )
 
     /**
      * Parses a backup file. What the file doesn't say about settings stays as it is [here].

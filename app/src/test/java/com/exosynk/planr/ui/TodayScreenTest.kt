@@ -11,14 +11,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
-import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -134,19 +131,6 @@ class TodayScreenTest {
 
     private fun screen(day: LocalDate? = null, check: () -> Unit) = phone.show(ClassicLight, content = { Screen(day) }, check = check)
 
-    private fun press(text: String) {
-        phone.onNode((hasText(text) or hasContentDescription(text)) and !isHeading()).performScrollTo().performClick()
-        phone.waitForIdle()
-    }
-
-    private fun gone(text: String) = phone.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty()
-
-    /** Everything a screen reader finds from top to bottom. */
-    private fun spoken(): List<String> {
-        fun SemanticsNode.all(): List<SemanticsNode> = listOf(this) + children.flatMap { it.all() }
-        return phone.onAllNodes(isRoot()).onFirst().fetchSemanticsNode().all().sortedBy { it.positionInRoot.y }.map { it.spokenName() }.filter { it.isNotEmpty() }
-    }
-
     // ── Tests ───────────────────────────────────────────────────────────
 
     @Test fun readableAndReachableInEveryLook() {
@@ -173,7 +157,7 @@ class TodayScreenTest {
         fullDay()
         phone.forEachLook({ Screen() }) { look ->
             phone.waitTillShown("Dentist")
-            press("Month")
+            phone.press("Month")
             phone.assertAccessible()
             shot("Month-${look.id}")
         }
@@ -183,7 +167,7 @@ class TodayScreenTest {
         fullDay()
         screen {
             phone.waitTillShown("Dentist")
-            val said = spoken()
+            val said = phone.spoken()
             val expected = listOf(
                 "Friday, 25 December",
                 "2 AI suggestions",
@@ -215,7 +199,7 @@ class TodayScreenTest {
         screen {
             phone.waitTillShown("Dentist")
             listOf("Send invoice", "Wake up", "Christmas dinner").forEach { phone.onNodeWithText(it).performScrollTo().performClick() }
-            press("Review AI suggestions")
+            phone.press("Review AI suggestions")
             assertEquals(listOf("reminder", "alarm", "note"), opened.map { it.substringBefore(':') })
             assertEquals(1, reviewing)
         }
@@ -225,17 +209,17 @@ class TodayScreenTest {
         save(due("Send invoice", today.atTime(13, 0)))
         screen {
             phone.waitTillShown("Send invoice")
-            press("Mark Send invoice as done")
+            phone.press("Mark Send invoice as done")
             phone.waitTillShown("Done")
             val message = nextMessage()
             assertEquals("Done: Send invoice" to "Undo", message.text to message.action)
             message.onAction!!()
-            phone.waitTill { gone("Done") }
+            phone.waitTill { phone.gone("Done") }
             // It can be ticked and unticked by hand too.
-            press("Mark Send invoice as done")
+            phone.press("Mark Send invoice as done")
             phone.waitTillShown("Done")
-            press("Mark Send invoice as not done")
-            phone.waitTill { gone("Done") }
+            phone.press("Mark Send invoice as not done")
+            phone.waitTill { phone.gone("Done") }
             assertEquals(false, saved("Send invoice").completed)
         }
     }
@@ -253,9 +237,9 @@ class TodayScreenTest {
         save(late)
         screen {
             phone.waitTillShown("Overdue")
-            press("Do today: Pay electricity bill")
-            phone.waitTill { gone("Overdue") }
-            phone.onNode(hasText("18:00") and hasText("Pay electricity bill")).assertExists()
+            phone.press("Do today: Pay electricity bill")
+            phone.waitTill { phone.gone("Overdue") }
+            phone.waitTill { phone.onAllNodes(hasText("18:00") and hasText("Pay electricity bill")).fetchSemanticsNodes().size == 1 }
             val message = nextMessage()
             assertEquals("Moved to today at 18:00: Pay electricity bill" to "Undo", message.text to message.action)
             message.onAction!!()
@@ -268,8 +252,8 @@ class TodayScreenTest {
         save(*(1L..9).map { due("Late $it", today.minusDays(it).atTime(8, 0)) }.toTypedArray())
         screen {
             phone.waitTillShown("Late 9")
-            assertTrue(gone("Late 1"))
-            press("Show 5 more")
+            assertTrue(phone.gone("Late 1"))
+            phone.press("Show 5 more")
             phone.onNodeWithText("Late 1").assertExists()
         }
     }
@@ -279,14 +263,14 @@ class TodayScreenTest {
         save(due("Buy a cake", today.plusDays(1).atTime(10, 0)))
         screen {
             phone.waitTillShown("Dentist")
-            press("Saturday 26 December, 2 planned")
+            phone.press("Saturday 26 December, 2 planned")
             phone.waitTillShown("Buy a cake")
             phone.onNodeWithContentDescription("Saturday 26 December, selected, 2 planned").assertExists()
             phone.onNodeWithText("Saturday, 26 December").assertIsDisplayed()
-            assertTrue("only today has these", gone("Overdue") && gone("Notes edited today"))
+            assertTrue("only today has these", phone.gone("Overdue") && phone.gone("Notes edited today"))
             phone.onNodeWithContentDescription("It is 09:41 now").assertDoesNotExist()
             phone.onNode(hasText("Concert") and hasText("Event, until 01:00")).assertExists()
-            press("Today")
+            phone.press("Today")
             phone.waitTillShown("Overdue")
             assertTrue("nothing to come back from", phone.onAllNodes(hasText("Today") and !isHeading()).fetchSemanticsNodes().isEmpty())
         }
@@ -294,7 +278,7 @@ class TodayScreenTest {
 
     @Test fun anEmptyDayOffersToAddSomething() = screen(today.plusDays(2)) {
         phone.waitTillShown("Nothing planned for this day")
-        press("Add something")
+        phone.press("Add something")
         assertEquals(1, adding)
     }
 
@@ -304,20 +288,20 @@ class TodayScreenTest {
     }
 
     @Test fun theWholeMonth() = screen {
-        press("Month")
+        phone.press("Month")
         phone.onNodeWithText("December 2026").assertIsDisplayed()
         phone.onNodeWithContentDescription("Thursday 31 December, nothing planned").assertExists()
-        press("Next month")
+        phone.press("Next month")
         phone.onNodeWithText("January 2027").assertIsDisplayed()
         phone.onNodeWithText("Friday, 25 December").assertIsDisplayed()
-        press("Friday 1 January 2027, nothing planned")
+        phone.press("Friday 1 January 2027, nothing planned")
         phone.onNodeWithText("Friday, 1 January 2027").assertIsDisplayed()
-        press("Week")
+        phone.press("Week")
         phone.onNodeWithText("January 2027").assertDoesNotExist()
         phone.onNodeWithContentDescription("Monday 28 December, nothing planned").assertExists()
-        press("Month")
-        press("Previous month")
-        press("Today")
+        phone.press("Month")
+        phone.press("Previous month")
+        phone.press("Today")
         phone.onNodeWithText("December 2026").assertIsDisplayed()
         phone.onNodeWithText("Friday, 25 December").assertIsDisplayed()
     }
@@ -340,14 +324,14 @@ class TodayScreenTest {
     @Test fun theCalendarIsOfferedUntilThereIsAnAnswer() {
         screen {
             phone.waitTillShown("Show your phone's calendar here too?")
-            press("Not now")
-            phone.waitTill { gone("Show your phone's calendar here too?") }
+            phone.press("Not now")
+            phone.waitTill { phone.gone("Show your phone's calendar here too?") }
             assertTrue(nextMessage().text.contains("Settings"))
         }
         assertEquals(true to false, SettingsStore(app).current.let { it.calendarAsked to it.deviceCalendar })
         screen {
             phone.waitTillShown("Nothing planned for today")
-            assertTrue(gone("Show your phone's calendar here too?"))
+            assertTrue(phone.gone("Show your phone's calendar here too?"))
         }
     }
 
@@ -355,9 +339,9 @@ class TodayScreenTest {
         FakeCalendar.install(app, FakeCalendar.Event(1, "Dentist", today.atTime(10, 30), today.atTime(11, 15)))
         screen {
             phone.waitTillShown("Show your phone's calendar here too?")
-            press("Show")
+            phone.press("Show")
             phone.waitTillShown("Dentist")
-            assertTrue(gone("Show your phone's calendar here too?"))
+            assertTrue(phone.gone("Show your phone's calendar here too?"))
         }
     }
 
@@ -366,8 +350,8 @@ class TodayScreenTest {
         app.settings.edit { it.copy(deviceCalendar = true) }
         screen {
             phone.waitTillShown("Dentist")
-            press("Month")
-            repeat(3) { press("Next month") }
+            phone.press("Month")
+            repeat(3) { phone.press("Next month") }
             Thread.sleep(100)
             phone.waitForIdle()
             phone.onNodeWithText("Dentist").assertExists()
@@ -386,8 +370,8 @@ class TodayScreenTest {
         phone.show(ClassicLight, content = card) {
             phone.onNodeWithText("Newer data from Pixel 8").assertIsDisplayed()
             phone.onNodeWithText("Saved today at 08:10. This phone also has changes that aren't in it; using it here replaces them.").assertIsDisplayed()
-            press("Use it here")
-            press("Keep this phone's")
+            phone.press("Use it here")
+            phone.press("Keep this phone's")
             assertEquals(listOf("use", "keep"), answers)
         }
     }

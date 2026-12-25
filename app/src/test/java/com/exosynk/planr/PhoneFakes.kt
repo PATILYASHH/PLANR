@@ -12,6 +12,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Instances
+import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Settings
 import com.exosynk.planr.connect.Conectr
 import com.exosynk.planr.connect.PlanrAi
@@ -25,6 +26,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.fakes.RoboCursor
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -70,6 +72,18 @@ class FakeCalendar : FakeProvider() {
             Robolectric.buildContentProvider(FakeCalendar::class.java).create(CalendarContract.AUTHORITY)
         }
     }
+}
+
+/** Lets PLANR read the contacts, where looking for [typed] finds [people]. */
+fun Application.hasContacts(typed: String, vararg people: Pair<String, String>) {
+    shadowOf(this).grantPermissions(Manifest.permission.READ_CONTACTS)
+    val found = object : RoboCursor() {
+        // A real one is a new one each time it is asked for.
+        override fun close() { moveToPosition(-1) }
+    }
+    found.setColumnNames(listOf(Phone.DISPLAY_NAME, Phone.NUMBER, Phone.TYPE, Phone.LABEL))
+    found.setResults(people.map { (name, number) -> arrayOf<Any?>(name, number, Phone.TYPE_MOBILE, null) }.toTypedArray())
+    shadowOf(contentResolver).setCursor(Uri.withAppendedPath(Phone.CONTENT_FILTER_URI, Uri.encode(typed)), found)
 }
 
 /** CONECTR, installed and holding suggestions for PLANR. */

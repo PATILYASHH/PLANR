@@ -9,8 +9,6 @@ import com.exosynk.planr.reminder.Repeat
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeFormatter
-import java.util.Locale
 
 /** Something with a place in the day. */
 sealed interface DayEntry {
@@ -100,14 +98,6 @@ private fun CalendarEvent.on(date: LocalDate): DayEntry.Event? {
 
 fun Reminder.isOverdue(today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): Boolean =
     !completed && dueAt != null && ReminderTime.toLocal(dueAt, zone).toLocalDate().isBefore(today)
-
-/** A day as a screen reader says it: "Friday 25 December, today, selected, 3 planned". */
-fun dayLabel(d: LocalDate, today: LocalDate, selected: Boolean, planned: Int, locale: Locale): String = listOfNotNull(
-    d.format(DateTimeFormatter.ofPattern(if (d.year == today.year) "EEEE d MMMM" else "EEEE d MMMM yyyy", locale)),
-    "today".takeIf { d == today },
-    "selected".takeIf { selected },
-    if (planned == 0) "nothing planned" else "$planned planned",
-).joinToString(", ")
 
 /**
  * [r] for today: at its time if that is still to come, otherwise all day. Null when it shouldn't be

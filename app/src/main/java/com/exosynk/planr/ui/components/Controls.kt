@@ -2,12 +2,15 @@ package com.exosynk.planr.ui.components
 
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -290,11 +293,19 @@ fun ChipRow(modifier: Modifier = Modifier, bleed: Dp = 16.dp, content: @Composab
     ) { content() }
 }
 
-/** Reaches [by] past the padding on both sides. */
-internal fun Modifier.bleeds(by: Dp) = layout { inner, limits ->
-    val extra = by.roundToPx() * 2
-    val placed = inner.measure(limits.copy(minWidth = limits.maxWidth + extra, maxWidth = limits.maxWidth + extra))
-    layout(limits.maxWidth, placed.height) { placed.place(-extra / 2, 0) }
+/** Chips that go on in the next line, so that all of them are in sight. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun ChipFlow(modifier: Modifier = Modifier, content: @Composable () -> Unit) =
+    FlowRow(modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp)) { content() }
+
+/** Reaches [by] past the padding on both sides, or less if it is [enough] wide before that. */
+internal fun Modifier.bleeds(by: Dp, enough: Dp = Dp.Infinity) = layout { inner, limits ->
+    val missing = if (enough == Dp.Infinity) Int.MAX_VALUE else (enough.roundToPx() - limits.maxWidth + 1) / 2
+    val side = missing.coerceIn(0, by.roundToPx())
+    val width = limits.maxWidth + side * 2
+    val placed = inner.measure(limits.copy(minWidth = width, maxWidth = width))
+    layout(limits.maxWidth, placed.height) { placed.place(-side, 0) }
 }
 
 /**
@@ -364,7 +375,10 @@ fun MoreMenu(of: String, items: List<MenuItem>, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     Box(modifier) {
         IconAction(Glyph.MORE, "More for $of", { open = true }, tint = look.muted)
-        DropdownMenu(open, { open = false }, shape = RoundedCornerShape(look.shape.control), containerColor = look.solid) {
+        DropdownMenu(
+            open, { open = false }, shape = RoundedCornerShape(look.shape.control), containerColor = look.solid,
+            border = BorderStroke(look.shape.edge, look.rim()),
+        ) {
             items.forEach { item ->
                 val ink = if (item.danger) look.danger else look.text
                 DropdownMenuItem(

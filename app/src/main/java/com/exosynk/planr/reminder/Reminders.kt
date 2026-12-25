@@ -12,6 +12,7 @@ import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.alarm.AlarmService
 import com.exosynk.planr.engine.Notifier
 import com.exosynk.planr.time.TimeText
+import com.exosynk.planr.ui.components.Snack
 import com.exosynk.planr.ui.widget.PlanrWidget
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -55,7 +56,7 @@ object Reminders {
     suspend fun completeWithUndo(context: Context, r: Reminder) {
         complete(context, r.id)
         val app = context.applicationContext
-        com.exosynk.planr.ui.components.Snack.show("Done: ${r.title}", "Undo") {
+        Snack.show("Done: ${r.title}", "Undo") {
             PlanrApp.instance.appScope.launch { save(app, r) }
         }
     }
@@ -64,9 +65,34 @@ object Reminders {
     suspend fun deleteWithUndo(context: Context, r: Reminder) {
         delete(context, r.id)
         val app = context.applicationContext
-        com.exosynk.planr.ui.components.Snack.show("Deleted: ${r.title}", "Undo") {
+        Snack.show("Deleted: ${r.title}", "Undo") {
             PlanrApp.instance.appScope.launch { save(app, r) }
         }
+    }
+
+    /** Deletes [those], which are all completed, and offers Undo. */
+    suspend fun deleteCompletedWithUndo(context: Context, those: List<Reminder>) {
+        those.forEach { delete(context, it.id) }
+        val app = context.applicationContext
+        Snack.show(if (those.size == 1) "Deleted: ${those[0].title}" else "Deleted ${those.size} completed reminders", "Undo") {
+            PlanrApp.instance.appScope.launch { those.forEach { save(app, it) } }
+        }
+    }
+
+    suspend fun pin(context: Context, r: Reminder, pinned: Boolean) {
+        change(context, r) { it.copy(pinned = pinned) }
+        Snack.show((if (pinned) "Pinned to the top: " else "No longer pinned: ") + r.title)
+    }
+
+    suspend fun moveTo(context: Context, r: Reminder, list: ReminderCategory?) {
+        change(context, r) { it.copy(categoryId = list?.id) }
+        Snack.show((if (list != null) "Moved to ${list.name}: " else "On no list now: ") + r.title)
+    }
+
+    /** For what has nothing to do with when it rings: a snooze goes on. */
+    private suspend fun change(context: Context, r: Reminder, how: (Reminder) -> Reminder) {
+        app.db.reminderDao().get(r.id)?.let { app.db.reminderDao().upsert(how(it)) }
+        PlanrWidget.refresh(context)
     }
 
     /** Saves [r] as [moved], which is for today, and offers Undo. */
@@ -74,7 +100,7 @@ object Reminders {
         save(context, moved)
         val app = context.applicationContext
         val at = if (moved.allDay) "" else " at ${TimeText.of(context).time(ReminderTime.toLocal(moved.dueAt!!).toLocalTime())}"
-        com.exosynk.planr.ui.components.Snack.show("Moved to today$at: ${r.title}", "Undo") {
+        Snack.show("Moved to today$at: ${r.title}", "Undo") {
             PlanrApp.instance.appScope.launch { save(app, r) }
         }
     }

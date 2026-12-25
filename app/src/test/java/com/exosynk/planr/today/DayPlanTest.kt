@@ -5,6 +5,7 @@ import com.exosynk.planr.notes.Note
 import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.reminder.ReminderTime
 import com.exosynk.planr.reminder.Repeat
+import com.exosynk.planr.time.dayLabel
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue

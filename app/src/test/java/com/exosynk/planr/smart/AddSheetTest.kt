@@ -1,8 +1,5 @@
 package com.exosynk.planr.smart
 
-import android.Manifest
-import android.net.Uri
-import android.provider.ContactsContract.CommonDataKinds.Phone
 import android.provider.Settings
 import androidx.compose.runtime.remember
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -16,6 +13,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.exosynk.planr.PlanrApp
+import com.exosynk.planr.hasContacts
 import com.exosynk.planr.settle
 import com.exosynk.planr.ui.assertAccessible
 import com.exosynk.planr.ui.forEachLook
@@ -33,9 +31,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
-import org.robolectric.fakes.RoboCursor
 import java.time.LocalDate
 
 @RunWith(RobolectricTestRunner::class)
@@ -119,17 +115,8 @@ class AddSheetTest {
 
     // ── Contacts ────────────────────────────────────────────────────────
 
-    private fun contacts(typed: String, vararg people: Pair<String, String>) {
-        shadowOf(app).grantPermissions(Manifest.permission.READ_CONTACTS)
-        val found = RoboCursor().apply {
-            setColumnNames(listOf(Phone.DISPLAY_NAME, Phone.NUMBER, Phone.TYPE, Phone.LABEL))
-            setResults(people.map { (name, number) -> arrayOf<Any?>(name, number, Phone.TYPE_MOBILE, null) }.toTypedArray())
-        }
-        shadowOf(app.contentResolver).setCursor(Uri.withAppendedPath(Phone.CONTENT_FILTER_URI, Uri.encode(typed)), found)
-    }
-
     @Test fun linksTheContactThatFits() {
-        contacts("Parth", "Parth Patil" to "98765 43210")
+        app.hasContacts("Parth", "Parth Patil" to "98765 43210")
         sheet {
             type("call Parth at 9pm")
             phone.waitTillShown("Call Parth Patil")
@@ -145,8 +132,8 @@ class AddSheetTest {
 
     /** "Pa" fits Pallavi, "Parth" doesn't: whoever fitted the first letters must not stay linked. */
     @Test fun aLongerNameIsLookedUpAgain() {
-        contacts("Pallavi", "Pallavi Rao" to "111")
-        contacts("Parth", "Parth Patil" to "222", "Parth Shah" to "333")
+        app.hasContacts("Pallavi", "Pallavi Rao" to "111")
+        app.hasContacts("Parth", "Parth Patil" to "222", "Parth Shah" to "333")
         sheet {
             type("call Pallavi at 9pm")
             phone.waitTillShown("Call Pallavi Rao")
@@ -162,7 +149,7 @@ class AddSheetTest {
 
     @Test fun contactsAreReadableAndReachableInEveryLook() {
         phone.forEachLook({
-            remember { contacts("Parth", "Parth Patil" to "98765 43210", "Parth Shah" to "91234 56789") }
+            remember { app.hasContacts("Parth", "Parth Patil" to "98765 43210", "Parth Shah" to "91234 56789") }
             AddSheet(null, "call Parth at 9pm", {}, {}, {})
         }) { look ->
             phone.waitTillShown("Parth Shah")

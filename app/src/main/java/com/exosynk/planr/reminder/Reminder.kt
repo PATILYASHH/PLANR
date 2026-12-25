@@ -34,9 +34,9 @@ enum class ContactAction(val verb: String) {
 
 data class ReminderContact(val name: String, val number: String, val action: ContactAction = ContactAction.CALL)
 
-enum class AlertStyle(val title: String) {
-    NOTIFICATION("Notification"),
-    ALARM("Alarm (full screen, rings)"),
+enum class AlertStyle(val title: String, val detail: String) {
+    NOTIFICATION("Notification", "A message with a sound"),
+    ALARM("Alarm", "Fills the screen and rings until you stop it"),
 }
 
 @Entity(tableName = "reminders")
@@ -122,9 +122,6 @@ interface ReminderDao {
 
     @Query("UPDATE reminders SET noteId = NULL WHERE noteId = :noteId")
     suspend fun unlinkNote(noteId: Long)
-
-    @Query("DELETE FROM reminders WHERE completed = 1")
-    suspend fun deleteCompleted()
 
     @Query("DELETE FROM reminders")
     suspend fun deleteAll()
