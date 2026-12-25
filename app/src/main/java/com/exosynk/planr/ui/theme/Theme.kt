@@ -1,5 +1,9 @@
 package com.exosynk.planr.ui.theme
 
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
@@ -61,6 +65,13 @@ fun PlanrTheme(look: Look, content: @Composable () -> Unit) {
             CompositionLocalProvider(LocalContentColor provides look.text, LocalTextStyle provides look.type.value, content = content)
         }
     }
+}
+
+/** How this look goes from one state to another. The phone's "remove animations" switches all of it off. */
+fun <T> Look.moves(): FiniteAnimationSpec<T> = when (shape.motion) {
+    Motion.BRISK -> tween(200)
+    Motion.SMOOTH -> spring(Spring.DampingRatioNoBouncy, Spring.StiffnessMediumLow)
+    Motion.FLUID -> spring(.8f, Spring.StiffnessMediumLow)
 }
 
 /** The look in Material's words, so that its dialogs, menus and pickers match. */

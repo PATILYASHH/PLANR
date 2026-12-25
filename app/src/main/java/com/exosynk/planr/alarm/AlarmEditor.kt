@@ -44,7 +44,7 @@ import com.exosynk.planr.ui.components.DayChips
 import com.exosynk.planr.ui.components.EditorPage
 import com.exosynk.planr.ui.components.Gap
 import com.exosynk.planr.ui.components.SectionCard
-import com.exosynk.planr.ui.components.SwitchRow
+import com.exosynk.planr.ui.components.OldSwitchRow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -196,16 +196,16 @@ fun AlarmEditor(modifier: Modifier, alarmId: Long, onDone: () -> Unit) {
                     onValueChange = { a = a.copy(volume = (it / 5f).roundToInt() * 5) },
                     valueRange = 5f..100f,
                 )
-                SwitchRow("Gradually increase volume", "Starts quiet and gets louder over 30 seconds", a.gradualVolume) {
+                OldSwitchRow("Gradually increase volume", "Starts quiet and gets louder over 30 seconds", a.gradualVolume) {
                     a = a.copy(gradualVolume = it)
                 }
             }
-            SwitchRow("Read time and alarm name aloud", null, a.readAloud) { a = a.copy(readAloud = it) }
+            OldSwitchRow("Read time and alarm name aloud", null, a.readAloud) { a = a.copy(readAloud = it) }
         }
         Gap(12.dp)
 
         SectionCard {
-            SwitchRow("Vibration", null, a.vibrate) { a = a.copy(vibrate = it) }
+            OldSwitchRow("Vibration", null, a.vibrate) { a = a.copy(vibrate = it) }
             if (a.vibrate) {
                 Chips(null, VibrationPattern.entries.toList(), a.pattern, { it.title }) {
                     a = a.copy(vibrationPattern = it.name)
@@ -215,7 +215,7 @@ fun AlarmEditor(modifier: Modifier, alarmId: Long, onDone: () -> Unit) {
         Gap(12.dp)
 
         SectionCard {
-            SwitchRow("Snooze", null, a.snoozeEnabled) { a = a.copy(snoozeEnabled = it) }
+            OldSwitchRow("Snooze", null, a.snoozeEnabled) { a = a.copy(snoozeEnabled = it) }
             if (a.snoozeEnabled) {
                 Chips("Interval", listOf(5, 10, 15, 30), a.snoozeMinutes, { "$it min" }) { a = a.copy(snoozeMinutes = it) }
                 Gap(4.dp)
@@ -231,7 +231,7 @@ fun AlarmEditor(modifier: Modifier, alarmId: Long, onDone: () -> Unit) {
                 a = a.copy(dismissChallenge = it.name)
             }
             Gap(4.dp)
-            SwitchRow(
+            OldSwitchRow(
                 "Morning brief",
                 "After dismissing: today's reminders, next alarm and running routines",
                 a.morningBrief,

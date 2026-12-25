@@ -44,7 +44,7 @@ import com.exosynk.planr.ui.components.Chips
 import com.exosynk.planr.ui.components.EditorPage
 import com.exosynk.planr.ui.components.Gap
 import com.exosynk.planr.ui.components.SectionCard
-import com.exosynk.planr.ui.components.SwitchRow
+import com.exosynk.planr.ui.components.OldSwitchRow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -202,7 +202,7 @@ fun ReminderEditor(
         Gap(12.dp)
 
         SectionCard {
-            SwitchRow("Date & time", if (due == null) "No date: shows under Anytime" else null, due != null) { on ->
+            OldSwitchRow("Date & time", if (due == null) "No date: shows under Anytime" else null, due != null) { on ->
                 setDue(if (on) LocalDateTime.now().plusHours(1).withMinute(0).withSecond(0).withNano(0) else null)
             }
             if (due != null) {
@@ -220,7 +220,7 @@ fun ReminderEditor(
                         }) { Text(due.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))) }
                     }
                 }
-                SwitchRow("All day", "Alerts at ${Reminder.ALL_DAY_ALERT_HOUR} AM", r.allDay) { r = r.copy(allDay = it) }
+                OldSwitchRow("All day", "Alerts at ${Reminder.ALL_DAY_ALERT_HOUR} AM", r.allDay) { r = r.copy(allDay = it) }
                 Chips("Repeat", Repeat.entries.toList(), r.repeatRule, { it.title }) { r = r.copy(repeat = it.name) }
                 Gap(8.dp)
                 Chips(
@@ -250,7 +250,7 @@ fun ReminderEditor(
                     { id -> categories.firstOrNull { it.id == id }?.name ?: "None" },
                 ) { r = r.copy(categoryId = it) }
             }
-            SwitchRow("Pin to top", null, r.pinned) { r = r.copy(pinned = it) }
+            OldSwitchRow("Pin to top", null, r.pinned) { r = r.copy(pinned = it) }
         }
         Gap(32.dp)
     }

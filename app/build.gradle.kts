@@ -103,7 +103,6 @@ dependencies {
     testImplementation(libs.androidx.compose.ui.test.junit4)
     // Compose brings an older one that doesn't know Android 16.
     testImplementation(libs.androidx.test.espresso.core)
-    testImplementation(libs.androidx.room.testing)
     // Android's org.json is a stub in local unit tests; use the real one there.
     testImplementation(libs.org.json)
     "ksp"(libs.androidx.room.compiler)

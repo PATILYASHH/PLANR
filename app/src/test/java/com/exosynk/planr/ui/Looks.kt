@@ -1,0 +1,91 @@
+package com.exosynk.planr.ui
+
+import android.graphics.Bitmap
+import android.graphics.HardwareRenderer
+import android.graphics.PixelFormat
+import android.graphics.RenderNode
+import android.hardware.HardwareBuffer
+import android.media.ImageReader
+import android.view.inspector.WindowInspector
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.test.core.app.ActivityScenario
+import com.exosynk.planr.ui.theme.LOOKS
+import com.exosynk.planr.ui.theme.Look
+import com.exosynk.planr.ui.theme.PlanrTheme
+import org.robolectric.RuntimeEnvironment
+import java.io.File
+
+private val shots: String? = System.getenv("PLANR_SHOTS")
+
+/** Shows [content] in [look] on a phone [width] dp wide with text [text] times as large, then runs [check]. */
+fun ComposeTestRule.show(look: Look, text: Float = 1f, width: Int = 360, content: @Composable () -> Unit, check: () -> Unit) {
+    // Pictures are drawn at the preview's size, to be put beside it.
+    RuntimeEnvironment.setQualifiers(if (shots == null) "w${width}dp-h780dp-xhdpi" else "w390dp-h844dp-xhdpi")
+    RuntimeEnvironment.setFontScale(text)
+    try {
+        ActivityScenario.launch(ComponentActivity::class.java).use { phone ->
+            phone.onActivity {
+                it.setContent { PlanrTheme(look) { Box(Modifier.fillMaxSize().background(look.bg)) { content() } } }
+            }
+            waitForIdle()
+            try {
+                check()
+            } catch (e: Throwable) {
+                throw AssertionError("${look.id}, text size $text: ${e.message}", e)
+            }
+        }
+    } finally {
+        RuntimeEnvironment.setFontScale(1f)
+    }
+}
+
+/**
+ * All five looks, on an ordinary phone and on one set up for someone who sees little: text at
+ * double size and everything else enlarged too, which leaves a screen 320 dp wide.
+ */
+fun ComposeTestRule.forEachLook(content: @Composable () -> Unit, check: (Look) -> Unit) = LOOKS.forEach { look ->
+    show(look, content = content) { check(look) }
+    show(look, text = 2f, width = 320, content = content) { check(look) }
+}
+
+/**
+ * Draws the phone's screen into `<PLANR_SHOTS>/<name>.png` for a person to look at. Does nothing
+ * unless that environment variable names a folder.
+ */
+fun shot(name: String) {
+    val folder = File(shots ?: return).apply { mkdirs() }
+    val m = RuntimeEnvironment.getApplication().resources.displayMetrics
+    val screen = RenderNode("screen").apply { setPosition(0, 0, m.widthPixels, m.heightPixels) }
+    val canvas = screen.beginRecording()
+    WindowInspector.getGlobalWindowViews().forEach { v ->
+        // Dialogs are centred by the phone's window manager, which isn't here.
+        canvas.save()
+        canvas.translate((m.widthPixels - v.width) / 2f, (m.heightPixels - v.height) / 2f)
+        v.draw(canvas)
+        canvas.restore()
+    }
+    screen.endRecording()
+    ImageReader.newInstance(
+        m.widthPixels, m.heightPixels, PixelFormat.RGBA_8888, 1, HardwareBuffer.USAGE_GPU_SAMPLED_IMAGE or HardwareBuffer.USAGE_CPU_READ_OFTEN,
+    ).use { reader ->
+        val renderer = HardwareRenderer().apply { setSurface(reader.surface); setContentRoot(screen) }
+        renderer.createRenderRequest().setWaitForPresent(true).syncAndDraw()
+        reader.acquireNextImage().use { image ->
+            val plane = image.planes[0]
+            val picture = Bitmap.createBitmap(plane.rowStride / plane.pixelStride, m.heightPixels, Bitmap.Config.ARGB_8888)
+            picture.copyPixelsFromBuffer(plane.buffer)
+            val scale = RuntimeEnvironment.getApplication().resources.configuration.fontScale
+            File(folder, name + (if (scale > 1f) "-large" else "") + ".png").outputStream().use {
+                Bitmap.createBitmap(picture, 0, 0, m.widthPixels, m.heightPixels).compress(Bitmap.CompressFormat.PNG, 100, it)
+            }
+        }
+        renderer.destroy()
+    }
+}

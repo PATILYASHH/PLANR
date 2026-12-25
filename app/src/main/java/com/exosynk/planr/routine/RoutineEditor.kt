@@ -42,7 +42,7 @@ import com.exosynk.planr.ui.components.DayChips
 import com.exosynk.planr.ui.components.EditorPage
 import com.exosynk.planr.ui.components.Gap
 import com.exosynk.planr.ui.components.SectionCard
-import com.exosynk.planr.ui.components.SwitchRow
+import com.exosynk.planr.ui.components.OldSwitchRow
 import com.exosynk.planr.ui.components.formatClock
 import com.exosynk.planr.ui.theme.Danger
 import kotlinx.coroutines.launch
@@ -128,7 +128,7 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
             Gap(8.dp)
             TriggerParams(trigger, alarms, onChange = { trigger = it })
             if (trigger.isState) {
-                SwitchRow(
+                OldSwitchRow(
                     "Undo when it ends",
                     "Put Do Not Disturb, sound mode, volume and alarm groups back the way they were",
                     undo,
@@ -195,7 +195,7 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
             }
         }
         Gap(12.dp)
-        SwitchRow("Routine on", null, enabled) { enabled = it }
+        OldSwitchRow("Routine on", null, enabled) { enabled = it }
         Gap(32.dp)
     }
 
@@ -236,7 +236,7 @@ private fun TriggerParams(
                     }
                 }
             }
-            SwitchRow("Time window", "Lasts until an end time, and can undo its actions", t.isWindow) { on ->
+            OldSwitchRow("Time window", "Lasts until an end time, and can undo its actions", t.isWindow) { on ->
                 onChange(t.copy(end = if (on) (t.start + 8 * 60) % 1440 else Trigger.NO_END))
             }
             DayChips(t.days) { if (it != 0) onChange(t.copy(days = it)) }

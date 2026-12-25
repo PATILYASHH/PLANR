@@ -12,11 +12,17 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import com.exosynk.planr.R
 
-/** One file per font, holding every weight. */
+/**
+ * One file per font, holding every weight.
+ *
+ * @param tag four letters no other font has. Compose 1.7 skips setting the weight when the font it
+ *   loaded just before asked for exactly the same, which drew Manrope hair-thin after Sora. No font
+ *   knows this axis, so it changes nothing but that.
+ */
 @OptIn(ExperimentalTextApi::class)
-private fun family(file: Int) = FontFamily(
+private fun family(file: Int, tag: String) = FontFamily(
     listOf(400, 500, 600, 650, 700, 800).map {
-        Font(file, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it)))
+        Font(file, FontWeight(it), variationSettings = FontVariation.Settings(FontVariation.weight(it), FontVariation.Setting(tag, 0f)))
     },
 )
 
@@ -79,9 +85,9 @@ internal val ClassicType = LookType(
     tab = 28.sp, tabSpacing = (-0.4).sp, section = 17.sp,
 )
 internal val NoirType = LookType(
-    family(R.font.sora), family(R.font.manrope), regular = 600, medium = 700, bold = 800, heavy = 800,
+    family(R.font.sora, "SORA"), family(R.font.manrope, "MANR"), regular = 600, medium = 700, bold = 800, heavy = 800,
     tab = 29.sp, tabSpacing = (-0.8).sp, section = 16.sp,
 )
-internal val GlassType = family(R.font.inter).let {
+internal val GlassType = family(R.font.inter, "INTR").let {
     LookType(it, it, regular = 400, medium = 500, bold = 650, heavy = 700, tab = 34.sp, tabSpacing = (-1).sp, section = 17.sp)
 }

@@ -1,0 +1,238 @@
+package com.exosynk.planr.ui.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
+import com.exosynk.planr.ui.theme.Glyph
+import com.exosynk.planr.ui.theme.Hue
+import com.exosynk.planr.ui.theme.PlanrTheme
+
+/**
+ * [lead], then [content] in the room that is left, then [side]. Large text may need more room than
+ * that: [side] then goes below, and if that isn't enough [lead] goes above. Words are never cut
+ * off, nor broken in the middle as long as they fit on a line at all.
+ */
+@Composable
+internal fun GivingRow(
+    modifier: Modifier = Modifier,
+    lead: (@Composable () -> Unit)? = null,
+    side: (@Composable () -> Unit)? = null,
+    gap: Dp = 8.dp,
+    content: @Composable () -> Unit,
+) {
+    Layout(listOf(content, lead ?: {}, side ?: {}), modifier) { (contents, leads, sides), limits ->
+        val width = limits.maxWidth
+        val space = gap.roundToPx()
+        val any = limits.copy(minWidth = 0, minHeight = 0)
+        val main = contents.single()
+        val leading = leads.firstOrNull()?.measure(any)
+        val sideWidth = sides.firstOrNull()?.maxIntrinsicWidth(Constraints.Infinity)?.coerceAtMost(width)
+        val widestWord = main.minIntrinsicWidth(Constraints.Infinity)
+        val comfortable = maxOf(widestWord, minOf(main.maxIntrinsicWidth(Constraints.Infinity), width * 2 / 5))
+
+        val leadRoom = if (leading != null) leading.width + space else 0
+        val sideRoom = if (sideWidth != null) sideWidth + space else 0
+        val sideBeside = width - leadRoom - sideRoom >= comfortable
+        val leadBeside = width - leadRoom - (if (sideBeside) sideRoom else 0) >= widestWord
+
+        val start = if (leadBeside) leadRoom else 0
+        val room = (width - start - (if (sideBeside) sideRoom else 0)).coerceAtLeast(0)
+        val placed = main.measure(Constraints(minWidth = room, maxWidth = room))
+        val aside = sides.firstOrNull()?.measure(any.copy(maxWidth = if (sideBeside) sideWidth!! else width - start))
+
+        val above = if (leading != null && !leadBeside) leading.height else 0
+        val line = maxOf(placed.height, leading?.height?.takeIf { leadBeside } ?: 0, aside?.height?.takeIf { sideBeside } ?: 0)
+        val below = if (aside != null && !sideBeside) aside.height else 0
+        val height = (above + line + below).coerceAtLeast(limits.minHeight)
+        val top = above + (height - above - line - below) / 2
+        layout(width, height) {
+            leading?.placeRelative(0, if (leadBeside) top + (line - leading.height) / 2 else 0)
+            placed.placeRelative(start, top + (line - placed.height) / 2)
+            aside?.let { if (sideBeside) it.placeRelative(width - it.width, top + (line - it.height) / 2) else it.placeRelative(start, top + line) }
+        }
+    }
+}
+
+/** What is in the cards below it. */
+@Composable
+fun SectionHead(text: String, modifier: Modifier = Modifier, warn: Boolean = false, top: Dp = 20.dp, trailing: (@Composable () -> Unit)? = null) {
+    val look = PlanrTheme.look
+    GivingRow(modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = top, bottom = 8.dp).heightIn(min = 24.dp), side = trailing) {
+        Text(text, Modifier.semantics { heading() }, style = look.type.section, color = if (warn) look.danger else look.text)
+    }
+}
+
+/** Between two rows of a card. */
+@Composable
+fun RowLine() = Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(1.dp).background(PlanrTheme.look.hairline))
+
+/** A piece of a row's second line. [dot] is the colour of the list that [text] names. */
+class Bit(val text: String, val dot: Hue? = null, val warn: Boolean = false)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun DetailLine(vararg bits: Bit) {
+    val look = PlanrTheme.look
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        bits.forEach { bit ->
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (bit.dot != null) HueDot(bit.dot)
+                Text(bit.text, style = look.type.detail, color = if (bit.warn) look.danger else look.muted)
+            }
+        }
+    }
+}
+
+/**
+ * How wide the times beside a card's rows are, so that the rows line up. Null when they would take
+ * too much of the screen, as 12-hour times in large text do: rows then put their time above their name.
+ */
+@Composable
+fun timeColumn(times: List<String>): Dp? {
+    val measurer = rememberTextMeasurer()
+    val style = PlanrTheme.type.time
+    val density = LocalDensity.current
+    return remember(times, style, density) {
+        val widest = times.maxOfOrNull { measurer.measure(it, style, softWrap = false).size.width } ?: 0
+        (with(density) { widest.toDp() } + 1.dp).coerceAtLeast(40.dp).takeIf { it <= 88.dp }
+    }
+}
+
+/**
+ * One thing in a card: a reminder, an event, an alarm. A screen reader hears the whole row as one
+ * sentence; [lead] and [menu] stay controls of their own, and what is in the menu is also among
+ * the row's actions.
+ *
+ * @param timeWidth from [timeColumn]; without it the time goes above the name.
+ */
+@Composable
+fun ItemRow(
+    title: String,
+    onClick: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+    time: String? = null,
+    timeWidth: Dp? = null,
+    lead: (@Composable () -> Unit)? = null,
+    detail: (@Composable () -> Unit)? = null,
+    trailing: (@Composable () -> Unit)? = null,
+    menu: List<MenuItem> = emptyList(),
+) {
+    val look = PlanrTheme.look
+    val beside = time != null && timeWidth != null
+    Row(
+        modifier
+            .fillMaxWidth()
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier.semantics(mergeDescendants = true) {})
+            .semantics { if (menu.isNotEmpty()) customActions = menu.map { CustomAccessibilityAction(it.label) { it.onClick(); true } } }
+            .heightIn(min = 64.dp)
+            .padding(start = if (lead != null && !beside) 8.dp else 16.dp, end = if (menu.isEmpty()) 14.dp else 4.dp, top = 4.dp, bottom = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (beside) Text(time!!, Modifier.width(timeWidth!!), style = look.type.time, color = look.muted)
+        GivingRow(
+            Modifier.weight(1f).padding(start = if (beside) 4.dp else 0.dp),
+            lead = lead?.let { { Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) { it() } } },
+            side = trailing,
+            gap = 6.dp,
+        ) {
+            Column(Modifier.padding(vertical = 4.dp)) {
+                if (time != null && !beside) Text(time, style = look.type.time, color = look.muted)
+                Text(title, style = look.type.item, color = look.text)
+                detail?.invoke()
+            }
+        }
+        if (menu.isNotEmpty()) MoreMenu(title, menu)
+    }
+}
+
+/** A choice: what it is and what is set. Tapping it opens the options. */
+@Composable
+fun PickRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+    val look = PlanrTheme.look
+    Row(
+        modifier.fillMaxWidth().clickable(enabled, role = Role.Button, onClick = onClick).fade(enabled)
+            .heightIn(min = 56.dp).padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GivingRow(Modifier.weight(1f), side = { Text(value, style = look.type.value, color = look.muted) }, gap = 16.dp) {
+            Text(label, style = look.type.item, color = look.text)
+        }
+        Pic(Glyph.NEXT, Modifier.padding(start = 4.dp), tint = look.muted)
+    }
+}
+
+/** Something that is on or off. The whole row is the switch. */
+@Composable
+fun SwitchRow(
+    label: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+    enabled: Boolean = true,
+    lead: (@Composable () -> Unit)? = null,
+) {
+    val look = PlanrTheme.look
+    GivingRow(
+        modifier.fillMaxWidth().toggleable(checked, enabled, Role.Switch, onChange).fade(enabled)
+            .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+        lead = lead,
+        side = { SwitchTrack(checked) },
+        gap = 14.dp,
+    ) {
+        Column {
+            Text(label, style = look.type.item, color = look.text)
+            if (detail != null) Text(detail, style = look.type.detail, color = look.muted)
+        }
+    }
+}
+
+/**
+ * Opens something else: a page, a form, another app.
+ *
+ * @param hue the colour of its tile, or null for a plain one.
+ */
+@Composable
+fun NavRow(icon: Glyph, hue: Hue?, title: String, detail: String?, onClick: () -> Unit, modifier: Modifier = Modifier, end: Glyph = Glyph.NEXT) {
+    val look = PlanrTheme.look
+    Row(
+        modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
+            .heightIn(min = 64.dp).padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        GivingRow(Modifier.weight(1f), lead = { HueTile(icon, hue) }, gap = 14.dp) {
+            Column {
+                Text(title, style = look.type.item, color = look.text)
+                if (detail != null) Text(detail, style = look.type.detail, color = look.muted)
+            }
+        }
+        Pic(end, Modifier.padding(start = 4.dp), tint = look.muted)
+    }
+}
