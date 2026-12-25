@@ -25,8 +25,8 @@ enum class VibrationPattern(val title: String, val timings: LongArray) {
 }
 
 enum class DismissChallenge(val title: String) {
-    NONE("None"),
-    MATH("Solve 3 math problems"),
+    NONE("Tap Stop"),
+    MATH("Solve 3 sums"),
 }
 
 @Entity(tableName = "alarms")

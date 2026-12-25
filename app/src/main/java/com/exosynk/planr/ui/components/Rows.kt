@@ -1,5 +1,6 @@
 package com.exosynk.planr.ui.components
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,20 +13,29 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextDecoration
@@ -35,6 +45,7 @@ import androidx.compose.ui.unit.dp
 import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.Hue
 import com.exosynk.planr.ui.theme.PlanrTheme
+import kotlin.math.roundToInt
 
 /**
  * [lead], then [content] in the room that is left, then [side]. Large text may need more room than
@@ -150,7 +161,9 @@ internal fun fitting(words: List<String>, style: TextStyle, room: Dp): TextStyle
  *
  * @param time may be empty, to keep its place in the column.
  * @param timeWidth from [timeColumn]; without it the time goes above the name.
+ * @param big makes the time what stands out, as an alarm's; faint when it is [Big.QUIET].
  * @param done strikes the title through; [detail] says it in words.
+ * @param name what the menu is of, where the title alone doesn't tell.
  */
 @Composable
 fun ItemRow(
@@ -163,7 +176,9 @@ fun ItemRow(
     detail: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     menu: List<MenuItem> = emptyList(),
+    big: Big? = null,
     done: Boolean = false,
+    name: String = title,
 ) {
     val look = PlanrTheme.look
     val beside = time != null && timeWidth != null
@@ -172,7 +187,7 @@ fun ItemRow(
             .fillMaxWidth()
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier.semantics(mergeDescendants = true) {})
             .semantics { if (menu.isNotEmpty()) customActions = menu.map { CustomAccessibilityAction(it.label) { it.onClick(); true } } }
-            .heightIn(min = 64.dp)
+            .heightIn(min = if (big != null) 84.dp else 64.dp)
             .padding(start = if (lead != null && !beside) 8.dp else 16.dp, end = if (menu.isEmpty()) 14.dp else 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -184,7 +199,14 @@ fun ItemRow(
             gap = 6.dp,
         ) {
             Column(Modifier.padding(vertical = 4.dp)) {
-                if (time != null && !beside) Text(time, style = look.type.time, color = look.muted)
+                if (time != null && !beside) {
+                    val style = when (big) {
+                        Big.LOUD -> look.type.clock
+                        Big.QUIET -> look.type.clockOff
+                        null -> look.type.time
+                    }
+                    Text(time, style = style, color = if (big == Big.LOUD) look.text else look.muted)
+                }
                 Text(
                     title, style = look.type.item, color = if (done) look.muted else look.text,
                     textDecoration = if (done) TextDecoration.LineThrough else null,
@@ -192,20 +214,23 @@ fun ItemRow(
                 detail?.invoke()
             }
         }
-        if (menu.isNotEmpty()) MoreMenu(title, menu)
+        if (menu.isNotEmpty()) MoreMenu(name, menu)
     }
 }
 
+/** How a time that stands out is drawn. */
+enum class Big { LOUD, QUIET }
+
 /** A choice: what it is and what is set. Tapping it opens the options. */
 @Composable
-fun PickRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true) {
+fun PickRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, big: Boolean = false) {
     val look = PlanrTheme.look
     Row(
         modifier.fillMaxWidth().clickable(enabled, role = Role.Button, onClick = onClick).fade(enabled)
             .heightIn(min = 56.dp).padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GivingRow(Modifier.weight(1f), side = { Text(value, style = look.type.value, color = look.muted) }, gap = 16.dp) {
+        GivingRow(Modifier.weight(1f), side = { Text(value, style = if (big) look.type.clock else look.type.value, color = if (big) look.text else look.muted) }, gap = 16.dp) {
             Text(label, style = look.type.item, color = look.text)
         }
         Pic(Glyph.NEXT, Modifier.padding(start = 4.dp), tint = look.muted)
@@ -237,6 +262,38 @@ fun SwitchRow(
         }
     }
 }
+
+/** How much of something, in steps of 5%. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun LevelRow(label: String, percent: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier, least: Int = 0) {
+    val look = PlanrTheme.look
+    // On Glass, blue on a grey card is hard to see.
+    val ink = if (look.glass) look.text else look.primary
+    Column(modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+        GivingRow(
+            Modifier.fillMaxWidth().clearAndSetSemantics { }, gap = 16.dp,
+            side = { Text("$percent%", style = look.type.value, color = look.muted) },
+        ) { Text(label, style = look.type.item, color = look.text) }
+        Slider(
+            percent.toFloat(), { onChange((it / STEP).roundToInt() * STEP) },
+            Modifier.fillMaxWidth().height(48.dp).semantics { contentDescription = label; stateDescription = "$percent%" },
+            valueRange = least.toFloat()..100f, steps = (100 - least) / STEP - 1,
+            // As high as what can be touched around it.
+            thumb = { Box(Modifier.size(24.dp, 48.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(24.dp).background(ink, CircleShape)) } },
+            track = {
+                val at = (percent - least) / (100f - least)
+                Canvas(Modifier.fillMaxWidth().height(6.dp)) {
+                    val middle = size.height / 2
+                    drawLine(look.outline, Offset(0f, middle), Offset(size.width, middle), 4.dp.toPx(), StrokeCap.Round)
+                    if (at > 0) drawLine(ink, Offset(0f, middle), Offset(size.width * at, middle), 6.dp.toPx(), StrokeCap.Round)
+                }
+            },
+        )
+    }
+}
+
+private const val STEP = 5
 
 /**
  * Opens something else: a page, a form, another app.

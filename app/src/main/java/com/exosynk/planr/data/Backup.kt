@@ -2,6 +2,8 @@ package com.exosynk.planr.data
 
 import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.alarm.AlarmGroup
+import com.exosynk.planr.alarm.DismissChallenge
+import com.exosynk.planr.alarm.VibrationPattern
 import com.exosynk.planr.notes.Note
 import com.exosynk.planr.reminder.AlertStyle
 import com.exosynk.planr.reminder.ContactAction
@@ -14,6 +16,7 @@ import com.exosynk.planr.routine.RoutineUpgrade
 import com.exosynk.planr.routine.Trigger
 import org.json.JSONArray
 import org.json.JSONObject
+import java.time.LocalDate
 
 /** Planner modules (v0.4+). Absent in v1 backups, which then leave them untouched on restore. */
 data class PlannerData(
@@ -77,20 +80,7 @@ object Backup {
         root.put("alarmGroups", JSONArray().apply {
             p.alarmGroups.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("enabled", it.enabled)) }
         })
-        root.put("alarms", JSONArray().apply {
-            p.alarms.forEach { a ->
-                put(JSONObject().apply {
-                    put("id", a.id); put("label", a.label); put("hour", a.hour); put("minute", a.minute)
-                    put("daysMask", a.daysMask); a.date?.let { put("date", it) }; put("enabled", a.enabled)
-                    a.groupId?.let { put("groupId", it) }; a.sound?.let { put("sound", it) }
-                    put("volume", a.volume); put("gradualVolume", a.gradualVolume); put("vibrate", a.vibrate)
-                    put("vibrationPattern", a.vibrationPattern); put("snoozeEnabled", a.snoozeEnabled)
-                    put("snoozeMinutes", a.snoozeMinutes); put("snoozeRepeat", a.snoozeRepeat)
-                    put("readAloud", a.readAloud); put("dismissChallenge", a.dismissChallenge)
-                    put("morningBrief", a.morningBrief)
-                })
-            }
-        })
+        root.put("alarms", JSONArray().apply { p.alarms.forEach { put(json(it)) } })
         root.put("reminderCategories", JSONArray().apply {
             p.categories.forEach { put(JSONObject().put("id", it.id).put("name", it.name).put("color", it.color)) }
         })
@@ -104,14 +94,7 @@ object Backup {
                 })
             }
         })
-        root.put("routines", JSONArray().apply {
-            p.routines.forEach { r ->
-                put(JSONObject().apply {
-                    put("id", r.id); put("name", r.name); put("enabled", r.enabled)
-                    put("trigger", JSONObject(r.trigger)); put("actions", JSONArray(r.actions)); put("undoOnEnd", r.undoOnEnd)
-                })
-            }
-        })
+        root.put("routines", JSONArray().apply { p.routines.forEach { put(json(it)) } })
     }
 
     private fun decodePlanner(root: JSONObject): PlannerData? {
@@ -121,35 +104,9 @@ object Backup {
             AlarmGroup(id, o.optString("name", "Group").take(30).ifBlank { "Group" }, o.optBoolean("enabled", true))
         }.distinctBy { it.id }
         val groupIds = groups.map { it.id }.toSet()
-        val alarms = root.optJSONArray("alarms").objects().mapNotNull { o ->
-            val id = o.optLong("id", 0L).takeIf { it > 0 } ?: return@mapNotNull null
-            val d = Alarm()
-            Alarm(
-                id = id,
-                label = o.optString("label", "").take(40),
-                hour = o.optInt("hour", 7).coerceIn(0, 23),
-                minute = o.optInt("minute", 0).coerceIn(0, 59),
-                daysMask = o.optInt("daysMask", 0) and 0b1111111,
-                date = o.optString("date", "").takeIf { it.isNotBlank() && runCatching { java.time.LocalDate.parse(it) }.isSuccess },
-                enabled = o.optBoolean("enabled", true),
-                groupId = if (o.has("groupId")) o.optLong("groupId").takeIf { it in groupIds } else null,
-                sound = o.optString("sound", "").takeIf { it.isNotBlank() },
-                volume = o.optInt("volume", d.volume).coerceIn(5, 100),
-                gradualVolume = o.optBoolean("gradualVolume", d.gradualVolume),
-                vibrate = o.optBoolean("vibrate", d.vibrate),
-                vibrationPattern = o.optString("vibrationPattern", d.vibrationPattern).let { v ->
-                    if (com.exosynk.planr.alarm.VibrationPattern.entries.any { it.name == v }) v else d.vibrationPattern
-                },
-                snoozeEnabled = o.optBoolean("snoozeEnabled", d.snoozeEnabled),
-                snoozeMinutes = o.optInt("snoozeMinutes", d.snoozeMinutes).coerceIn(1, 60),
-                snoozeRepeat = o.optInt("snoozeRepeat", d.snoozeRepeat).coerceIn(0, 10),
-                readAloud = o.optBoolean("readAloud", false),
-                dismissChallenge = o.optString("dismissChallenge", d.dismissChallenge).let { v ->
-                    if (com.exosynk.planr.alarm.DismissChallenge.entries.any { it.name == v }) v else d.dismissChallenge
-                },
-                morningBrief = o.optBoolean("morningBrief", false),
-            )
-        }.distinctBy { it.id }
+        val alarms = root.optJSONArray("alarms").objects().map(::alarm).filter { it.id > 0 }
+            .map { a -> a.copy(groupId = a.groupId?.takeIf { it in groupIds }) }
+            .distinctBy { it.id }
         val categories = root.optJSONArray("reminderCategories").objects().mapNotNull { o ->
             val id = o.optLong("id", 0L).takeIf { it > 0 } ?: return@mapNotNull null
             ReminderCategory(id, o.optString("name", "List").take(24).ifBlank { "List" }, o.optInt("color", 0xFF7C9CFF.toInt()))
@@ -174,19 +131,63 @@ object Backup {
         val reminders = root.optJSONArray("reminders").objects().map(::reminder).filter { it.id > 0 && it.title.isNotBlank() }
             .map { r -> r.copy(categoryId = r.categoryId?.takeIf { it in categoryIds }, noteId = r.noteId?.takeIf { it in noteIds }) }
             .distinctBy { it.id }
-        val routines = root.optJSONArray("routines").objects().mapNotNull { o ->
-            val id = o.optLong("id", 0L).takeIf { it > 0 } ?: return@mapNotNull null
-            val saved = o.optJSONObject("trigger")?.toString() ?: return@mapNotNull null
-            val trigger = RoutineCodec.decodeTrigger(saved)
-                ?: (if (RoutineUpgrade.lostTrigger(saved)) Trigger.Manual else return@mapNotNull null)
-            val actions = RoutineCodec.decodeActions(o.optJSONArray("actions")?.toString() ?: "[]")
-            Routine.of(o.optString("name", "Routine").take(40).ifBlank { "Routine" }, trigger, actions,
-                o.optBoolean("undoOnEnd", true), id = id, enabled = o.optBoolean("enabled", true))
-        }.distinctBy { it.id }
+        val routines = root.optJSONArray("routines").objects().mapNotNull(::routine).filter { it.id > 0 }.distinctBy { it.id }
         return PlannerData(groups, alarms, categories, reminders, notes, routines)
     }
 
     // ── One of each, also for keeping what is filled into a form ────────
+
+    fun json(a: Alarm): JSONObject = JSONObject().apply {
+        put("id", a.id); put("label", a.label); put("hour", a.hour); put("minute", a.minute)
+        put("daysMask", a.daysMask); a.date?.let { put("date", it) }; put("enabled", a.enabled)
+        a.groupId?.let { put("groupId", it) }; a.sound?.let { put("sound", it) }
+        put("volume", a.volume); put("gradualVolume", a.gradualVolume); put("vibrate", a.vibrate)
+        put("vibrationPattern", a.vibrationPattern); put("snoozeEnabled", a.snoozeEnabled)
+        put("snoozeMinutes", a.snoozeMinutes); put("snoozeRepeat", a.snoozeRepeat)
+        put("readAloud", a.readAloud); put("dismissChallenge", a.dismissChallenge)
+        put("morningBrief", a.morningBrief)
+    }
+
+    fun alarm(o: JSONObject): Alarm {
+        val d = Alarm()
+        return Alarm(
+            id = o.optLong("id", 0L),
+            label = o.optString("label", "").take(40),
+            hour = o.optInt("hour", 7).coerceIn(0, 23),
+            minute = o.optInt("minute", 0).coerceIn(0, 59),
+            daysMask = o.optInt("daysMask", 0) and 0b1111111,
+            date = o.optString("date", "").takeIf { it.isNotBlank() && runCatching { LocalDate.parse(it) }.isSuccess },
+            enabled = o.optBoolean("enabled", true),
+            groupId = if (o.has("groupId")) o.optLong("groupId") else null,
+            sound = o.optString("sound", "").takeIf { it.isNotBlank() },
+            volume = o.optInt("volume", d.volume).coerceIn(5, 100),
+            gradualVolume = o.optBoolean("gradualVolume", d.gradualVolume),
+            vibrate = o.optBoolean("vibrate", d.vibrate),
+            vibrationPattern = o.optString("vibrationPattern").takeIf { v -> VibrationPattern.entries.any { it.name == v } } ?: d.vibrationPattern,
+            snoozeEnabled = o.optBoolean("snoozeEnabled", d.snoozeEnabled),
+            snoozeMinutes = o.optInt("snoozeMinutes", d.snoozeMinutes).coerceIn(1, 60),
+            snoozeRepeat = o.optInt("snoozeRepeat", d.snoozeRepeat).coerceIn(0, 10),
+            readAloud = o.optBoolean("readAloud", false),
+            dismissChallenge = o.optString("dismissChallenge").takeIf { v -> DismissChallenge.entries.any { it.name == v } } ?: d.dismissChallenge,
+            morningBrief = o.optBoolean("morningBrief", false),
+        )
+    }
+
+    fun json(r: Routine): JSONObject = JSONObject().apply {
+        put("id", r.id); put("name", r.name); put("enabled", r.enabled)
+        put("trigger", JSONObject(r.trigger)); put("actions", JSONArray(r.actions)); put("undoOnEnd", r.undoOnEnd)
+    }
+
+    /** Null for one that starts in a way PLANR has never known. */
+    fun routine(o: JSONObject): Routine? {
+        val saved = o.optJSONObject("trigger")?.toString() ?: return null
+        val trigger = RoutineCodec.decodeTrigger(saved) ?: (if (RoutineUpgrade.lostTrigger(saved)) Trigger.Manual else return null)
+        val actions = RoutineCodec.decodeActions(o.optJSONArray("actions")?.toString() ?: "[]")
+        return Routine.of(
+            o.optString("name", "Routine").take(40).ifBlank { "Routine" }, trigger, actions,
+            o.optBoolean("undoOnEnd", true), id = o.optLong("id", 0L), enabled = o.optBoolean("enabled", true),
+        )
+    }
 
     fun json(r: Reminder): JSONObject = JSONObject().apply {
         put("id", r.id); put("title", r.title); put("notes", r.notes)

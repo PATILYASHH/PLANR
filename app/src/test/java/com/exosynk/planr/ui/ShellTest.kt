@@ -109,7 +109,7 @@ class ShellTest {
         press("Add to your day")
         title("Add to your day").assertExists()
         phone.onNodeWithText("Alarm").performClick()
-        phone.waitTillShown("Add alarm")
+        phone.waitTillShown("New alarm")
         Espresso.pressBack()
         phone.waitForIdle()
         title("Reminders").assertIsDisplayed()

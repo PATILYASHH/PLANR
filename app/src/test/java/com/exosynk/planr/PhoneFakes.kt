@@ -2,14 +2,20 @@ package com.exosynk.planr
 
 import android.Manifest
 import android.app.Application
+import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.ContentProvider
 import android.content.ContentValues
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
 import android.content.pm.ProviderInfo
 import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
+import android.os.PowerManager
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Instances
 import android.provider.ContactsContract.CommonDataKinds.Phone
@@ -26,15 +32,39 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.fakes.RoboCursor
+import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowNotificationManager
+import org.robolectric.shadows.ShadowSettings
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
 
-/** What else is on the phone: its clock, its calendar and CONECTR. */
+/** What else is on the phone: its clock, what it allows, its calendar and CONECTR. */
 
 fun Application.use24Hours(yes: Boolean) {
     Settings.System.putString(contentResolver, Settings.System.TIME_12_24, if (yes) "24" else "12")
+}
+
+/** Everything an alarm needs from the phone. For a test with the shadow [FullScreenAllowance]. */
+fun Application.allowAlarms(yes: Boolean) {
+    with(shadowOf(this)) { if (yes) grantPermissions(Manifest.permission.POST_NOTIFICATIONS) else denyPermissions(Manifest.permission.POST_NOTIFICATIONS) }
+    FullScreenAllowance.allowed = yes
+    ShadowAlarmManager.setCanScheduleExactAlarms(yes)
+    ShadowSettings.setCanDrawOverlays(yes)
+    shadowOf(getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(packageName, yes)
+}
+
+/** Android 14's permission to fill the screen of a locked phone, which Robolectric doesn't know. */
+@Implements(NotificationManager::class)
+class FullScreenAllowance : ShadowNotificationManager() {
+    @Implementation(minSdk = 34) fun canUseFullScreenIntent(): Boolean = allowed
+
+    companion object {
+        var allowed = true
+    }
 }
 
 abstract class FakeProvider : ContentProvider() {
@@ -72,6 +102,18 @@ class FakeCalendar : FakeProvider() {
             Robolectric.buildContentProvider(FakeCalendar::class.java).create(CalendarContract.AUTHORITY)
         }
     }
+}
+
+/** An app with an icon to start it by. */
+fun Application.hasApp(packageName: String, name: String) {
+    val apps = shadowOf(packageManager)
+    apps.installPackage(PackageInfo().apply {
+        this.packageName = packageName
+        applicationInfo = ApplicationInfo().apply { this.packageName = packageName; nonLocalizedLabel = name }
+    })
+    val start = ComponentName(packageName, "$packageName.Start")
+    apps.addActivityIfNotPresent(start)
+    apps.addIntentFilterForActivity(start, IntentFilter(Intent.ACTION_MAIN).apply { addCategory(Intent.CATEGORY_LAUNCHER) })
 }
 
 /** Lets PLANR read the contacts, where looking for [typed] finds [people]. */

@@ -9,6 +9,7 @@ import com.exosynk.planr.data.SettingsStore
 import com.exosynk.planr.data.db.PlanrDatabase
 import com.exosynk.planr.engine.HourlyJob
 import com.exosynk.planr.engine.Notifier
+import kotlinx.coroutines.CoroutineName
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -39,7 +40,7 @@ class PlanrApp : Application() {
         Notifier.createChannels(this)
         HourlyJob.schedule(this)
         // Re-register alarms, reminders and routine timers (also covers app updates and data restores).
-        appScope.launch { startUp(this@PlanrApp) }
+        appScope.launch(STARTING) { startUp(this@PlanrApp) }
         watchChanges()
         if (settings.current.xpencDues) com.exosynk.planr.connect.XpencDues.watch(this)
         if (com.exosynk.planr.connect.PlanrAi.isOn(this)) com.exosynk.planr.connect.PlanrAi.watch(this)
@@ -77,6 +78,8 @@ class PlanrApp : Application() {
     companion object {
         lateinit var instance: PlanrApp
             private set
+
+        internal val STARTING = CoroutineName("starting")
 
         /** An update tidies up first, so that only what this PLANR can still run is registered. */
         suspend fun startUp(app: PlanrApp) {

@@ -7,6 +7,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.SharedPreferences
 import android.media.AudioManager
 import android.net.Uri
 import android.provider.Settings
@@ -16,6 +17,10 @@ import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.alarm.Alarms
 import com.exosynk.planr.engine.Notifier
 import com.exosynk.planr.today.TodaySummary
+import com.exosynk.planr.ui.components.Snack
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -53,6 +58,14 @@ object RoutineEngine {
             .filter { it.startsWith("active:") }
             .mapNotNull { it.removePrefix("active:").toLongOrNull() }
             .toSet()
+
+    /** The routines that are running now, and again each time that changes. */
+    fun active(app: PlanrApp): Flow<Set<Long>> = callbackFlow {
+        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> trySend(activeIds(app)) }
+        prefs(app).registerOnSharedPreferenceChangeListener(listener)
+        send(activeIds(app))
+        awaitClose { prefs(app).unregisterOnSharedPreferenceChangeListener(listener) }
+    }
 
     private suspend fun handle(app: PlanrApp, event: RoutineEvent) {
         val routines = app.db.routineDao().getAll()
@@ -262,6 +275,19 @@ object Routines {
         val rowId = PlanrApp.instance.db.routineDao().upsert(routine)
         RoutineScheduler.rescheduleAll(context)
         return if (routine.id != 0L) routine.id else rowId
+    }
+
+    suspend fun addWithUndo(context: Context, routine: Routine) {
+        val id = save(context, routine)
+        val app = context.applicationContext
+        Snack.show("Added: ${routine.name}", "Undo") { PlanrApp.instance.appScope.launch { delete(app, id) } }
+    }
+
+    suspend fun deleteWithUndo(context: Context, id: Long) {
+        val routine = PlanrApp.instance.db.routineDao().get(id) ?: return
+        delete(context, id)
+        val app = context.applicationContext
+        Snack.show("Deleted: ${routine.name}", "Undo") { PlanrApp.instance.appScope.launch { save(app, routine) } }
     }
 
     suspend fun delete(context: Context, id: Long) {

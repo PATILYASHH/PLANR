@@ -57,6 +57,14 @@ class BackupTest {
         assertEquals(planner.routines, back.routines)
     }
 
+    /** Forms keep what is filled in this way, also of something new. */
+    @Test fun oneOfEachIsWrittenAndReadOnItsOwn() {
+        val alarm = planner.alarms[0].copy(id = 0)
+        assertEquals(alarm, Backup.alarm(Backup.json(alarm)))
+        val routine = planner.routines[0].copy(id = 0, enabled = false)
+        assertEquals(routine, Backup.routine(Backup.json(routine)))
+    }
+
     @Test fun aNewFileHoldsOnlyWhatPlanrPlans() {
         val root = JSONObject(written)
         assertEquals(3, root.getInt("version"))

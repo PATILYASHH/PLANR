@@ -8,6 +8,7 @@ import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.text.TextLayoutResult
 import org.junit.Assert.assertEquals
+import kotlin.math.roundToInt
 
 /**
  * What PLANR promises for every screen: each control has a name and is at least 48 dp each way,
@@ -50,7 +51,7 @@ private fun SemanticsNode.problems(): List<String> {
     val scrollsSideways = generateSequence(this) { it.parent }.any { it.config.contains(SemanticsProperties.HorizontalScrollAxisRange) }
     return listOfNotNull(
         "a control without a name at $boundsInRoot".takeIf { name.isEmpty() },
-        "\"$name\" is only %.0f by %.0f dp".format(width, height).takeIf { width < narrowest - .5f || height < 47.5f },
+        "\"$name\" is only ${width.roundToInt()} by ${height.roundToInt()} dp".takeIf { width < narrowest - .5f || height < 47.5f },
         "\"$name\" reaches past the side of the screen".takeIf { !scrollsSideways && (left < -1 || left + size.width > screen + 1) },
     )
 }

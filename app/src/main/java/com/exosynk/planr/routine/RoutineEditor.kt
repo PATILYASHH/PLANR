@@ -1,290 +1,283 @@
 package com.exosynk.planr.routine
 
-import android.app.TimePickerDialog
-import android.content.Intent
-import android.provider.Settings
-import android.text.format.DateFormat
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.exosynk.planr.PlanrApp
-import com.exosynk.planr.ui.components.AppPickerSheet
-import com.exosynk.planr.ui.components.Chips
-import com.exosynk.planr.ui.components.DayChips
-import com.exosynk.planr.ui.components.EditorPage
-import com.exosynk.planr.ui.components.Gap
-import com.exosynk.planr.ui.components.SectionCard
-import com.exosynk.planr.ui.components.OldSwitchRow
-import com.exosynk.planr.ui.components.formatClock
-import com.exosynk.planr.ui.theme.Danger
+import com.exosynk.planr.alarm.Alarm
+import com.exosynk.planr.alarm.GroupChoice
+import com.exosynk.planr.alarm.NeedsCard
+import com.exosynk.planr.alarm.said
+import com.exosynk.planr.data.Backup
+import com.exosynk.planr.data.InstalledApp
+import com.exosynk.planr.smart.Drafts
+import com.exosynk.planr.ui.components.AppIcon
+import com.exosynk.planr.ui.components.ButtonKind
+import com.exosynk.planr.ui.components.ChoiceRow
+import com.exosynk.planr.ui.components.ChoiceSheet
+import com.exosynk.planr.ui.components.DaysRow
+import com.exosynk.planr.ui.components.FormNote
+import com.exosynk.planr.ui.components.FormPage
+import com.exosynk.planr.ui.components.IconAction
+import com.exosynk.planr.ui.components.ItemRow
+import com.exosynk.planr.ui.components.LevelRow
+import com.exosynk.planr.ui.components.NavRow
+import com.exosynk.planr.ui.components.PickRow
+import com.exosynk.planr.ui.components.PlanrButton
+import com.exosynk.planr.ui.components.PlanrCard
+import com.exosynk.planr.ui.components.PlanrField
+import com.exosynk.planr.ui.components.PlanrSheet
+import com.exosynk.planr.ui.components.RowLine
+import com.exosynk.planr.ui.components.SectionHead
+import com.exosynk.planr.ui.components.SwitchRow
+import com.exosynk.planr.ui.components.TimeSheet
+import com.exosynk.planr.ui.components.formSaver
+import com.exosynk.planr.ui.theme.Glyph
+import com.exosynk.planr.ui.theme.PlanrTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlin.math.roundToInt
+import kotlinx.coroutines.withContext
+import java.time.LocalTime
 
+// A name can still be empty here, unlike in a backup.
+private val KeptRoutine = formSaver<Routine>({ Backup.json(it) }, { Backup.routine(it)!!.copy(name = it.optString("name")) })
+
+/** What is being chosen: something about the start, a kind of step, or what one is set to. */
+private enum class Choosing { STARTS, AT, UNTIL, ALARM, STEP, DND, SOUND, VOLUME, GROUP, SWITCH, MESSAGE, APP }
+
+private enum class Starts(val title: String) { TIME("At a set time"), ALARM("When you stop an alarm"), HAND("When you run it") }
+
+private val Trigger.starts: Starts
+    get() = when (this) {
+        is Trigger.Time -> Starts.TIME
+        is Trigger.AlarmDismissed -> Starts.ALARM
+        Trigger.Manual -> Starts.HAND
+    }
+
+/** Makes a routine, or changes the one with [routineId]. */
 @Composable
 fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
     val app = PlanrApp.instance
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val alarms by app.db.alarmDao().observeAll().collectAsState(initial = emptyList())
-    val groups by app.db.alarmGroupDao().observeAll().collectAsState(initial = emptyList())
+    val alarms by remember { app.db.alarmDao().observeAll() }.collectAsState(null)
+    val groups by remember { app.db.alarmGroupDao().observeAll() }.collectAsState(emptyList())
+    val labels = rememberLabels(alarms, groups)
+    val silence = rememberSilence()
+    // How it was, and how it is in the form.
+    var before by rememberSaveable(stateSaver = KeptRoutine) { mutableStateOf<Routine?>(null) }
+    var form by rememberSaveable(stateSaver = KeptRoutine) { mutableStateOf<Routine?>(null) }
+    var choosing by rememberSaveable { mutableStateOf<String?>(null) }
+    // The step that is being changed, or the number of steps for a new one. And its group, until it is said what to do with it.
+    var at by rememberSaveable { mutableIntStateOf(0) }
+    var groupId by rememberSaveable { mutableLongStateOf(0) }
+    // Why something that was tapped didn't happen.
+    var refused by rememberSaveable { mutableStateOf<String?>(null) }
 
-    var loaded by remember { mutableStateOf(routineId == 0L) }
-    val draft = remember { com.exosynk.planr.smart.Drafts.routine.also { com.exosynk.planr.smart.Drafts.routine = null } }
-    var name by remember { mutableStateOf(draft?.name.orEmpty()) }
-    var enabled by remember { mutableStateOf(true) }
-    var trigger by remember { mutableStateOf(draft?.parsedTrigger ?: Trigger.Time(7 * 60)) }
-    var actions by remember { mutableStateOf(listOf<Action>()) }
-    var undo by remember { mutableStateOf(true) }
-    var pickingAppFor by remember { mutableStateOf<Int?>(null) } // index of the action
-
-    LaunchedEffect(routineId) {
-        if (routineId != 0L) {
-            app.db.routineDao().get(routineId)?.let { r ->
-                name = r.name
-                enabled = r.enabled
-                trigger = r.parsedTrigger
-                actions = r.parsedActions
-                undo = r.undoOnEnd
-            }
-            loaded = true
-        }
+    LaunchedEffect(Unit) {
+        // Still there after the phone was turned.
+        if (form != null) return@LaunchedEffect
+        val draft = Drafts.routine
+        Drafts.routine = null
+        before = if (routineId == 0L) Routine.of("", Trigger.Time(7 * 60), emptyList()) else app.db.routineDao().get(routineId)?.with() ?: return@LaunchedEffect onDone()
+        form = draft?.takeIf { routineId == 0L } ?: before
     }
-    if (!loaded) return
+    val r = form ?: return
+    val trigger = r.parsedTrigger
+    val steps = r.parsedActions
+    fun set(how: Routine.() -> Routine) { refused = null; form = form?.how() }
+    fun set(t: Trigger) = set { with(trigger = t) }
+    fun put(step: Action) = set { with(actions = if (at < steps.size) steps.toMutableList().also { it[at] = step } else steps + step) }
+    val choose = { what: Choosing -> { choosing = what.name } }
 
-    val valid = name.isNotBlank() && actions.isNotEmpty() &&
-        actions.none { (it is Action.OpenApp && it.packageName.isBlank()) || (it is Action.AlarmGroupSwitch && groups.none { g -> g.id == it.groupId }) }
-
-    EditorPage(
-        modifier = modifier,
-        title = if (routineId == 0L) "New routine" else "Edit routine",
-        onBack = onDone,
-        saveEnabled = valid,
+    FormPage(
+        if (routineId == 0L) "New routine" else "Edit routine",
+        changed = r != before, canSave = r.name.isNotBlank() && steps.isNotEmpty(),
         onSave = {
-            scope.launch {
-                Routines.save(
-                    context.applicationContext,
-                    Routine.of(name.trim(), trigger, actions, undo, id = routineId, enabled = enabled),
-                )
-                onDone()
-            }
+            // One that was run by hand had no switch, so nobody could see that it was off.
+            val on = r.enabled || (trigger != Trigger.Manual && before?.parsedTrigger == Trigger.Manual)
+            Routines.save(app, r.copy(name = r.name.trim(), enabled = on))
         },
-        actions = {
-            if (routineId != 0L) {
-                IconButton(onClick = { scope.launch { Routines.delete(context.applicationContext, routineId); onDone() } }) {
-                    Icon(Icons.Outlined.Delete, contentDescription = "Delete routine")
-                }
-            }
-        },
+        onLeave = onDone, modifier,
     ) {
-        OutlinedTextField(
-            value = name,
-            onValueChange = { name = it.take(40) },
-            label = { Text("Routine name") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Gap(12.dp)
+        PlanrField("Name", r.name, { set { copy(name = it.take(40)) } }, Modifier.padding(top = 12.dp), placeholder = "Bedtime, Pack for school")
 
-        // ---- IF ----
-        SectionCard {
-            Text("If", style = MaterialTheme.typography.titleLarge)
-            Gap(4.dp)
-            Chips(
-                null,
-                RoutineText.triggerChoices.map { it.first },
-                RoutineText.triggerChoices.firstOrNull { it.second::class == trigger::class }?.first ?: "Manual",
-                { it },
-            ) { label ->
-                val t = RoutineText.triggerChoices.first { it.first == label }.second
-                if (t::class != trigger::class) trigger = t
-            }
-            Gap(8.dp)
-            TriggerParams(trigger, alarms, onChange = { trigger = it })
-            if (trigger.isState) {
-                OldSwitchRow(
-                    "Undo when it ends",
-                    "Put Do Not Disturb, sound mode, volume and alarm groups back the way they were",
-                    undo,
-                ) { undo = it }
-            }
-        }
-        Gap(12.dp)
-
-        // ---- THEN ----
-        SectionCard {
-            Text("Then", style = MaterialTheme.typography.titleLarge)
-            actions.forEachIndexed { i, a ->
-                Gap(8.dp)
-                Row(verticalAlignment = Alignment.Top) {
-                    Column(Modifier.weight(1f)) {
-                        Text(
-                            RoutineText.actionChoices.firstOrNull { it.second::class == a::class }?.first ?: "",
-                            style = MaterialTheme.typography.titleMedium,
-                        )
-                        ActionParams(
-                            a,
-                            groups = groups.map { it.id to it.name },
-                            appLabel = { app.apps.labelOf(it) },
-                            onChange = { na -> actions = actions.toMutableList().also { it[i] = na } },
-                            onPickApp = { pickingAppFor = i },
+        SectionHead("When")
+        PlanrCard(padding = PaddingValues(0.dp)) {
+            PickRow("Starts", trigger.starts.title, choose(Choosing.STARTS))
+            when (trigger) {
+                is Trigger.Time -> {
+                    RowLine()
+                    PickRow(if (trigger.isWindow) "From" else "At", labels.t.time(trigger.start), choose(Choosing.AT))
+                    RowLine()
+                    SwitchRow("Ends at a set time", trigger.isWindow, { on -> set(trigger.copy(end = if (on) (trigger.start + 8 * 60) % DAY else Trigger.NO_END)) })
+                    if (trigger.isWindow) {
+                        RowLine()
+                        PickRow("Until", labels.t.time(trigger.end), choose(Choosing.UNTIL))
+                        RowLine()
+                        SwitchRow(
+                            "Then put things back", r.undoOnEnd, { set { copy(undoOnEnd = it) } },
+                            detail = "Do Not Disturb, sound, volume and alarm groups go back to how they were",
                         )
                     }
-                    IconButton(onClick = { actions = actions.toMutableList().also { it.removeAt(i) } }) {
-                        Icon(Icons.Default.Close, contentDescription = "Remove action")
-                    }
+                    RowLine()
+                    DaysRow("Days", trigger.days) { if (it != 0) set(trigger.copy(days = it)) else refused = "It needs at least one day." }
                 }
-            }
-            Gap(8.dp)
-            var menu by remember { mutableStateOf(false) }
-            Box {
-                FilledTonalButton(onClick = { menu = true }) {
-                    Icon(Icons.Default.Add, null)
-                    Text("Add action")
+                is Trigger.AlarmDismissed -> {
+                    RowLine()
+                    PickRow("Alarm", trigger.alarmId?.let { labels.alarm(it) ?: "Deleted" } ?: "Any alarm", choose(Choosing.ALARM))
                 }
-                DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
-                    RoutineText.actionChoices.forEach { (label, proto) ->
-                        DropdownMenuItem(text = { Text(label) }, onClick = {
-                            menu = false
-                            val a = if (proto is Action.AlarmGroupSwitch) proto.copy(groupId = groups.firstOrNull()?.id ?: 0) else proto
-                            actions = actions + a
-                        })
-                    }
-                }
-            }
-            val needsDnd = actions.any { it is Action.Dnd || (it is Action.Ringer && it.mode == RingerMode.SILENT) }
-            val nm = context.getSystemService(android.app.NotificationManager::class.java)
-            if (needsDnd && nm?.isNotificationPolicyAccessGranted != true) {
-                Gap(8.dp)
-                Text("Do Not Disturb and Mute need Do Not Disturb access.", color = Danger)
-                OutlinedButton(onClick = {
-                    context.startActivity(
-                        Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    )
-                }) { Text("Grant access") }
-            }
-            if (actions.any { it is Action.AlarmGroupSwitch } && groups.isEmpty()) {
-                Gap(8.dp)
-                Text("Create an alarm group in Alarm first.", color = Danger)
+                Trigger.Manual -> Unit
             }
         }
-        Gap(12.dp)
-        OldSwitchRow("Routine on", null, enabled) { enabled = it }
-        Gap(32.dp)
+        refused?.let { FormNote(it, warn = true) }
+        if (trigger == Trigger.Manual) FormNote("Run it with its button in Routines.")
+        if (trigger is Trigger.AlarmDismissed && trigger.alarmId != null && labels.alarm(trigger.alarmId) == null) {
+            FormNote("The alarm it waits for is deleted, so it won't start. Pick another one.", warn = true)
+        }
+
+        SectionHead("Then")
+        if (steps.isEmpty()) {
+            FormNote("Add at least one step: what should happen?")
+        } else {
+            PlanrCard(padding = PaddingValues(0.dp)) {
+                steps.forEachIndexed { i, step ->
+                    if (i > 0) RowLine()
+                    StepRow(step, labels, onChange = { at = i; choosing = step.kind.sheet?.name }, onRemove = { set { with(actions = steps.filterIndexed { n, _ -> n != i }) } })
+                }
+            }
+        }
+        PlanrButton("Add a step", { at = steps.size; choosing = Choosing.STEP.name }, Modifier.padding(top = 12.dp), kind = ButtonKind.TONAL, icon = Glyph.ADD)
+        if (!silence.ok && steps.any(Action::needsSilence)) NeedsCard("PLANR can't do this yet", listOf(silence), rememberOpen(), Modifier.padding(top = 16.dp))
+        if (routineId != 0L) {
+            PlanrButton(
+                "Delete routine", { app.appScope.launch { Routines.deleteWithUndo(app, routineId) }; onDone() },
+                Modifier.padding(top = 24.dp), kind = ButtonKind.DANGER, icon = Glyph.DELETE, wide = true,
+            )
+        }
     }
 
-    pickingAppFor?.let { target ->
-        AppPickerSheet(
-            title = "Choose an app",
-            initiallySelected = emptySet(),
-            maxSelection = 1,
-            onDismiss = { pickingAppFor = null },
-            onConfirm = { chosen ->
-                pickingAppFor = null
-                val pkg = chosen.firstOrNull() ?: return@AppPickerSheet
-                actions = actions.toMutableList().also { it[target] = Action.OpenApp(pkg) }
-            },
+    val now = Choosing.entries.firstOrNull { it.name == choosing } ?: return
+    // One sheet may have opened the next.
+    val done = { if (choosing == now.name) choosing = null }
+    val step = steps.getOrNull(at)
+    when (now) {
+        Choosing.STARTS -> ChoiceSheet("Starts", Starts.entries.map { it.title }, trigger.starts.ordinal, { set(startOf(Starts.entries[it], trigger, before)) }, done)
+        Choosing.AT -> if (trigger is Trigger.Time) {
+            TimeSheet(clock(trigger.start), { t ->
+                if (t.minuteOfDay == trigger.end) refused = SAME_TIME else set(trigger.copy(start = t.minuteOfDay))
+            }, done)
+        }
+        Choosing.UNTIL -> if (trigger is Trigger.Time) {
+            TimeSheet(clock(trigger.end), { t -> if (t.minuteOfDay == trigger.start) refused = SAME_TIME else set(trigger.copy(end = t.minuteOfDay)) }, done, "Until")
+        }
+        Choosing.ALARM -> alarms?.let { AlarmChoice(it, (trigger as? Trigger.AlarmDismissed)?.alarmId, labels, { id -> set(Trigger.AlarmDismissed(id)) }, done) }
+        Choosing.STEP -> PlanrSheet("Add a step", done) { close ->
+            StepKind.entries.forEach { kind ->
+                NavRow(kind.icon, null, kind.title, null, { close { kind.sheet?.let { choosing = it.name } ?: put(Action.TodayBrief) } })
+            }
+        }
+        Choosing.DND -> ChoiceSheet(StepKind.DND.title, listOf("On", "Off"), (step as? Action.Dnd)?.let { if (it.on) 0 else 1 } ?: -1, { put(Action.Dnd(it == 0)) }, done)
+        Choosing.SOUND -> ChoiceSheet(StepKind.SOUND.title, RingerMode.entries.map { it.title }, (step as? Action.Ringer)?.mode?.ordinal ?: -1, { put(Action.Ringer(RingerMode.entries[it])) }, done)
+        Choosing.VOLUME -> VolumeSheet((step as? Action.MediaVolume)?.percent ?: 30, { put(Action.MediaVolume(it)) }, done)
+        Choosing.GROUP -> GroupChoice(StepKind.GROUP.title, groups, (step as? Action.AlarmGroupSwitch)?.groupId, { if (it != null) { groupId = it.id; choosing = Choosing.SWITCH.name } }, done, none = null)
+        Choosing.SWITCH -> ChoiceSheet(
+            "${labels.group(groupId) ?: "New"} alarms", listOf("Turn on", "Turn off"),
+            (step as? Action.AlarmGroupSwitch)?.takeIf { it.groupId == groupId }?.let { if (it.on) 0 else 1 } ?: -1,
+            { put(Action.AlarmGroupSwitch(groupId, it == 0)) }, done,
         )
+        Choosing.MESSAGE -> MessageSheet((step as? Action.Notify)?.text.orEmpty(), { put(Action.Notify(it)) }, done)
+        Choosing.APP -> AppSheet((step as? Action.OpenApp)?.packageName, { put(Action.OpenApp(it)) }, done)
+    }
+}
+
+private const val DAY = 24 * 60
+private const val SAME_TIME = "It can't end when it starts."
+
+private fun clock(minuteOfDay: Int): LocalTime = LocalTime.of(minuteOfDay / 60, minuteOfDay % 60)
+private val LocalTime.minuteOfDay: Int get() = hour * 60 + minute
+
+/** Another way to start. Going back to how it was saved also brings back its time or alarm. */
+private fun startOf(starts: Starts, now: Trigger, before: Routine?): Trigger =
+    listOfNotNull(now, before?.parsedTrigger).firstOrNull { it.starts == starts } ?: when (starts) {
+        Starts.TIME -> Trigger.Time(7 * 60)
+        Starts.ALARM -> Trigger.AlarmDismissed()
+        Starts.HAND -> Trigger.Manual
+    }
+
+/** Where a kind of step is set. Null when there is nothing to set. */
+private val StepKind.sheet: Choosing?
+    get() = when (this) {
+        StepKind.DND -> Choosing.DND
+        StepKind.SOUND -> Choosing.SOUND
+        StepKind.VOLUME -> Choosing.VOLUME
+        StepKind.GROUP -> Choosing.GROUP
+        StepKind.MESSAGE -> Choosing.MESSAGE
+        StepKind.PLAN -> null
+        StepKind.APP -> Choosing.APP
+    }
+
+@Composable
+private fun StepRow(step: Action, l: RoutineLabels, onChange: () -> Unit, onRemove: () -> Unit) {
+    val title = step.kind.title
+    val value = RoutineText.value(step, l)
+    Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.weight(1f)) { if (value != null) PickRow(title, value, onChange) else ItemRow(title, onClick = null) }
+        IconAction(Glyph.CLOSE, "Remove: $title", onRemove, tint = PlanrTheme.look.muted)
     }
 }
 
 @Composable
-private fun TriggerParams(
-    t: Trigger,
-    alarms: List<com.exosynk.planr.alarm.Alarm>,
-    onChange: (Trigger) -> Unit,
-) {
-    val context = LocalContext.current
-    fun pickTime(current: Int, set: (Int) -> Unit) {
-        TimePickerDialog(context, { _, h, m -> set(h * 60 + m) }, current / 60, current % 60, DateFormat.is24HourFormat(context)).show()
-    }
-    when (t) {
-        is Trigger.Time -> {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = { pickTime(t.start) { onChange(t.copy(start = it)) } }) {
-                    Text((if (t.isWindow) "From " else "At ") + formatClock(t.start))
-                }
-                if (t.isWindow) {
-                    OutlinedButton(onClick = { pickTime(t.end) { if (it != t.start) onChange(t.copy(end = it)) } }) {
-                        Text("Until ${formatClock(t.end)}")
-                    }
-                }
-            }
-            OldSwitchRow("Time window", "Lasts until an end time, and can undo its actions", t.isWindow) { on ->
-                onChange(t.copy(end = if (on) (t.start + 8 * 60) % 1440 else Trigger.NO_END))
-            }
-            DayChips(t.days) { if (it != 0) onChange(t.copy(days = it)) }
-        }
-        is Trigger.AlarmDismissed -> {
-            val options = listOf<Long?>(null) + alarms.map { it.id }
-            Chips("Which alarm", options, t.alarmId, { id ->
-                id?.let { alarms.firstOrNull { a -> a.id == it }?.let { a -> a.label.ifBlank { "%d:%02d".format(a.hour, a.minute) } } } ?: "Any alarm"
-            }) { onChange(Trigger.AlarmDismissed(it)) }
-        }
-        Trigger.Manual -> Text("Run it from the Routines screen.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-    }
+private fun AlarmChoice(alarms: List<Alarm>, selected: Long?, l: RoutineLabels, onPick: (Long?) -> Unit, onDismiss: () -> Unit) {
+    val ids = listOf(null) + alarms.map { it.id }
+    ChoiceSheet("Alarm", listOf("Any alarm") + alarms.map { it.said(l.t) }, ids.indexOf(selected), { onPick(ids[it]) }, onDismiss)
 }
 
 @Composable
-private fun ActionParams(
-    a: Action,
-    groups: List<Pair<Long, String>>,
-    appLabel: (String) -> String,
-    onChange: (Action) -> Unit,
-    onPickApp: () -> Unit,
-) {
-    when (a) {
-        is Action.Dnd -> Chips(null, listOf(true, false), a.on, { if (it) "Turn on" else "Turn off" }) { onChange(Action.Dnd(it)) }
-        is Action.Ringer -> Chips(null, RingerMode.entries.toList(), a.mode, { it.title }) { onChange(Action.Ringer(it)) }
-        is Action.MediaVolume -> {
-            Text("${a.percent}%", color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Slider(a.percent.toFloat(), { onChange(Action.MediaVolume((it / 5f).roundToInt() * 5)) }, valueRange = 0f..100f)
-        }
-        is Action.AlarmGroupSwitch -> if (groups.isNotEmpty()) {
-            Chips(null, groups.map { it.first }, a.groupId, { id -> groups.firstOrNull { it.first == id }?.second ?: "?" }) {
-                onChange(a.copy(groupId = it))
-            }
-            Chips(null, listOf(true, false), a.on, { if (it) "Turn on" else "Turn off" }) { onChange(a.copy(on = it)) }
-        }
-        is Action.Notify -> OutlinedTextField(
-            value = a.text,
-            onValueChange = { onChange(Action.Notify(it.take(200))) },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Action.TodayBrief -> Text(
-            "Notification with today's reminders and next alarm",
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        is Action.OpenApp -> OutlinedButton(onClick = onPickApp) {
-            Text(if (a.packageName.isBlank()) "Choose app" else appLabel(a.packageName))
+private fun VolumeSheet(percent: Int, onPick: (Int) -> Unit, onDismiss: () -> Unit) = PlanrSheet(StepKind.VOLUME.title, onDismiss) { close ->
+    var now by rememberSaveable { mutableIntStateOf(percent) }
+    PlanrCard(padding = PaddingValues(0.dp)) { LevelRow("Volume", now, { now = it }) }
+    PlanrButton("Set $now%", { close { onPick(now) } }, Modifier.padding(top = 16.dp), wide = true)
+}
+
+@Composable
+private fun MessageSheet(text: String, onPick: (String) -> Unit, onDismiss: () -> Unit) = PlanrSheet(StepKind.MESSAGE.title, onDismiss) { close ->
+    var now by rememberSaveable { mutableStateOf(text) }
+    FormNote("It comes as a notification.")
+    PlanrField("Message", now, { now = it.take(200) }, placeholder = "Pack your bag")
+    PlanrButton("Done", { close { onPick(now.trim()) } }, Modifier.padding(top = 16.dp), wide = true, enabled = now.isNotBlank())
+}
+
+@Composable
+private fun AppSheet(selected: String?, onPick: (String) -> Unit, onDismiss: () -> Unit) = PlanrSheet(StepKind.APP.title, onDismiss) { close ->
+    val apps by produceState<List<InstalledApp>?>(null) {
+        value = withContext(Dispatchers.IO) { PlanrApp.instance.apps.launchableApps(forceRefresh = true) }
+    }
+    var query by rememberSaveable { mutableStateOf("") }
+    PlanrField("Search apps", query, { query = it }, Modifier.padding(top = 4.dp))
+    val found = apps?.filter { it.label.contains(query.trim(), ignoreCase = true) }
+    if (found?.isEmpty() == true) FormNote("No app is called \"${query.trim()}\"")
+    LazyColumn(Modifier.padding(top = 8.dp).heightIn(max = 420.dp).selectableGroup()) {
+        items(found.orEmpty(), { it.packageName }) { app ->
+            ChoiceRow(app.label, app.packageName == selected, pic = { AppIcon(app.packageName, 36.dp) }) { close { onPick(app.packageName) } }
         }
     }
 }

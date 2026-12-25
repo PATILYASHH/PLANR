@@ -28,8 +28,7 @@ private fun says(text: String) = (hasText(text) or hasContentDescription(text)) 
 /** What is called [text], on the sheet that is open if there is one, brought onto the screen if it is further down. A row can be called by any of its words, if nothing else has that name. */
 fun ComposeTestRule.find(text: String): SemanticsNodeInteraction {
     val list = hasScrollToNodeAction()
-    val front = onAllNodes(isRoot()).fetchSemanticsNodes().last().id
-    val inFront = SemanticsMatcher("is in front") { node -> generateSequence(node) { it.parent }.last().id == front }
+    val inFront = isInFront()
     // It may still be on its way, from the database for one.
     if (gone(text)) try {
         waitTill { !gone(text) || (onAllNodes(list).fetchSemanticsNodes().isNotEmpty() && runCatching { onAllNodes(list).onLast().performScrollToNode(says(text)) }.isSuccess) }
@@ -42,6 +41,12 @@ fun ComposeTestRule.find(text: String): SemanticsNodeInteraction {
     return onNode(it)
 }
 
+/** On the sheet that is open, or in the menu, if there is one. */
+private fun ComposeTestRule.isInFront(): SemanticsMatcher {
+    val front = onAllNodes(isRoot()).fetchSemanticsNodes().last().id
+    return SemanticsMatcher("is in front") { node -> generateSequence(node) { it.parent }.last().id == front }
+}
+
 fun ComposeTestRule.press(text: String) {
     find(text).performClick()
     waitForIdle()
@@ -49,7 +54,7 @@ fun ComposeTestRule.press(text: String) {
 
 /** Fills in the field that is called [label]. */
 fun ComposeTestRule.type(label: String, text: String) {
-    onNode(hasSetTextAction() and hasText(label)).performTextReplacement(text)
+    onNode(isInFront() and hasSetTextAction() and hasText(label)).performTextReplacement(text)
     waitForIdle()
 }
 

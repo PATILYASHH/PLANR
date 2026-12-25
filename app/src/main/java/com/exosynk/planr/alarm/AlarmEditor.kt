@@ -1,255 +1,235 @@
 package com.exosynk.planr.alarm
 
 import android.app.Activity
-import android.app.DatePickerDialog
 import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
-import android.os.Build
-import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Delete
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Text
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.core.content.IntentCompat
+import androidx.core.net.toUri
 import com.exosynk.planr.PlanrApp
-import com.exosynk.planr.ui.components.Chips
-import com.exosynk.planr.ui.components.DayChips
-import com.exosynk.planr.ui.components.EditorPage
-import com.exosynk.planr.ui.components.Gap
-import com.exosynk.planr.ui.components.SectionCard
-import com.exosynk.planr.ui.components.OldSwitchRow
+import com.exosynk.planr.data.Backup
+import com.exosynk.planr.smart.Drafts
+import com.exosynk.planr.time.TimeText
+import com.exosynk.planr.ui.components.ButtonKind
+import com.exosynk.planr.ui.components.ChoiceSheet
+import com.exosynk.planr.ui.components.DateSheet
+import com.exosynk.planr.ui.components.DaysRow
+import com.exosynk.planr.ui.components.FormNote
+import com.exosynk.planr.ui.components.FormPage
+import com.exosynk.planr.ui.components.LevelRow
+import com.exosynk.planr.ui.components.PickRow
+import com.exosynk.planr.ui.components.PlanrButton
+import com.exosynk.planr.ui.components.PlanrCard
+import com.exosynk.planr.ui.components.PlanrField
+import com.exosynk.planr.ui.components.RowLine
+import com.exosynk.planr.ui.components.SectionHead
+import com.exosynk.planr.ui.components.Snack
+import com.exosynk.planr.ui.components.SwitchRow
+import com.exosynk.planr.ui.components.TimeSheet
+import com.exosynk.planr.ui.components.formSaver
+import com.exosynk.planr.ui.components.rememberNow
+import com.exosynk.planr.ui.theme.Glyph
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import java.time.LocalDate
+import kotlinx.coroutines.withContext
 import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class)
+private val KeptAlarm = formSaver<Alarm>(Backup::json, Backup::alarm)
+
+/** The rows that open something to choose from. */
+private enum class Choosing { TIME, DATE, PATTERN, SNOOZE, OFTEN, STOP, GROUP }
+
+/** Makes an alarm, or changes the one with [alarmId]. */
 @Composable
-fun AlarmEditor(modifier: Modifier, alarmId: Long, onDone: () -> Unit) {
+fun AlarmEditor(modifier: Modifier, alarmId: Long, onDone: () -> Unit, clock: () -> LocalDateTime = LocalDateTime::now) {
     val app = PlanrApp.instance
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    var loaded by remember { mutableStateOf(alarmId == 0L) }
-    // A new alarm may come pre-filled from the smart bar ("wake me at 6:30 weekdays").
-    var a by remember {
-        mutableStateOf((if (alarmId == 0L) com.exosynk.planr.smart.Drafts.alarm else null) ?: Alarm(hour = 7, minute = 0))
-    }
-    LaunchedEffect(Unit) { com.exosynk.planr.smart.Drafts.alarm = null }
-    val groups by app.db.alarmGroupDao().observeAll().collectAsState(initial = emptyList())
+    val t = TimeText.of(LocalContext.current)
+    val now = rememberNow(clock)
+    val today = now.toLocalDate()
+    val groups by remember { app.db.alarmGroupDao().observeAll() }.collectAsState(emptyList())
+    // How it was, and how it is in the form.
+    var before by rememberSaveable(stateSaver = KeptAlarm) { mutableStateOf<Alarm?>(null) }
+    var form by rememberSaveable(stateSaver = KeptAlarm) { mutableStateOf<Alarm?>(null) }
+    var choosing by rememberSaveable { mutableStateOf<String?>(null) }
 
-    LaunchedEffect(alarmId) {
-        if (alarmId != 0L) {
-            app.db.alarmDao().get(alarmId)?.let { a = it }
-            loaded = true
-        }
+    LaunchedEffect(Unit) {
+        // Still there after the phone was turned.
+        if (form != null) return@LaunchedEffect
+        val draft = Drafts.alarm
+        Drafts.alarm = null
+        before = if (alarmId == 0L) Alarm() else app.db.alarmDao().get(alarmId) ?: return@LaunchedEffect onDone()
+        form = draft?.takeIf { alarmId == 0L } ?: before
     }
-    if (!loaded) return
+    val a = form ?: return
+    fun set(how: Alarm.() -> Alarm) { form = form?.how() }
+    val choose = { what: Choosing -> { choosing = what.name } }
+    val group = groups.firstOrNull { it.id == a.groupId }
+    val next = AlarmTime.next(a.ready(now), now)
+    val silent = a.sound == Alarm.SILENT
 
-    val timeState = rememberTimePickerState(a.hour, a.minute, DateFormat.is24HourFormat(context))
-    val ringtoneLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        if (res.resultCode == Activity.RESULT_OK) {
-            val uri: Uri? = if (Build.VERSION.SDK_INT >= 33) {
-                res.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java)
-            } else {
-                @Suppress("DEPRECATION")
-                res.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
-            }
-            a = a.copy(sound = uri?.toString() ?: Alarm.SILENT)
-        }
-    }
-
-    fun save() {
-        val updated = a.copy(
-            hour = timeState.hour,
-            minute = timeState.minute,
-            enabled = true,
-            skippedAt = 0,
-            // A date in the past (or a repeating alarm) has no use for a one-time date.
-            date = if (a.isRepeating) null else a.date?.takeIf { d ->
-                runCatching { LocalDate.parse(d).atTime(timeState.hour, timeState.minute).isAfter(LocalDateTime.now()) }
-                    .getOrDefault(false)
-            },
-        )
-        scope.launch {
-            val id = Alarms.save(context.applicationContext, updated)
-            val next = app.db.alarmDao().get(id)?.let { AlarmTime.next(it, LocalDateTime.now()) }
-            if (next != null) toastOnMain(context, AlarmTime.untilText(LocalDateTime.now(), next))
-            onDone()
-        }
-    }
-
-    EditorPage(
-        modifier = modifier,
-        title = if (alarmId == 0L) "Add alarm" else "Edit alarm",
-        onBack = onDone,
-        onSave = { save() },
-        actions = {
-            if (alarmId != 0L) {
-                IconButton(onClick = {
-                    scope.launch { Alarms.delete(context.applicationContext, alarmId); onDone() }
-                }) { Icon(Icons.Outlined.Delete, contentDescription = "Delete alarm") }
-            }
-        },
+    FormPage(
+        if (alarmId == 0L) "New alarm" else "Edit alarm",
+        changed = a != before, canSave = true,
+        onSave = { Alarms.saveAndSay(app, a.ready(clock())) },
+        onLeave = onDone, modifier,
     ) {
-        Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) { TimePicker(state = timeState) }
+        if (alarmId != 0L && !a.enabled) FormNote("This alarm is off. Saving it turns it on.")
+        PlanrField("Name (optional)", a.label, { set { copy(label = it.take(40)) } }, Modifier.padding(top = 12.dp), placeholder = "Wake up, Take medicine")
 
-        SectionCard {
-            Text("Repeat", style = MaterialTheme.typography.titleMedium)
-            Gap(4.dp)
-            DayChips(a.daysMask) { a = a.copy(daysMask = it) }
-            if (!a.isRepeating) {
-                Gap(4.dp)
-                val dateText = a.date?.let {
-                    runCatching { LocalDate.parse(it).format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) }.getOrNull()
-                } ?: "Next time it's ${"%d:%02d".format(timeState.hour, timeState.minute)}"
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Rings once: $dateText", modifier = Modifier.weight(1f), color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    OutlinedButton(onClick = {
-                        val d = a.date?.let { runCatching { LocalDate.parse(it) }.getOrNull() } ?: LocalDate.now()
-                        DatePickerDialog(context, { _, y, m, day ->
-                            a = a.copy(date = LocalDate.of(y, m + 1, day).toString())
-                        }, d.year, d.monthValue - 1, d.dayOfMonth).apply {
-                            datePicker.minDate = System.currentTimeMillis() - 1000
-                        }.show()
-                    }) { Text("Pick date") }
-                }
+        SectionHead("When")
+        PlanrCard(padding = PaddingValues(0.dp)) {
+            PickRow("Time", t.time(a.time), choose(Choosing.TIME), big = true)
+            RowLine()
+            DaysRow("Days", a.daysMask) { set { copy(daysMask = it) } }
+            if (!a.isRepeating && next != null) {
+                RowLine()
+                PickRow("Date", t.date(next.toLocalDate(), today), choose(Choosing.DATE))
             }
         }
-        Gap(12.dp)
+        if (group?.enabled == false) FormNote("The group ${group.name} is off, so this alarm won't ring.", warn = true)
+        else if (next != null) FormNote("Rings in ${AlarmTime.until(now, next)}")
 
-        OutlinedTextField(
-            value = a.label,
-            onValueChange = { a = a.copy(label = it.take(40)) },
-            label = { Text("Alarm name") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Gap(12.dp)
-
-        if (groups.isNotEmpty()) {
-            SectionCard {
-                Chips(
-                    "Alarm group",
-                    listOf<Long?>(null) + groups.map { it.id },
-                    a.groupId,
-                    { id -> groups.firstOrNull { it.id == id }?.name ?: "None" },
-                ) { a = a.copy(groupId = it) }
+        SectionHead("Sound")
+        PlanrCard(padding = PaddingValues(0.dp)) {
+            PickRow("Sound", soundName(a.sound), rememberSoundPicker(a.sound) { set { copy(sound = it) } })
+            if (!silent) {
+                RowLine()
+                LevelRow("Volume", a.volume, { set { copy(volume = it) } }, least = 5)
+                RowLine()
+                SwitchRow("Start quietly", a.gradualVolume, { set { copy(gradualVolume = it) } }, detail = "Gets louder over 30 seconds")
             }
-            Gap(12.dp)
+            RowLine()
+            SwitchRow("Say the time and name", a.readAloud, { set { copy(readAloud = it) } })
         }
 
-        SectionCard {
-            Text("Alarm sound", style = MaterialTheme.typography.titleMedium)
-            val soundName = remember(a.sound) { soundTitle(context, a.sound) }
-            Text(
-                soundName,
-                color = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.fillMaxWidth().clickable {
-                    val existing = when (a.sound) {
-                        null -> RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                        Alarm.SILENT -> null
-                        else -> Uri.parse(a.sound)
-                    }
-                    ringtoneLauncher.launch(
-                        Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
-                            .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
-                            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
-                            .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
-                            .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existing)
-                            .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Alarm sound"),
-                    )
-                }.padding(vertical = 6.dp),
-            )
-            if (a.sound != Alarm.SILENT) {
-                Text("Volume ${a.volume}%", style = MaterialTheme.typography.labelLarge)
-                Slider(
-                    value = a.volume.toFloat(),
-                    onValueChange = { a = a.copy(volume = (it / 5f).roundToInt() * 5) },
-                    valueRange = 5f..100f,
-                )
-                OldSwitchRow("Gradually increase volume", "Starts quiet and gets louder over 30 seconds", a.gradualVolume) {
-                    a = a.copy(gradualVolume = it)
-                }
-            }
-            OldSwitchRow("Read time and alarm name aloud", null, a.readAloud) { a = a.copy(readAloud = it) }
-        }
-        Gap(12.dp)
-
-        SectionCard {
-            OldSwitchRow("Vibration", null, a.vibrate) { a = a.copy(vibrate = it) }
+        SectionHead("Vibration")
+        PlanrCard(padding = PaddingValues(0.dp)) {
+            SwitchRow("Vibrate", a.vibrate, { set { copy(vibrate = it) } })
             if (a.vibrate) {
-                Chips(null, VibrationPattern.entries.toList(), a.pattern, { it.title }) {
-                    a = a.copy(vibrationPattern = it.name)
-                }
+                RowLine()
+                PickRow("Pattern", a.pattern.title, choose(Choosing.PATTERN))
             }
         }
-        Gap(12.dp)
+        if (silent && !a.vibrate && !a.readAloud) FormNote("This alarm makes no sound and doesn't vibrate.", warn = true)
 
-        SectionCard {
-            OldSwitchRow("Snooze", null, a.snoozeEnabled) { a = a.copy(snoozeEnabled = it) }
+        SectionHead("Snoozing")
+        PlanrCard(padding = PaddingValues(0.dp)) {
+            SwitchRow("Snooze", a.snoozeEnabled, { set { copy(snoozeEnabled = it) } })
             if (a.snoozeEnabled) {
-                Chips("Interval", listOf(5, 10, 15, 30), a.snoozeMinutes, { "$it min" }) { a = a.copy(snoozeMinutes = it) }
-                Gap(4.dp)
-                Chips("Repeat", listOf(1, 2, 3, 5, 0), a.snoozeRepeat, { if (it == 0) "Forever" else "${it}×" }) {
-                    a = a.copy(snoozeRepeat = it)
-                }
+                RowLine()
+                PickRow("For", minutes(a.snoozeMinutes), choose(Choosing.SNOOZE))
+                RowLine()
+                PickRow("How often", often(a.snoozeRepeat), choose(Choosing.OFTEN))
             }
         }
-        Gap(12.dp)
 
-        SectionCard {
-            Chips("To dismiss", DismissChallenge.entries.toList(), a.challenge, { it.title }) {
-                a = a.copy(dismissChallenge = it.name)
-            }
-            Gap(4.dp)
-            OldSwitchRow(
-                "Morning brief",
-                "After dismissing: today's reminders, next alarm and running routines",
-                a.morningBrief,
-            ) { a = a.copy(morningBrief = it) }
+        SectionHead("Stopping")
+        PlanrCard(padding = PaddingValues(0.dp)) {
+            PickRow("To stop it", a.challenge.title, choose(Choosing.STOP))
+            RowLine()
+            SwitchRow("Show today's plan after", a.morningBrief, { set { copy(morningBrief = it) } }, detail = "Your reminders and the next alarm")
         }
-        Gap(12.dp)
-        Text(
-            "Tip: create a routine with “When an alarm is dismissed” to turn off Do Not Disturb or start your day automatically.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Gap(32.dp)
+        FormNote("A routine can also start when you stop this alarm. Make one in Routines, beside your alarms.")
+
+        SectionHead("More", top = 12.dp)
+        PlanrCard(padding = PaddingValues(0.dp)) { PickRow("Group", group?.name ?: "No group", choose(Choosing.GROUP)) }
+        if (alarmId != 0L) {
+            PlanrButton(
+                "Delete alarm", { app.appScope.launch { Alarms.deleteWithUndo(app, a) }; onDone() },
+                Modifier.padding(top = 24.dp), kind = ButtonKind.DANGER, icon = Glyph.DELETE, wide = true,
+            )
+        }
+    }
+
+    val done = { choosing = null }
+    when (Choosing.entries.firstOrNull { it.name == choosing }) {
+        Choosing.TIME -> TimeSheet(a.time, { set { copy(hour = it.hour, minute = it.minute) } }, done)
+        Choosing.DATE -> DateSheet(next?.toLocalDate(), today, { set { copy(date = it?.toString()) } }, done, none = null, earliest = today)
+        Choosing.PATTERN -> ChoiceSheet("Vibration pattern", VibrationPattern.entries.map { it.title }, a.pattern.ordinal, { set { copy(vibrationPattern = VibrationPattern.entries[it].name) } }, done)
+        Choosing.SNOOZE -> Pick("Snooze for", listOf(5, 10, 15, 30), a.snoozeMinutes, ::minutes, { set { copy(snoozeMinutes = it) } }, done)
+        // Without a limit comes last.
+        Choosing.OFTEN -> Pick("How often you can snooze", listOf(1, 2, 3, 5, 0), a.snoozeRepeat, ::often, { set { copy(snoozeRepeat = it) } }, done)
+        Choosing.STOP -> ChoiceSheet("To stop it", DismissChallenge.entries.map { it.title }, a.challenge.ordinal, { set { copy(dismissChallenge = DismissChallenge.entries[it].name) } }, done)
+        Choosing.GROUP -> GroupChoice("Group", groups, a.groupId, { set { copy(groupId = it?.id) } }, done)
+        null -> Unit
     }
 }
 
-private fun soundTitle(context: android.content.Context, sound: String?): String = when (sound) {
-    Alarm.SILENT -> "Silent (vibrate only)"
-    null -> "Default alarm sound"
-    else -> runCatching { RingtoneManager.getRingtone(context, Uri.parse(sound))?.getTitle(context) }.getOrNull()
-        ?: "Custom sound"
+/** One of [usual], or what is set now if that is something else. */
+@Composable
+private fun Pick(title: String, usual: List<Int>, now: Int, say: (Int) -> String, onPick: (Int) -> Unit, onDismiss: () -> Unit) {
+    val all = if (now in usual) usual else listOf(now) + usual
+    ChoiceSheet(title, all.map(say), all.indexOf(now), { onPick(all[it]) }, onDismiss)
+}
+
+private fun minutes(n: Int) = if (n == 1) "1 minute" else "$n minutes"
+
+private fun often(times: Int) = when (times) {
+    0 -> "As often as you like"
+    1 -> "Once"
+    else -> "$times times"
+}
+
+// ── The sound ───────────────────────────────────────────────────────────
+
+@Composable
+private fun soundName(sound: String?): String {
+    val context = LocalContext.current
+    val title by produceState<String?>(null, sound) {
+        value = null
+        if (sound != null && sound != Alarm.SILENT) {
+            value = withContext(Dispatchers.IO) { runCatching { RingtoneManager.getRingtone(context, sound.toUri())?.getTitle(context) }.getOrNull() }
+        }
+    }
+    return when (sound) {
+        null -> "The phone's alarm sound"
+        Alarm.SILENT -> "None"
+        else -> title ?: "Your own sound"
+    }
+}
+
+/** Opens the phone's own list of sounds. */
+@Composable
+private fun rememberSoundPicker(sound: String?, onPick: (String?) -> Unit): () -> Unit {
+    val usual = remember { RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM) }
+    val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        if (result.resultCode == Activity.RESULT_OK) {
+            val picked = result.data?.let { IntentCompat.getParcelableExtra(it, RingtoneManager.EXTRA_RINGTONE_PICKED_URI, Uri::class.java) }
+            onPick(if (picked == null) Alarm.SILENT else picked.toString().takeIf { picked != usual })
+        }
+    }
+    return {
+        val now = when (sound) {
+            null -> usual
+            Alarm.SILENT -> null
+            else -> sound.toUri()
+        }
+        runCatching {
+            launcher.launch(
+                Intent(RingtoneManager.ACTION_RINGTONE_PICKER)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI, usual)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, now)
+                    .putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Alarm sound"),
+            )
+        }.onFailure { Snack.show("This phone has no list of sounds to pick from") }
+    }
 }

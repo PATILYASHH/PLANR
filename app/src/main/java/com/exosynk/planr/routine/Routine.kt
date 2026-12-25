@@ -31,7 +31,7 @@ sealed interface Trigger {
     }
 }
 
-enum class RingerMode(val title: String) { SOUND("Sound"), VIBRATE("Vibrate"), SILENT("Mute") }
+enum class RingerMode(val title: String) { SOUND("Sound on"), VIBRATE("Vibrate only"), SILENT("Sound off") }
 
 /** One step of a routine. */
 sealed interface Action {
@@ -64,6 +64,9 @@ data class Routine(
 ) {
     val parsedTrigger: Trigger get() = RoutineCodec.decodeTrigger(trigger) ?: Trigger.Manual
     val parsedActions: List<Action> get() = RoutineCodec.decodeActions(actions)
+
+    fun with(trigger: Trigger = parsedTrigger, actions: List<Action> = parsedActions): Routine =
+        copy(trigger = RoutineCodec.encodeTrigger(trigger), actions = RoutineCodec.encodeActions(actions))
 
     companion object {
         fun of(name: String, trigger: Trigger, actions: List<Action>, undo: Boolean = true, id: Long = 0, enabled: Boolean = true) =

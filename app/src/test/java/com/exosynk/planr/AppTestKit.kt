@@ -1,5 +1,7 @@
 package com.exosynk.planr
 
+import kotlinx.coroutines.CoroutineName
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
@@ -15,10 +17,13 @@ fun PlanrApp.settle() = runBlocking {
     var steady = 0
     withTimeout(15_000) {
         while (steady < 10) {
-            val running = work.children.count { it.isActive }
-            steady = if (running == last) steady + 1 else 0
-            last = running
+            val running = work.children.filter { it.isActive }.toList()
+            // On a busy computer the start takes long, and looks steady meanwhile.
+            steady = if (running.none { it.isTheStart } && running.size == last) steady + 1 else 0
+            last = running.size
             delay(20)
         }
     }
 }
+
+private val Job.isTheStart: Boolean get() = (this as? CoroutineScope)?.coroutineContext?.get(CoroutineName) == PlanrApp.STARTING

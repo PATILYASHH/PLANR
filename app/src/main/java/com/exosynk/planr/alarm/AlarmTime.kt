@@ -2,6 +2,7 @@ package com.exosynk.planr.alarm
 
 import com.exosynk.planr.time.dayBit
 import java.time.Duration
+import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.LocalTime
@@ -33,8 +34,13 @@ object AlarmTime {
     fun toMillis(t: LocalDateTime, zone: ZoneId = ZoneId.systemDefault()): Long =
         t.atZone(zone).toInstant().toEpochMilli()
 
-    /** "Alarm in 7 hours 30 minutes" (rounded up to the next minute, like Samsung Clock). */
-    fun untilText(now: LocalDateTime, at: LocalDateTime): String {
+    fun toLocal(millis: Long, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime =
+        LocalDateTime.ofInstant(Instant.ofEpochMilli(millis), zone)
+
+    fun untilText(now: LocalDateTime, at: LocalDateTime): String = "Alarm in " + until(now, at)
+
+    /** "7 hours 30 minutes" (rounded up to the next minute, like Samsung Clock). */
+    fun until(now: LocalDateTime, at: LocalDateTime): String {
         val mins = (Duration.between(now, at).toMillis() + 59_999L) / 60_000L
         val d = mins / (24 * 60)
         val h = (mins / 60) % 24
@@ -44,6 +50,6 @@ object AlarmTime {
             if (h > 0) add("$h ${if (h == 1L) "hour" else "hours"}")
             if (m > 0 || isEmpty()) add("$m ${if (m == 1L) "minute" else "minutes"}")
         }
-        return "Alarm in " + parts.joinToString(" ")
+        return parts.joinToString(" ")
     }
 }

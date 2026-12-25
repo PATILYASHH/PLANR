@@ -139,9 +139,9 @@ fun ChoiceSheet(title: String, options: List<String>, selected: Int, onPick: (In
     }
 }
 
-/** An option with a round mark, which is filled when it is the picked one. [dot] is the colour of the list it names. */
+/** An option with a round mark, which is filled when it is the picked one. [dot] is the colour of the list it names, [pic] what it looks like. */
 @Composable
-fun ChoiceRow(label: String, selected: Boolean, detail: String? = null, dot: Hue? = null, onPick: () -> Unit) {
+fun ChoiceRow(label: String, selected: Boolean, detail: String? = null, dot: Hue? = null, pic: (@Composable () -> Unit)? = null, onPick: () -> Unit) {
     val look = PlanrTheme.look
     Row(
         Modifier.fillMaxWidth().clip(RoundedCornerShape(look.shape.control)).selectable(selected, role = Role.RadioButton, onClick = onPick)
@@ -150,6 +150,7 @@ fun ChoiceRow(label: String, selected: Boolean, detail: String? = null, dot: Hue
     ) {
         Pic(if (selected) Glyph.CHECK_CIRCLE else Glyph.RADIO_EMPTY, tint = if (selected) look.link else look.outline)
         if (dot != null) Box(Modifier.padding(start = 14.dp)) { HueDot(dot) }
+        if (pic != null) Box(Modifier.padding(start = 14.dp)) { pic() }
         Column(Modifier.weight(1f).padding(start = if (dot != null) 10.dp else 14.dp)) {
             Text(label, style = look.type.item, color = look.text)
             if (detail != null) Text(detail, style = look.type.detail, color = look.muted)

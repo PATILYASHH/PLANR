@@ -46,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.reminder.dueText
 import com.exosynk.planr.time.TimeText
-import com.exosynk.planr.ui.components.daysText
 import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
@@ -96,7 +95,7 @@ fun SearchScreen(
         }.map { a ->
             Hit(Icons.Outlined.Alarm,
                 LocalTime.of(a.hour, a.minute).format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) + (if (a.label.isNotBlank()) " · ${a.label}" else ""),
-                daysText(a.daysMask) + if (a.enabled) "" else " · off") { openAlarm(a.id) }
+                t.days(a.daysMask) + if (a.enabled) "" else " · off") { openAlarm(a.id) }
         },
         "Routines" to routines.filter { it.name.has() }.map { r ->
             Hit(Icons.Outlined.AutoMode, r.name, if (r.enabled) "On" else "Off") { openRoutine(r.id) }

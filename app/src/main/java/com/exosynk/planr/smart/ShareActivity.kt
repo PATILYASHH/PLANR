@@ -2,12 +2,15 @@ package com.exosynk.planr.smart
 
 import android.content.Intent
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import com.exosynk.planr.alarm.toastOnMain
+import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.ui.MainActivity
 import com.exosynk.planr.ui.theme.PlanrTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 
 /**
  * "Share → PLANR", the text-selection menu's "PLANR" and the Quick add tile: the Add sheet over
@@ -21,7 +24,7 @@ class ShareActivity : ComponentActivity() {
         val shared = sharedText(intent)
         setContent {
             PlanrTheme {
-                AddSheet(null, shared, onDismiss = ::finish, onAdded = { toastOnMain(applicationContext, it) }) { page ->
+                AddSheet(null, shared, onDismiss = ::finish, onAdded = ::say) { page ->
                     startActivity(
                         Intent(this, MainActivity::class.java)
                             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
@@ -30,6 +33,12 @@ class ShareActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    /** PLANR's own messages need its screen, which isn't open here. */
+    private fun say(text: String) {
+        val app = applicationContext
+        PlanrApp.instance.appScope.launch(Dispatchers.Main) { Toast.makeText(app, text, Toast.LENGTH_SHORT).show() }
     }
 
     private fun sharedText(intent: Intent?): String {
