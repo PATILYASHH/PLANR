@@ -30,18 +30,15 @@ import androidx.compose.material.icons.automirrored.sharp.Undo
 import androidx.compose.material.icons.automirrored.sharp.VolumeUp
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.AddAlarm
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.Apps
 import androidx.compose.material.icons.outlined.Archive
 import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Autorenew
 import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.BatteryAlert
 import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.BrightnessAuto
 import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckBox
@@ -51,7 +48,6 @@ import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
 import androidx.compose.material.icons.outlined.ContentCopy
-import androidx.compose.material.icons.outlined.CreateNewFolder
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Description
@@ -67,7 +63,6 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.MoreVert
-import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
@@ -92,18 +87,15 @@ import androidx.compose.material.icons.outlined.Vibration
 import androidx.compose.material.icons.outlined.WbSunny
 import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.Add
-import androidx.compose.material.icons.rounded.AddAlarm
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Archive
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Autorenew
 import androidx.compose.material.icons.rounded.Backup
-import androidx.compose.material.icons.rounded.BatteryAlert
 import androidx.compose.material.icons.rounded.Bedtime
 import androidx.compose.material.icons.rounded.BrightnessAuto
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.CheckBox
@@ -113,7 +105,6 @@ import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.ContentCopy
-import androidx.compose.material.icons.rounded.CreateNewFolder
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Description
@@ -129,7 +120,6 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.MusicNote
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
@@ -154,18 +144,15 @@ import androidx.compose.material.icons.rounded.Vibration
 import androidx.compose.material.icons.rounded.WbSunny
 import androidx.compose.material.icons.sharp.AccountBalanceWallet
 import androidx.compose.material.icons.sharp.Add
-import androidx.compose.material.icons.sharp.AddAlarm
 import androidx.compose.material.icons.sharp.Alarm
 import androidx.compose.material.icons.sharp.Apps
 import androidx.compose.material.icons.sharp.Archive
 import androidx.compose.material.icons.sharp.AutoAwesome
 import androidx.compose.material.icons.sharp.Autorenew
 import androidx.compose.material.icons.sharp.Backup
-import androidx.compose.material.icons.sharp.BatteryAlert
 import androidx.compose.material.icons.sharp.Bedtime
 import androidx.compose.material.icons.sharp.BrightnessAuto
 import androidx.compose.material.icons.sharp.BugReport
-import androidx.compose.material.icons.sharp.CalendarMonth
 import androidx.compose.material.icons.sharp.Call
 import androidx.compose.material.icons.sharp.Check
 import androidx.compose.material.icons.sharp.CheckBox
@@ -175,7 +162,6 @@ import androidx.compose.material.icons.sharp.Checklist
 import androidx.compose.material.icons.sharp.Close
 import androidx.compose.material.icons.sharp.Code
 import androidx.compose.material.icons.sharp.ContentCopy
-import androidx.compose.material.icons.sharp.CreateNewFolder
 import androidx.compose.material.icons.sharp.DarkMode
 import androidx.compose.material.icons.sharp.Delete
 import androidx.compose.material.icons.sharp.Description
@@ -191,7 +177,6 @@ import androidx.compose.material.icons.sharp.LightMode
 import androidx.compose.material.icons.sharp.Link
 import androidx.compose.material.icons.sharp.Mail
 import androidx.compose.material.icons.sharp.MoreVert
-import androidx.compose.material.icons.sharp.MusicNote
 import androidx.compose.material.icons.sharp.Notifications
 import androidx.compose.material.icons.sharp.Palette
 import androidx.compose.material.icons.sharp.Person
@@ -224,16 +209,13 @@ enum class Glyph(
 ) {
     ADD({ Icons.Rounded.Add }, { Icons.Outlined.Add }, { Icons.Sharp.Add }),
     ALARM({ Icons.Rounded.Alarm }, { Icons.Outlined.Alarm }, { Icons.Sharp.Alarm }),
-    ALARM_ADD({ Icons.Rounded.AddAlarm }, { Icons.Outlined.AddAlarm }, { Icons.Sharp.AddAlarm }),
     APPS({ Icons.Rounded.Apps }, { Icons.Outlined.Apps }, { Icons.Sharp.Apps }),
     ARCHIVE({ Icons.Rounded.Archive }, { Icons.Outlined.Archive }, { Icons.Sharp.Archive }),
     BACK({ Icons.AutoMirrored.Rounded.ArrowBack }, { Icons.AutoMirrored.Outlined.ArrowBack }, { Icons.AutoMirrored.Sharp.ArrowBack }),
     BACKUP({ Icons.Rounded.Backup }, { Icons.Outlined.Backup }, { Icons.Sharp.Backup }),
-    BATTERY({ Icons.Rounded.BatteryAlert }, { Icons.Outlined.BatteryAlert }, { Icons.Sharp.BatteryAlert }),
     BEDTIME({ Icons.Rounded.Bedtime }, { Icons.Outlined.Bedtime }, { Icons.Sharp.Bedtime }),
     BRIGHTNESS_AUTO({ Icons.Rounded.BrightnessAuto }, { Icons.Outlined.BrightnessAuto }, { Icons.Sharp.BrightnessAuto }),
     BUG({ Icons.Rounded.BugReport }, { Icons.Outlined.BugReport }, { Icons.Sharp.BugReport }),
-    CALENDAR({ Icons.Rounded.CalendarMonth }, { Icons.Outlined.CalendarMonth }, { Icons.Sharp.CalendarMonth }),
     CALL({ Icons.Rounded.Call }, { Icons.Outlined.Call }, { Icons.Sharp.Call }),
     CHECK({ Icons.Rounded.Check }, { Icons.Outlined.Check }, { Icons.Sharp.Check }),
     CHECKBOX({ Icons.Rounded.CheckBox }, { Icons.Outlined.CheckBox }, { Icons.Sharp.CheckBox }),
@@ -253,7 +235,6 @@ enum class Glyph(
     EVENT({ Icons.Rounded.Event }, { Icons.Outlined.Event }, { Icons.Sharp.Event }),
     EXPAND({ Icons.Rounded.ExpandMore }, { Icons.Outlined.ExpandMore }, { Icons.Sharp.ExpandMore }),
     FOLDER({ Icons.Rounded.Folder }, { Icons.Outlined.Folder }, { Icons.Sharp.Folder }),
-    GROUP({ Icons.Rounded.CreateNewFolder }, { Icons.Outlined.CreateNewFolder }, { Icons.Sharp.CreateNewFolder }),
     INFO({ Icons.Rounded.Info }, { Icons.Outlined.Info }, { Icons.Sharp.Info }),
     LICENCE({ Icons.Rounded.Description }, { Icons.Outlined.Description }, { Icons.Sharp.Description }),
     LIGHT({ Icons.Rounded.LightMode }, { Icons.Outlined.LightMode }, { Icons.Sharp.LightMode }),
@@ -262,7 +243,6 @@ enum class Glyph(
     MAIL({ Icons.Rounded.Mail }, { Icons.Outlined.Mail }, { Icons.Sharp.Mail }),
     MESSAGE({ Icons.AutoMirrored.Rounded.Message }, { Icons.AutoMirrored.Outlined.Message }, { Icons.AutoMirrored.Sharp.Message }),
     MORE({ Icons.Rounded.MoreVert }, { Icons.Outlined.MoreVert }, { Icons.Sharp.MoreVert }),
-    MUSIC({ Icons.Rounded.MusicNote }, { Icons.Outlined.MusicNote }, { Icons.Sharp.MusicNote }),
     NEXT({ Icons.AutoMirrored.Rounded.KeyboardArrowRight }, { Icons.AutoMirrored.Outlined.KeyboardArrowRight }, { Icons.AutoMirrored.Sharp.KeyboardArrowRight }),
     NOTE({ Icons.AutoMirrored.Rounded.StickyNote2 }, { Icons.AutoMirrored.Outlined.StickyNote2 }, { Icons.AutoMirrored.Sharp.StickyNote2 }),
     NOTIFICATIONS({ Icons.Rounded.Notifications }, { Icons.Outlined.Notifications }, { Icons.Sharp.Notifications }),
