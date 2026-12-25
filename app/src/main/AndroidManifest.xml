@@ -86,7 +86,7 @@
             android:exported="false"
             android:launchMode="singleTask"
             android:showWhenLocked="true"
-            android:taskAffinity="com.exosynk.planr.lock"
+            android:taskAffinity="${applicationId}.lock"
             android:theme="@style/Theme.Planr.Lock" />
 
         <!-- Shield / schedule interception screen -->
@@ -95,7 +95,7 @@
             android:excludeFromRecents="true"
             android:exported="false"
             android:launchMode="singleTask"
-            android:taskAffinity="com.exosynk.planr.intercept"
+            android:taskAffinity="${applicationId}.intercept"
             android:theme="@style/Theme.Planr.Lock" />
 
         <service
@@ -160,8 +160,8 @@
             android:name=".smart.ShareActivity"
             android:exported="true"
             android:excludeFromRecents="true"
-            android:label="Add to PLANR"
-            android:taskAffinity="com.exosynk.planr.share"
+            android:label="@string/share_label"
+            android:taskAffinity="${applicationId}.share"
             android:theme="@style/Theme.Planr.Sheet"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -184,7 +184,7 @@
             android:launchMode="singleTask"
             android:showWhenLocked="true"
             android:turnScreenOn="true"
-            android:taskAffinity="com.exosynk.planr.alarm"
+            android:taskAffinity="${applicationId}.alarm"
             android:theme="@style/Theme.Planr.Lock" />
 
         <!-- Plays the alarm. systemExempted: allowed for apps with USE_EXACT_ALARM that ring alarms. -->

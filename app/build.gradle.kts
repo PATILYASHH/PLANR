@@ -39,6 +39,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // A test version with its own ID and name (src/debug): it installs beside the
+            // real PLANR, so trying a change never touches anyone's saved data.
+            applicationIdSuffix = ".debug"
+        }
         release {
             // Signed only with the ExoSynk Labs release key. Without it the release APK is
             // left unsigned (F-Droid signs its own builds); it never falls back to the
@@ -58,6 +63,11 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    testOptions {
+        // Robolectric runs tests against real Android code, resources and drawing, without a phone.
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all { it.maxHeapSize = "3g" }
     }
 }
 
@@ -81,7 +91,16 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.kotlinx.coroutines.android)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // Gives screen tests an empty activity to draw in.
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core.ktx)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    // Compose brings an older one that doesn't know Android 16.
+    testImplementation(libs.androidx.test.espresso.core)
+    testImplementation(libs.androidx.room.testing)
     // Android's org.json is a stub in local unit tests; use the real one there.
     testImplementation(libs.org.json)
     "ksp"(libs.androidx.room.compiler)
