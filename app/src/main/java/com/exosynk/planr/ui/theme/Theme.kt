@@ -1,13 +1,9 @@
 package com.exosynk.planr.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.ReadOnlyComposable
@@ -15,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -23,7 +18,7 @@ import androidx.compose.ui.unit.sp
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.data.ThemeMode
 
-/** Brand accent; follows the active scheme (light, dark or Material You). */
+/** Brand accent; follows the active scheme (light or dark). */
 val Accent: Color
     @Composable @ReadOnlyComposable get() = MaterialTheme.colorScheme.primary
 
@@ -106,15 +101,7 @@ fun planrIsDark(): Boolean {
  */
 @Composable
 fun PlanrTheme(forceDark: Boolean = false, content: @Composable () -> Unit) {
-    val settings by PlanrApp.instance.settings.state.collectAsState()
-    val dark = forceDark || planrIsDark()
-    val context = LocalContext.current
-    val scheme: ColorScheme = when {
-        settings.dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S ->
-            if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-        dark -> DarkScheme
-        else -> LightScheme
-    }
+    val scheme = if (forceDark || planrIsDark()) DarkScheme else LightScheme
     MaterialTheme(colorScheme = scheme, typography = PlanrType, shapes = PlanrShapes, content = content)
 }
 

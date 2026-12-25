@@ -38,8 +38,7 @@ class SyncRuleTest {
     }
 
     @org.junit.Test fun headerRoundTrip() {
-        val data = com.exosynk.planr.data.BackupData(emptyList(), emptyList(), com.exosynk.planr.data.PlanrSettings(),
-            com.exosynk.planr.data.ProgressState(), emptyList())
+        val data = com.exosynk.planr.data.BackupData(com.exosynk.planr.data.PlanrSettings())
         val json = com.exosynk.planr.data.Backup.encode(data, 123L, "0.6.0", device = "dev-1", deviceName = "Pixel")
         org.junit.Assert.assertEquals(com.exosynk.planr.data.Backup.Header(123L, "dev-1", "Pixel"), com.exosynk.planr.data.Backup.header(json))
         org.junit.Assert.assertNull(com.exosynk.planr.data.Backup.header("{\"format\":\"other\"}"))

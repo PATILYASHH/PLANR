@@ -143,7 +143,7 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
     val calendarPermission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()
     ) { granted ->
-        app.settings.update(app.settings.current.copy(deviceCalendar = granted), force = true)
+        app.settings.edit { s -> s.copy(deviceCalendar = granted) }
         calTick++
     }
     val eventDays by produceState(emptyMap<LocalDate, List<CalendarEvent>>(), showCalendar, rangeFrom, rangeTo, calTick, today) {
@@ -306,7 +306,7 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
                     )
                     TextButton(onClick = {
                         if (DeviceCalendar.hasPermission(context)) {
-                            app.settings.update(app.settings.current.copy(deviceCalendar = true), force = true)
+                            app.settings.edit { s -> s.copy(deviceCalendar = true) }
                         } else {
                             calendarPermission.launch(android.Manifest.permission.READ_CALENDAR)
                         }

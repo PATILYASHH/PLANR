@@ -18,7 +18,7 @@ class BootReceiver : BroadcastReceiver() {
         val pending = goAsync()
         PlanrApp.instance.appScope.launch {
             try {
-                PlanrApp.rescheduleEverything(context)
+                PlanrApp.startUp(PlanrApp.instance)
             } finally {
                 pending.finish()
             }

@@ -39,7 +39,7 @@ class PlanrApp : Application() {
         Notifier.createChannels(this)
         HourlyJob.schedule(this)
         // Re-register alarms, reminders and routine timers (also covers app updates and data restores).
-        appScope.launch { rescheduleEverything(this@PlanrApp) }
+        appScope.launch { startUp(this@PlanrApp) }
         watchChanges()
         if (settings.current.xpencDues) com.exosynk.planr.connect.XpencDues.watch(this)
         if (com.exosynk.planr.connect.PlanrAi.isOn(this)) com.exosynk.planr.connect.PlanrAi.watch(this)
@@ -77,6 +77,12 @@ class PlanrApp : Application() {
     companion object {
         lateinit var instance: PlanrApp
             private set
+
+        /** An update tidies up first, so that only what this PLANR can still run is registered. */
+        suspend fun startUp(app: PlanrApp) {
+            runCatching { HabitCleanup.run(app) }
+            rescheduleEverything(app)
+        }
 
         suspend fun rescheduleEverything(context: android.content.Context) {
             runCatching { AlarmScheduler.rescheduleAll(context) }

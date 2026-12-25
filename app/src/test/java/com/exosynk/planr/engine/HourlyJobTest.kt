@@ -80,7 +80,7 @@ class HourlyJobTest {
         anHourPasses()
         assertEquals("there's no folder to write to yet", null, AutoBackup.lastError(app))
 
-        app.settings.update(app.settings.current.copy(autoBackupFolder = "content://nowhere/tree/backups"))
+        app.settings.edit { it.copy(autoBackupFolder = "content://nowhere/tree/backups") }
         anHourPasses()
         assertNotNull("never tried", AutoBackup.lastError(app))
     }

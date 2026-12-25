@@ -105,7 +105,7 @@ fun SettingsScreen(
 
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        app.settings.update(app.settings.current.copy(deviceCalendar = granted), force = true)
+        app.settings.edit { s -> s.copy(deviceCalendar = granted) }
         tick++
     }
 
@@ -136,7 +136,7 @@ fun SettingsScreen(
                 uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
             )
         }
-        app.settings.update(app.settings.current.copy(autoBackupFolder = uri.toString()), force = true)
+        app.settings.edit { s -> s.copy(autoBackupFolder = uri.toString()) }
         scope.launch {
             val err = withContext(Dispatchers.IO) { com.exosynk.planr.data.AutoBackup.runIfDue(context, force = true) }
             Toast.makeText(context, err?.let { "Backup failed: $it" } ?: "Backed up. PLANR will do this every day.", Toast.LENGTH_LONG).show()
@@ -172,7 +172,7 @@ fun SettingsScreen(
             ChipChoice("Theme", com.exosynk.planr.data.ThemeMode.entries.map { it.ordinal }, s.themeMode.ordinal, {
                 com.exosynk.planr.data.ThemeMode.entries[it].title
             }) { v ->
-                app.settings.update(app.settings.current.copy(themeMode = com.exosynk.planr.data.ThemeMode.entries[v]), force = true)
+                app.settings.edit { s -> s.copy(themeMode = com.exosynk.planr.data.ThemeMode.entries[v]) }
             }
             ToggleRow(
                 "Phone calendar on Today",
@@ -182,12 +182,7 @@ fun SettingsScreen(
                 if (on && !com.exosynk.planr.today.DeviceCalendar.hasPermission(context)) {
                     calendarLauncher.launch(Manifest.permission.READ_CALENDAR)
                 } else {
-                    app.settings.update(app.settings.current.copy(deviceCalendar = on), force = true)
-                }
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                ToggleRow("Material You colours", "Match your wallpaper's colours", s.dynamicColor) { on ->
-                    app.settings.update(app.settings.current.copy(dynamicColor = on), force = true)
+                    app.settings.edit { s -> s.copy(deviceCalendar = on) }
                 }
             }
         }
@@ -247,7 +242,7 @@ fun SettingsScreen(
                 folder != null,
             ) { on ->
                 if (on) folderLauncher.launch(null)
-                else app.settings.update(app.settings.current.copy(autoBackupFolder = null), force = true)
+                else app.settings.edit { s -> s.copy(autoBackupFolder = null) }
             }
             if (folder != null) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -365,7 +360,6 @@ private fun SettingsHub(
             Icons.Outlined.Palette, "Appearance",
             buildList {
                 add("${s.themeMode.title} theme")
-                if (s.dynamicColor) add("Material You")
                 if (s.deviceCalendar) add("phone calendar")
             }.joinToString(" · "),
         ) { open(SettingsPage.APPEARANCE) }
@@ -464,7 +458,7 @@ private fun ConnectedAppsPage(resumeTick: Int) {
             s.xpencDues,
             enabled = ready || s.xpencDues,
         ) { on ->
-            app.settings.update(app.settings.current.copy(xpencDues = on), force = true)
+            app.settings.edit { s -> s.copy(xpencDues = on) }
             if (on) {
                 com.exosynk.planr.connect.XpencDues.watch(context)
                 syncNow()

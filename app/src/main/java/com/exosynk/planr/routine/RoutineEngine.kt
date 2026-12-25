@@ -99,6 +99,30 @@ object RoutineEngine {
         prefs(app).edit(commit = true) { remove(key(r.id)) }
     }
 
+    /**
+     * Wind Down (PLANR up to 0.8) silenced the phone before these routines started, so they remember
+     * "it was already on". They now turn it off when they end. True if one of them will.
+     */
+    suspend fun takeOverSilence(app: PlanrApp): Boolean = mutex.withLock {
+        var willEnd = false
+        app.db.routineDao().getAll().filter { it.undoOnEnd }.forEach { r ->
+            val saved = prefs(app).getString(key(r.id), null)?.let { runCatching { JSONObject(it) }.getOrNull() }
+            if (saved?.optInt("dnd") != NotificationManager.INTERRUPTION_FILTER_PRIORITY) return@forEach
+            saved.put("dnd", NotificationManager.INTERRUPTION_FILTER_ALL)
+            prefs(app).edit(commit = true) { putString(key(r.id), saved.toString()) }
+            willEnd = true
+        }
+        willEnd
+    }
+
+    /** Turns Do Not Disturb off, unless the person has chosen another mode since. */
+    fun endSilence(app: PlanrApp) {
+        val nm = app.getSystemService(NotificationManager::class.java) ?: return
+        if (nm.isNotificationPolicyAccessGranted && nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_PRIORITY) {
+            nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
+        }
+    }
+
     private fun prefs(app: PlanrApp) = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
     private fun key(id: Long) = "active:$id"

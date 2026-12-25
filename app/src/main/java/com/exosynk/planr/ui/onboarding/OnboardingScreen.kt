@@ -180,21 +180,8 @@ private fun ThemeStep() {
         ThemeMode.entries.forEach { m ->
             FilterChip(
                 selected = s.themeMode == m,
-                onClick = { app.settings.update(app.settings.current.copy(themeMode = m), force = true) },
+                onClick = { app.settings.edit { s -> s.copy(themeMode = m) } },
                 label = { Text(m.title) },
-            )
-        }
-    }
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        Gap(12.dp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Material You colours", style = MaterialTheme.typography.titleMedium)
-                Text("Match your wallpaper", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            androidx.compose.material3.Switch(
-                checked = s.dynamicColor,
-                onCheckedChange = { app.settings.update(app.settings.current.copy(dynamicColor = it), force = true) },
             )
         }
     }
@@ -210,7 +197,7 @@ private fun PermissionsStep() {
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     val runtime = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     val calendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) app.settings.update(app.settings.current.copy(deviceCalendar = true), force = true)
+        if (granted) app.settings.edit { s -> s.copy(deviceCalendar = true) }
         tick++
     }
     fun open(i: Intent) = runCatching { context.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
