@@ -7,7 +7,7 @@ body:
     attributes:
       label: PLANR version
       description: Settings → About PLANR
-      placeholder: "0.5.1"
+      placeholder: "0.9.0"
     validations:
       required: true
   - type: input
@@ -21,7 +21,7 @@ body:
     id: area
     attributes:
       label: Area
-      options: [Today / calendar, Smart input, Alarm, Reminders, Notes, Routines, Habit / Shields / Focus, Off-Grid, Backup, Other]
+      options: [Today / calendar, Adding / smart input, Reminders, Alarms, Routines, Notes, Widgets, Backup & sync, CONECTR / XPENC, Theme / accessibility, Other]
     validations:
       required: true
   - type: textarea

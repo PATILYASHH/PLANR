@@ -257,14 +257,14 @@ So FITNS needs a small feature first:
 PLANR extras for FITNS:
 - the ring screen shows **Start workout** (the `done` link) as the main button
 - a routine trigger "A linked workout starts", so you can for example turn
-  on DND and start Focus.
+  on Do Not Disturb.
 
 ## CONECTR (Flutter, `com.yash.xpenc.conectr`)
 
 ### A. Back up all apps
-1. PLANR adds **Settings → Backup → Auto-backup to folder**: you pick a SAF
-   tree once, and PLANR writes `DDMMYYPLANRBACKUP.json` daily (from the
-   accessibility tick or a daily exact alarm), keeping the last 7. FITNS
+1. PLANR has **Settings → Backup & sync → Auto-backup & sync folder**: you pick
+   a SAF tree once, and PLANR writes `DDMMYYPLANRBACKUP.json` after changes and
+   at least daily (from its hourly job), keeping the last 7. FITNS
    does the same with `DDMMYYFITNSBACKUP.json`.
 2. CONECTR generalises `BackupFolderService` and `BackupSyncService` from
    "the XPENC folder" to a list of `BackupSource { app, folderUri, filePattern }`.

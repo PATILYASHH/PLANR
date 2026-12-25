@@ -3,26 +3,32 @@
 PLANR is offline by design. **It has no `INTERNET` permission**, so it can't send anything anywhere.
 
 ## What PLANR stores
-Your alarms, reminders, notes, routines, shields, schedules, settings, Off-Grid history, focus history, XP and daily screen-time totals. All of it lives in PLANR's private app storage on your phone. No account, no server, no analytics, no ads.
+Your alarms, reminders, notes, routines and settings. All of it lives in PLANR's private app storage on your phone. No account, no server, no analytics, no ads.
+
+PLANR 0.8 and older also kept app limits, Off-Grid and Focus sessions, points and daily screen-time totals. That part is gone: the update to 0.9 deletes what it had saved.
 
 ## Permissions, and why
 | Permission | Used for |
 |---|---|
-| Accessibility service | Seeing **which app is in front**, to show pauses, enforce schedules and keep Off-Grid locked. It never reads screen content or what you type. |
-| Usage access | Screen-time totals and daily limits. |
 | Notifications, exact alarms, full-screen intent, display over other apps | Making alarms and reminders ring on time and fill the screen. |
+| Start after a restart, stay awake, vibrate, change the volume, run while ringing | Setting your alarms again after a restart, and ringing them. |
+| Ignore battery optimisation (optional) | Keeping battery savers from delaying alarms. |
 | Contacts (optional) | Matching "call Parth" to a contact. Read on-device only, and only after you allow it. |
-| Calendar (optional) | Showing your phone's calendar events on Today. Read-only, on-device, only after you turn it on. |
-| Phone (optional) | Bringing the full-screen call screen forward when a call rings during Off-Grid. PLANR never reads numbers or call history. |
-| Do Not Disturb access (optional) | Wind Down and routines that turn DND on or off. |
-| Device admin (optional) | Uninstall protection. It uses no admin powers. |
+| Calendar (optional) | Showing your phone's calendar events on Today and in the widgets. Read-only, on-device, only after you turn it on. |
+| Do Not Disturb access (optional) | Routines that turn Do Not Disturb on or off. |
+
+PLANR has **no** Accessibility service, usage access, phone or device-admin permission. It doesn't see which apps you use, what is on your screen or who calls you.
 
 ## Backups and links
-- **Backups** are JSON files written only where you choose: when you export, or daily to a folder you picked for auto-backup.
-- **Crash reports** are saved on the phone only, and leave it only if you tap **Share** in About.
+- **Backups** are JSON files written only where you choose: when you save one, or after every change to a folder you picked for auto-backup.
+- **Crash reports** are saved on the phone only, and leave it only if you tap **Share reports** in About.
 - **Shared text** (Share → PLANR) is parsed on the phone and saved only if you tap Add.
 - Links in **About** (source code, exosynk.com) open in your browser. PLANR itself makes no connection.
-- **XPENC dues** (off by default): if you turn on *Send dues to PLANR* in XPENC and *XPENC dues as reminders* in PLANR, the CONECTR app passes XPENC's upcoming dues (a name, an amount and a date for each) to PLANR on your phone. PLANR keeps them as reminders and sends nothing back. Turning either switch off removes the open ones.
+
+## Through CONECTR
+CONECTR is a separate app from ExoSynk Labs that does go online. PLANR talks to it only on your phone, only if it is installed, and only for what is turned on in **Settings → Connected apps**:
+- **XPENC dues as reminders**: if you turn on *Send dues to PLANR* in XPENC, CONECTR passes XPENC's upcoming dues (a name, an amount and a date for each) to PLANR. PLANR keeps them as reminders and sends nothing back. Turning either switch off removes the open ones.
+- **Share with AI through CONECTR** (off by default): PLANR gives CONECTR a copy of your lists, reminders and notes. CONECTR uploads it to your own CONECTR account, where the AI apps you connected there can read it. Turning it off deletes that copy. What an AI app suggests goes in only if you accept it.
 - **Planned**: FITNS items in PLANR, on-device only and after your approval. See [docs/exosynk-link.md](docs/exosynk-link.md).
 
 Also published at [planr.exosynk.com/privacy.html](https://planr.exosynk.com/privacy.html).

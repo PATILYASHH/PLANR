@@ -1,8 +1,7 @@
 # Security Policy
 
-PLANR is an offline planner that can lock your phone (Off-Grid Mode, Lockdown)
-and holds your alarms, reminders, notes and screen-time history on-device.
-Security and privacy are the whole trust story, so reports are taken seriously.
+PLANR is an offline planner that holds your alarms, reminders, notes and routines
+on your phone. People trust it with their day, so reports are taken seriously.
 
 ## Supported versions
 
@@ -28,12 +27,12 @@ credited (unless you prefer otherwise) in the release notes.
 - PLANR has **no server and no `INTERNET` permission**. There is no backend,
   API or cloud component to test.
 - In scope:
-  - getting out of **Off-Grid Mode** or **Lockdown** without the unlock
-    challenge (other than the documented limits: Safe Mode, quick-settings
-    toggles, a pre-set accessibility shortcut)
-  - another app driving PLANR's exported components (accessibility service,
-    receivers, the planned ExoSynk Link provider) to read data or change rules
-  - anything that leaks alarms, reminders, notes, contacts or usage data off the device
+  - another app using the parts of PLANR that are open to others (the main
+    screen, Share, the Quick add tile, the restart receiver) to read data or change it
+  - an app that passes for CONECTR, or that PLANR hands data to although it isn't
+    signed by ExoSynk Labs
+  - reading or changing plans from the lock screen beyond the alarm that is ringing
+  - anything that leaks alarms, reminders, notes, contacts or calendar events off the device
   - backup files that could be crafted to crash PLANR or inject unsafe data on restore
 - The APKs published on GitHub Releases (and, after launch, Google Play and
   F-Droid) are the only official builds. Verify downloads against

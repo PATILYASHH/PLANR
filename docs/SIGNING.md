@@ -49,8 +49,8 @@ so this key must never change or be lost.
   key*. Play then re-signs with its own key.
 
 Each channel's APK is therefore signed differently. That's normal: users move
-between GitHub, F-Droid and Play with **Backup → Export**, uninstall, reinstall,
-**Restore**.
+between GitHub, F-Droid and Play with **Settings → Backup & sync → Save a backup file**,
+uninstall, reinstall, **Restore from a file**.
 
 ## Moving from the old preview builds
 

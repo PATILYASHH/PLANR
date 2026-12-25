@@ -2,43 +2,88 @@
 
 Everything PLANR does, module by module. For what changed in each version see [CHANGELOG.md](../CHANGELOG.md).
 
-## Habit module
+PLANR has four tabs: **Today**, **Reminders**, **Alarms** (with **Routines**) and **Notes**. ➕, Search and Settings are on every one of them.
+
+## Today
 
 | | |
 |---|---|
-| **Off-Grid Mode** | Whole-phone lock for 15 min – 24 h. Dialer & emergency calls always work, camera is optional, and you can keep up to 5 extra apps. Home, recents, Settings and every other app bounce back to the lock screen. It survives reboots. |
-| **Early-unlock step** | Pick one per session: typing challenge, 10-minute cooldown, or 10 math problems in a row. Early exits break your streak. |
-| **Shields** | Breathing pause + "why are you opening this?", optional forced delay, daily time limit, daily **open limit**, and a pass window after you continue. |
-| **Mindful Gateway** | Optional pause before *every* app you open, with a skip list. |
-| **Emergency passes** | 0–5 per day to open an app that's over its limit or blocked by a schedule or focus block. Never during Off-Grid. |
-| **Lockdown** | Hours when rules can only get stricter. It can also block Android Settings. |
-| **Scheduled Off-Grid** | Recurring Off-Grid windows. The **Bedtime** template locks the phone 11 PM – 7 AM every night. |
-| **Wind Down & Eye Care** | Bedtime reminder with optional auto Do Not Disturb, and 20-20-20 eye breaks. |
-| **Focus (Pomodoro)** | 25/50/90-minute focus blocks with breaks. Chosen apps (your shields by default) are blocked during focus and open again on breaks. |
-| **Schedules** | Block-list or allow-list by time and weekday, including overnight ranges. |
-| **Insights** | 5-week heatmap, weekly top apps, 14-day history per app, XP, levels and achievements. |
-| **Widget** | Screen time or Off-Grid end time, plus level, streak and focus time. |
-| **Backup & restore** | Export to and import from a JSON file you control. |
-| **Uninstall protection** | Optional device admin with no policies, so PLANR can't be deleted on impulse. |
-| **Privacy** | No internet permission. No content or keystroke reading. All data stays on the device. |
+| **Overdue** | Reminders you haven't done yet, oldest first, each with **Do today**. |
+| **Your day** | All-day items, then reminders, alarms and events in time order, with a line for the time it is now. |
+| **Other days** | The week, or the whole month, with dots for how much is planned. Swipe, or use the buttons. |
+| **Phone calendar** | Events from Google, Samsung and other calendars. PLANR only reads them, and only if you turn it on. |
+| **AI suggestions** | What your AI app suggests through CONECTR, to accept or reject. |
+| **Notes** | The notes you edited that day. |
 
-## Today & smart input (v0.5)
+## Adding
 
 | | |
 |---|---|
-| **Today** | Week/month calendar with reminders, notes and alarms per day; day agenda; quick actions. |
-| **Smart input** | “call to parth at 9 am”, “wake me at 6:30 weekdays”, “note: …”. Understands dates, times, repeats and relative times offline; matches names to contacts and adds a Call/Message/WhatsApp button. |
-| **Full-screen alarms** | Wakes the screen and fills it; setup checklist and a 10-second test alarm. |
+| **Smart input** | "call to parth at 9 am", "wake me at 6:30 weekdays", "note: …". Understands dates, times, repeats and relative times in English and Hinglish, offline. Shows what it understood before you add it. |
+| **Contacts** | Matches a name to a contact and adds a Call, Message or WhatsApp button to the reminder. |
+| **Share → PLANR** | Share text from any app, or select it and tap PLANR. |
+| **Quick add tile** | In the phone's Quick Settings. |
+| **Widgets** | *What's next* (the next thing and how much is left today), *Today* (as much of the day as fits) and *Quick add* (reminder, alarm, note). They follow the theme. |
 
-## Planner modules (v0.4)
+## Reminders
 
 | | |
 |---|---|
-| **Alarm** | Alarm groups with a master switch, repeat days or a date, skip next, ringtone, per-alarm volume with fade-in, vibration patterns, snooze interval/repeat, read aloud, math-to-dismiss, morning brief. |
-| **Reminders** | Date/time, all-day or anytime; repeat; early alert; notification or alarm-style alert; categories; pin; Complete/Snooze from the notification. |
-| **Notes** | Text and checklists, colours, pin, archive, search, "Remind me" (linked reminder), quick notes from the Off-Grid lock screen. |
-| **Routines** | If-then automation with undo: time windows, alarm dismissed, charging, battery, headphones, app opened, Off-Grid, focus → DND, sound mode, volume, Off-Grid, Focus, Gateway, alarm groups, messages, today's brief, open app. |
-| **Together** | Today card on Habit home, morning brief after alarms, routines that drive Off-Grid/Focus/Gateway/alarm groups, XP for reminders and no-snooze wake-ups, one backup for everything. |
+| **When** | A date with a time, all day, or no date. Every day, on weekdays, weekly, monthly or yearly. |
+| **Alert** | A notification, or an alarm that fills the screen. Also some time before, from 5 minutes to a day. |
+| **From the notification** | Done, Snooze, or the contact's button. |
+| **Lists** | Your own lists, in colours. XPENC's dues get one of their own. |
+| **In the list** | Swipe right for done and left to delete, or use ⋮. Undo brings it back. |
 
-See [ROADMAP.md](../ROADMAP.md) for the full plan (Pomodoro, bedtime, Reels
-blocking, website shields, streaks/XP, widgets, AI intent check, and more).
+## Alarms
+
+| | |
+|---|---|
+| **Groups** | One switch for all alarms of a group. |
+| **When** | On the days you pick, or once on a date. **Skip next** leaves out one morning. |
+| **Sound** | Any of the phone's sounds, its own volume, a quiet start, vibration patterns, and the time and name read aloud. |
+| **Snooze** | For 5 to 30 minutes, as often as you allow. |
+| **Stopping** | Snooze takes one tap. Stop takes two, so that a sleepy touch doesn't end it, or three sums. Both can be dragged. |
+| **Afterwards** | Today's plan on one screen, if you want it. |
+| **Reliable** | Rings on time, over the lock screen, after a restart, and in Do Not Disturb unless you blocked alarms there. **Settings → Notifications** says what is missing and rings a test alarm. |
+
+## Routines
+
+| | |
+|---|---|
+| **Start** | At a set time, when you stop an alarm, or with a tap. |
+| **Steps** | Do Not Disturb, sound mode, media volume, an alarm group, a message, today's plan, an app. |
+| **End** | A routine with an end can put Do Not Disturb, sound, volume and alarm groups back to how they were. |
+| **Ready-made** | A few to add as they are, or to change first. |
+
+## Notes
+
+| | |
+|---|---|
+| **Text and checklists** | Turn one into the other. Notes save themselves. |
+| **In order** | Colours, pins, an archive and checklists on their own. |
+| **Remind me** | Makes a reminder that is linked to the note. |
+
+## Themes and accessibility
+
+| | |
+|---|---|
+| **Classic** | Calm and plain, light and dark. |
+| **Noir** | Bold, with outlines, light and dark. |
+| **Glass** | See-through cards on a dark background. |
+| **Seeing** | Text and symbols stand out in every theme. Overdue, off and done are written in words, not only coloured. Text grows as large as you set it on your phone. |
+| **Touching** | Touch areas of at least 48 dp. What a swipe or a long press does is also in a button or a menu. |
+| **Listening** | Names, states, headings and actions for TalkBack. |
+| **Moving** | Nothing moves with *Remove animations* on. |
+
+## Your data
+
+| | |
+|---|---|
+| **Backup by hand** | One JSON file that you save where you like, and restore. |
+| **Auto-backup & sync folder** | Saves to a folder you pick after every change and keeps the last 7 days. With the same folder on a second phone, PLANR offers you the newer data and never replaces anything without asking. |
+| **Search** | Through reminders, notes, alarms and routines. |
+| **Connected apps** | Through CONECTR: XPENC's dues as reminders, and sharing with an AI app that can suggest reminders and notes. Each has its own switch. |
+| **Privacy** | No internet permission, no account, no analytics. See [PRIVACY.md](../PRIVACY.md). |
+
+See [ROADMAP.md](../ROADMAP.md) for what may come next.

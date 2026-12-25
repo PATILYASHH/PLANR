@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 230" width="840" height="230" role="img" aria-label="PLANR — Plan your day. Guard your attention. Official release 5 December 2026. Google Play and F-Droid coming soon.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 230" width="840" height="230" role="img" aria-label="PLANR — Plan your day. Official release 5 December 2026. Google Play and F-Droid coming soon.">
   <defs>
     <linearGradient id="card" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#151826"/>
@@ -29,8 +29,8 @@
 
   <g font-family="Inter, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
     <text x="214" y="104" font-size="60" font-weight="800" fill="#FFFFFF" letter-spacing="3">PLANR</text>
-    <text x="216" y="140" font-size="22" fill="#B8C3E6">Plan your day. Guard your attention.</text>
-    <text x="216" y="168" font-size="15" fill="#7C819A">Habit · Alarm · Reminders · Notes · Routines — offline, open source</text>
+    <text x="216" y="140" font-size="22" fill="#B8C3E6">Plan your day.</text>
+    <text x="216" y="168" font-size="15" fill="#7C819A">Today · Reminders · Alarms · Routines · Notes — offline, open source</text>
 
     <!-- launch pill -->
     <g transform="translate(216,182)">
