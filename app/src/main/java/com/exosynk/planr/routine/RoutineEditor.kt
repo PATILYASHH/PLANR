@@ -62,7 +62,7 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
     var trigger by remember { mutableStateOf<Trigger>(Trigger.Time(7 * 60)) }
     var actions by remember { mutableStateOf(listOf<Action>()) }
     var undo by remember { mutableStateOf(true) }
-    var pickingAppFor by remember { mutableStateOf<Int?>(null) } // -1 = trigger, else action index
+    var pickingAppFor by remember { mutableStateOf<Int?>(null) } // index of the action
 
     LaunchedEffect(routineId) {
         if (routineId != 0L) {
@@ -79,7 +79,6 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
     if (!loaded) return
 
     val valid = name.isNotBlank() && actions.isNotEmpty() &&
-        (trigger !is Trigger.AppOpened || (trigger as Trigger.AppOpened).packageName.isNotBlank()) &&
         actions.none { (it is Action.OpenApp && it.packageName.isBlank()) || (it is Action.AlarmGroupSwitch && groups.none { g -> g.id == it.groupId }) }
 
     EditorPage(
@@ -127,11 +126,11 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
                 if (t::class != trigger::class) trigger = t
             }
             Gap(8.dp)
-            TriggerParams(trigger, alarms, onChange = { trigger = it }, onPickApp = { pickingAppFor = -1 }, appLabel = { app.apps.labelOf(it) })
+            TriggerParams(trigger, alarms, onChange = { trigger = it })
             if (trigger.isState) {
                 SwitchRow(
                     "Undo when it ends",
-                    "Put Do Not Disturb, sound mode, volume, Gateway and alarm groups back the way they were",
+                    "Put Do Not Disturb, sound mode, volume and alarm groups back the way they were",
                     undo,
                 ) { undo = it }
             }
@@ -209,11 +208,7 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
             onConfirm = { chosen ->
                 pickingAppFor = null
                 val pkg = chosen.firstOrNull() ?: return@AppPickerSheet
-                if (target == -1) {
-                    trigger = Trigger.AppOpened(pkg)
-                } else {
-                    actions = actions.toMutableList().also { it[target] = Action.OpenApp(pkg) }
-                }
+                actions = actions.toMutableList().also { it[target] = Action.OpenApp(pkg) }
             },
         )
     }
@@ -224,8 +219,6 @@ private fun TriggerParams(
     t: Trigger,
     alarms: List<com.exosynk.planr.alarm.Alarm>,
     onChange: (Trigger) -> Unit,
-    onPickApp: () -> Unit,
-    appLabel: (String) -> String,
 ) {
     val context = LocalContext.current
     fun pickTime(current: Int, set: (Int) -> Unit) {
@@ -254,12 +247,7 @@ private fun TriggerParams(
                 id?.let { alarms.firstOrNull { a -> a.id == it }?.let { a -> a.label.ifBlank { "%d:%02d".format(a.hour, a.minute) } } } ?: "Any alarm"
             }) { onChange(Trigger.AlarmDismissed(it)) }
         }
-        is Trigger.BatteryLow -> Chips("At or below", listOf(10, 15, 20, 30, 50), t.percent, { "$it%" }) { onChange(Trigger.BatteryLow(it)) }
-        is Trigger.AppOpened -> OutlinedButton(onClick = onPickApp) {
-            Text(if (t.packageName.isBlank()) "Choose app" else appLabel(t.packageName))
-        }
         Trigger.Manual -> Text("Run it from the Routines screen.", color = MaterialTheme.colorScheme.onSurfaceVariant)
-        else -> Unit
     }
 }
 
@@ -278,14 +266,6 @@ private fun ActionParams(
             Text("${a.percent}%", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Slider(a.percent.toFloat(), { onChange(Action.MediaVolume((it / 5f).roundToInt() * 5)) }, valueRange = 0f..100f)
         }
-        is Action.StartOffGrid -> Chips(null, listOf(30, 60, 120, 240, 480), a.minutes, {
-            if (it < 60) "$it min" else "${it / 60} h"
-        }) { onChange(Action.StartOffGrid(it)) }
-        is Action.StartFocus -> {
-            Chips(null, listOf(25, 50, 90), a.minutes, { "$it min" }) { onChange(a.copy(minutes = it)) }
-            Chips(null, listOf(1, 2, 4), a.cycles, { "× $it" }) { onChange(a.copy(cycles = it)) }
-        }
-        is Action.Gateway -> Chips(null, listOf(true, false), a.on, { if (it) "Turn on" else "Turn off" }) { onChange(Action.Gateway(it)) }
         is Action.AlarmGroupSwitch -> if (groups.isNotEmpty()) {
             Chips(null, groups.map { it.first }, a.groupId, { id -> groups.firstOrNull { it.first == id }?.second ?: "?" }) {
                 onChange(a.copy(groupId = it))
@@ -299,7 +279,7 @@ private fun ActionParams(
             modifier = Modifier.fillMaxWidth(),
         )
         Action.TodayBrief -> Text(
-            "Notification with today's reminders, next alarm and habit progress",
+            "Notification with today's reminders and next alarm",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
         is Action.OpenApp -> OutlinedButton(onClick = onPickApp) {

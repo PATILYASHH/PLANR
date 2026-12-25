@@ -18,6 +18,7 @@ import com.exosynk.planr.notes.Note
 import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.reminder.ReminderCategory
 import com.exosynk.planr.routine.Action
+import com.exosynk.planr.routine.RingerMode
 import com.exosynk.planr.routine.Routine
 import com.exosynk.planr.routine.Trigger
 import org.junit.Assert.assertEquals
@@ -82,6 +83,19 @@ class BackupTest {
     @Test fun v1BackupLeavesPlannerAlone() {
         val v1 = "{\"format\":\"planr-backup\",\"version\":1,\"shields\":[]}"
         assertNull(Backup.decode(v1).planner)
+    }
+
+    @Test fun oldRoutinesWhoseStarterIsGoneComeBackAsRunByHand() {
+        val old = """
+            {"format":"planr-backup","version":2,"routines":[
+              {"id":4,"name":"Desk","enabled":true,"undoOnEnd":true,"trigger":{"type":"charging"},
+               "actions":[{"type":"focus","minutes":25,"cycles":2},{"type":"ringer","mode":"VIBRATE"}]},
+              {"id":5,"name":"Not one of ours","trigger":{"type":"teleport"},"actions":[]}]}
+        """.trimIndent()
+        assertEquals(
+            listOf(Routine.of("Desk", Trigger.Manual, listOf(Action.Ringer(RingerMode.VIBRATE)), id = 4)),
+            Backup.decode(old).planner!!.routines,
+        )
     }
 
     @Test fun rejectsOtherFiles() {

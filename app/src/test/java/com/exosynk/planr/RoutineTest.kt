@@ -21,8 +21,7 @@ class RoutineTest {
     @Test fun triggersRoundTrip() {
         val all = listOf(
             Trigger.Manual, Trigger.Time(600, 900, 0b0011111), Trigger.Time(420), Trigger.AlarmDismissed(),
-            Trigger.AlarmDismissed(5), Trigger.Charging, Trigger.BatteryLow(15), Trigger.Headphones,
-            Trigger.AppOpened("com.x"), Trigger.OffGridStarted, Trigger.OffGridEnded, Trigger.FocusFinished,
+            Trigger.AlarmDismissed(5),
         )
         all.forEach { assertEquals(it, RoutineCodec.decodeTrigger(RoutineCodec.encodeTrigger(it))) }
         assertNull(RoutineCodec.decodeTrigger("{\"type\":\"teleport\"}"))
@@ -31,9 +30,8 @@ class RoutineTest {
 
     @Test fun actionsRoundTripAndDropUnknown() {
         val list = listOf(
-            Action.Dnd(true), Action.Ringer(RingerMode.SILENT), Action.MediaVolume(40), Action.StartOffGrid(120),
-            Action.StartFocus(50, 2), Action.Gateway(false), Action.AlarmGroupSwitch(3, true), Action.Notify("hi"),
-            Action.TodayBrief, Action.OpenApp("com.y"),
+            Action.Dnd(true), Action.Ringer(RingerMode.SILENT), Action.MediaVolume(40),
+            Action.AlarmGroupSwitch(3, true), Action.Notify("hi"), Action.TodayBrief, Action.OpenApp("com.y"),
         )
         assertEquals(list, RoutineCodec.decodeActions(RoutineCodec.encodeActions(list)))
         assertEquals(listOf(Action.Dnd(true)), RoutineCodec.decodeActions("[{\"type\":\"dnd\",\"on\":true},{\"type\":\"warp\"}]"))
@@ -42,8 +40,8 @@ class RoutineTest {
     @Test fun stateTriggers() {
         assertTrue(Trigger.Time(600, 700).isState)
         assertFalse(Trigger.Time(600).isState)
-        assertTrue(Trigger.Charging.isState)
         assertFalse(Trigger.AlarmDismissed().isState)
+        assertFalse(Trigger.Manual.isState)
     }
 
     @Test fun overnightWindow() {

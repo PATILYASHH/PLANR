@@ -1,16 +1,9 @@
 package com.exosynk.planr.engine
 
 import android.accessibilityservice.AccessibilityService
-import android.content.BroadcastReceiver
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.content.IntentFilter
-import android.media.AudioDeviceCallback
-import android.media.AudioDeviceInfo
-import android.media.AudioManager
-import android.os.BatteryManager
-import androidx.core.content.ContextCompat
 import com.exosynk.planr.data.AppsRepository
 import com.exosynk.planr.routine.RoutineEngine
 import com.exosynk.planr.routine.RoutineEvent
@@ -40,7 +33,6 @@ class PlanrAccessibilityService : AccessibilityService() {
     private var lastActionAt = 0L
     private var lastTickAt = 0L
 
-    private var batteryReceiver: BroadcastReceiver? = null
     private lateinit var shield: OffGridShield
     private var callWatcher: CallWatcher? = null
     private val main = android.os.Handler(android.os.Looper.getMainLooper())
@@ -48,7 +40,6 @@ class PlanrAccessibilityService : AccessibilityService() {
     /** True while PLANR's own Off-Grid lock screen is the window in front. */
     private var lockInFront = false
     private var transientPackages: Set<String> = emptySet()
-    private var audioCallback: AudioDeviceCallback? = null
 
     override fun onServiceConnected() {
         super.onServiceConnected()
@@ -56,7 +47,6 @@ class PlanrAccessibilityService : AccessibilityService() {
         instance = this
         val app = application as PlanrApp
         enforcer = Enforcer(app)
-        watchDeviceState()
         shield = OffGridShield(this)
         transientPackages = AppsRepository.SYSTEM_SAFE + app.apps.inputMethodPackages()
         callWatcher = CallWatcher(this) { ringing, _ ->
@@ -118,12 +108,8 @@ class PlanrAccessibilityService : AccessibilityService() {
             lockInFront = false
         }
         if (::shield.isInitialized) updateShield()
-        if (pkg == packageName) {
-            trackForegroundApp(pkg)
-            return
-        }
+        if (pkg == packageName) return
         if (!::enforcer.isInitialized) return
-        trackForegroundApp(pkg)
 
         OffGridManager.completeIfExpired()
         val now = System.currentTimeMillis()
@@ -165,52 +151,6 @@ class PlanrAccessibilityService : AccessibilityService() {
         startActivity(intent)
     }
 
-    /** Feeds "app opened" routines. System UI and keyboards don't count as leaving an app. */
-    private fun trackForegroundApp(pkg: String) {
-        if (pkg in AppsRepository.SYSTEM_SAFE) return
-        if (RoutineEngine.foregroundPackage == pkg) return
-        RoutineEngine.foregroundPackage = pkg
-        RoutineEngine.post(RoutineEvent.Evaluate)
-    }
-
-    /** Feeds "charging", "battery low" and "headphones" routines. */
-    private fun watchDeviceState() {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) {
-                val plugged = intent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) != 0
-                val level = intent.getIntExtra(BatteryManager.EXTRA_LEVEL, -1)
-                val scale = intent.getIntExtra(BatteryManager.EXTRA_SCALE, 100).coerceAtLeast(1)
-                val percent = if (level < 0) RoutineEngine.batteryPercent else level * 100 / scale
-                if (!RoutineEngine.batteryKnown || plugged != RoutineEngine.charging || percent != RoutineEngine.batteryPercent) {
-                    RoutineEngine.charging = plugged
-                    RoutineEngine.batteryPercent = percent
-                    RoutineEngine.batteryKnown = true
-                    RoutineEngine.post(RoutineEvent.Evaluate)
-                }
-            }
-        }
-        batteryReceiver = receiver
-        ContextCompat.registerReceiver(
-            this, receiver, IntentFilter(Intent.ACTION_BATTERY_CHANGED), ContextCompat.RECEIVER_NOT_EXPORTED,
-        )
-
-        val am = getSystemService(AudioManager::class.java) ?: return
-        val callback = object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(added: Array<out AudioDeviceInfo>?) = refresh()
-            override fun onAudioDevicesRemoved(removed: Array<out AudioDeviceInfo>?) = refresh()
-            private fun refresh() {
-                val on = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any { it.type in HEADPHONE_TYPES }
-                if (!RoutineEngine.headphonesKnown || on != RoutineEngine.headphones) {
-                    RoutineEngine.headphones = on
-                    RoutineEngine.headphonesKnown = true
-                    RoutineEngine.post(RoutineEvent.Evaluate)
-                }
-            }
-        }
-        audioCallback = callback
-        am.registerAudioDeviceCallback(callback, null)
-    }
-
     override fun onInterrupt() = Unit
 
     /** The nav/status-bar shield is up only over the lock screen, and never during a call. */
@@ -225,8 +165,6 @@ class PlanrAccessibilityService : AccessibilityService() {
         instance = null
         if (::shield.isInitialized) shield.hide()
         callWatcher?.stop()
-        batteryReceiver?.let { runCatching { unregisterReceiver(it) } }
-        audioCallback?.let { cb -> runCatching { getSystemService(AudioManager::class.java)?.unregisterAudioDeviceCallback(cb) } }
         scope.cancel()
         super.onDestroy()
     }
@@ -236,14 +174,6 @@ class PlanrAccessibilityService : AccessibilityService() {
         private const val WIDGET_EVERY_TICKS = 15L // ~5 min
         private const val STATS_EVERY_TICKS = 180L // ~1 h
         private const val ROUTINE_EVERY_TICKS = 3L // ~1 min
-
-        private val HEADPHONE_TYPES = setOf(
-            AudioDeviceInfo.TYPE_WIRED_HEADSET,
-            AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
-            AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
-            AudioDeviceInfo.TYPE_USB_HEADSET,
-            AudioDeviceInfo.TYPE_BLE_HEADSET,
-        )
 
         /** The running service, if enabled. Only it may open activities from the background. */
         @Volatile var instance: PlanrAccessibilityService? = null

@@ -11,6 +11,8 @@ import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.reminder.ReminderCategory
 import com.exosynk.planr.routine.Routine
 import com.exosynk.planr.routine.RoutineCodec
+import com.exosynk.planr.routine.RoutineUpgrade
+import com.exosynk.planr.routine.Trigger
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -297,7 +299,9 @@ object Backup {
         }.distinctBy { it.id }
         val routines = root.optJSONArray("routines").objects().mapNotNull { o ->
             val id = o.optLong("id", 0L).takeIf { it > 0 } ?: return@mapNotNull null
-            val trigger = o.optJSONObject("trigger")?.toString()?.let { RoutineCodec.decodeTrigger(it) } ?: return@mapNotNull null
+            val saved = o.optJSONObject("trigger")?.toString() ?: return@mapNotNull null
+            val trigger = RoutineCodec.decodeTrigger(saved)
+                ?: (if (RoutineUpgrade.lostTrigger(saved)) Trigger.Manual else return@mapNotNull null)
             val actions = RoutineCodec.decodeActions(o.optJSONArray("actions")?.toString() ?: "[]")
             Routine.of(o.optString("name", "Routine").take(40).ifBlank { "Routine" }, trigger, actions,
                 o.optBoolean("undoOnEnd", true), id = id, enabled = o.optBoolean("enabled", true))

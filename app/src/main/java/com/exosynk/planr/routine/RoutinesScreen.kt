@@ -37,7 +37,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.toastOnMain
-import com.exosynk.planr.engine.PlanrAccessibilityService
 import com.exosynk.planr.ui.components.Gap
 import com.exosynk.planr.ui.components.ModuleHeader
 import com.exosynk.planr.ui.components.SectionCard
@@ -62,7 +61,6 @@ fun RoutinesScreen(modifier: Modifier, onEdit: (Long) -> Unit, onBack: (() -> Un
             delay(3_000)
         }
     }
-    val serviceOn = remember(tick) { PlanrAccessibilityService.isEnabled(context) }
     val labels = RoutineLabels(
         app = { app.apps.labelOf(it) },
         alarm = { id -> alarms.firstOrNull { it.id == id }?.let { a -> a.label.ifBlank { "%d:%02d".format(a.hour, a.minute) } } },
@@ -82,14 +80,6 @@ fun RoutinesScreen(modifier: Modifier, onEdit: (Long) -> Unit, onBack: (() -> Un
                     }
                 }
                 ModuleHeader("Routines", "If this happens, then PLANR does that, and can undo it afterwards.")
-                if (!serviceOn) {
-                    Gap(8.dp)
-                    Text(
-                        "Charging, battery, headphones and app triggers, and “Open app”, need the PLANR accessibility service (Habit → Home → Finish setup). Time, alarm, Off-Grid and Focus triggers work without it.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 val running = routines.filter { it.id in active }
                 if (running.isNotEmpty()) {
                     Gap(8.dp)

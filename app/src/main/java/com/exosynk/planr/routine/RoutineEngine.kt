@@ -1,5 +1,6 @@
 package com.exosynk.planr.routine
 
+import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -8,14 +9,12 @@ import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.net.Uri
+import android.provider.Settings
 import androidx.core.content.edit
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.alarm.Alarms
-import com.exosynk.planr.data.UnlockChallenge
 import com.exosynk.planr.engine.Notifier
-import com.exosynk.planr.engine.OffGridManager
-import com.exosynk.planr.engine.PlanrAccessibilityService
 import com.exosynk.planr.today.TodaySummary
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -27,33 +26,19 @@ import java.time.LocalDateTime
 sealed interface RoutineEvent {
     data class Manual(val routineId: Long) : RoutineEvent
     data class AlarmDismissed(val alarmId: Long) : RoutineEvent
-    data object OffGridStarted : RoutineEvent
-    data object OffGridEnded : RoutineEvent
-    data object FocusFinished : RoutineEvent
-    /** Time boundary, device state change or periodic check: re-evaluate state triggers. */
+    /** Time boundary or periodic check: start and end time windows. */
     data object Evaluate : RoutineEvent
     data class TimeStart(val routineId: Long) : RoutineEvent
 }
 
 /**
- * Samsung-style "Modes & Routines": if a trigger happens, run the actions. State
- * triggers (time windows, charging, headphones, low battery, an app in front) remember
- * what they changed and put it back when they end, if "undo" is on.
+ * Samsung-style "Modes & Routines": when a trigger happens, run the actions. Time windows
+ * remember what they changed and put it back when they end, if "undo" is on.
  */
 object RoutineEngine {
 
     private const val PREFS = "routine_state"
     private val mutex = Mutex()
-
-    // Live device state, fed by the accessibility service. Until it reports, the state
-    // is unknown and device-state routines are left exactly as they are (no flapping
-    // after a process restart).
-    @Volatile var charging = false
-    @Volatile var batteryPercent = 100
-    @Volatile var batteryKnown = false
-    @Volatile var headphones = false
-    @Volatile var headphonesKnown = false
-    @Volatile var foregroundPackage: String? = null
 
     fun post(event: RoutineEvent) {
         val app = PlanrApp.instance
@@ -82,49 +67,40 @@ object RoutineEngine {
                 val t = it.parsedTrigger
                 t is Trigger.AlarmDismissed && (t.alarmId == null || t.alarmId == event.alarmId)
             }.forEach { run(app, it) }
-            RoutineEvent.OffGridStarted -> enabled.filter { it.parsedTrigger == Trigger.OffGridStarted }.forEach { run(app, it) }
-            RoutineEvent.OffGridEnded -> enabled.filter { it.parsedTrigger == Trigger.OffGridEnded }.forEach { run(app, it) }
-            RoutineEvent.FocusFinished -> enabled.filter { it.parsedTrigger == Trigger.FocusFinished }.forEach { run(app, it) }
             RoutineEvent.Evaluate -> Unit
         }
-        evaluateStates(app, routines)
+        evaluateWindows(app, routines)
     }
 
-    /** Starts state routines whose condition became true and ends those whose condition stopped. */
-    private suspend fun evaluateStates(app: PlanrApp, routines: List<Routine>) {
-        val prefs = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+    /** Starts windows that are open now, and ends running ones that closed, were switched off or are no longer windows. */
+    private suspend fun evaluateWindows(app: PlanrApp, routines: List<Routine>) {
+        val prefs = prefs(app)
         val now = LocalDateTime.now()
         routines.forEach { r ->
             val t = r.parsedTrigger
-            if (!t.isState) {
-                if (prefs.contains(key(r.id))) prefs.edit { remove(key(r.id)) }
-                return@forEach
-            }
-            val condition = conditionTrue(t, now) ?: return@forEach // unknown yet
-            val want = r.enabled && condition
+            val want = r.enabled && t is Trigger.Time && RoutineTime.isInWindow(t, now)
             val active = prefs.contains(key(r.id))
             if (want && !active) {
                 val snapshot = run(app, r)
                 prefs.edit(commit = true) { putString(key(r.id), snapshot.toString()) }
             } else if (!want && active) {
-                val snapshot = runCatching { JSONObject(prefs.getString(key(r.id), "{}") ?: "{}") }.getOrNull()
-                prefs.edit(commit = true) { remove(key(r.id)) }
-                if (r.undoOnEnd && snapshot != null) undo(app, snapshot)
+                end(app, r)
             }
         }
     }
 
-    private fun key(id: Long) = "active:$id"
+    /** Ends [r] if it is running, whatever its trigger says now: puts back what it changed and forgets it. */
+    suspend fun putBack(app: PlanrApp, r: Routine) = mutex.withLock { end(app, r) }
 
-    /** null = can't tell yet (device state not reported). */
-    private fun conditionTrue(t: Trigger, now: LocalDateTime): Boolean? = when (t) {
-        is Trigger.Time -> RoutineTime.isInWindow(t, now)
-        Trigger.Charging -> if (batteryKnown) charging else null
-        is Trigger.BatteryLow -> if (batteryKnown) !charging && batteryPercent <= t.percent else null
-        Trigger.Headphones -> if (headphonesKnown) headphones else null
-        is Trigger.AppOpened -> foregroundPackage?.let { it == t.packageName }
-        else -> false
+    private suspend fun end(app: PlanrApp, r: Routine) {
+        val saved = prefs(app).getString(key(r.id), null) ?: return
+        prefs(app).edit(commit = true) { remove(key(r.id)) }
+        if (r.undoOnEnd) runCatching { JSONObject(saved) }.getOrNull()?.let { undo(app, it) }
     }
+
+    private fun prefs(app: PlanrApp) = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    private fun key(id: Long) = "active:$id"
 
     /** Runs every action; returns what they replaced, for undo. */
     private suspend fun run(app: PlanrApp, r: Routine): JSONObject {
@@ -157,35 +133,30 @@ object RoutineEngine {
                 val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, max * a.percent / 100, 0)
             }
-            is Action.Gateway -> {
-                if (!snap.has("gateway")) snap.put("gateway", app.settings.current.gatewayEnabled)
-                app.settings.edit { it.copy(gatewayEnabled = a.on) }
-            }
             is Action.AlarmGroupSwitch -> {
                 val group = app.db.alarmGroupDao().getAll().firstOrNull { it.id == a.groupId } ?: return
                 val groups = snap.optJSONObject("groups") ?: JSONObject().also { snap.put("groups", it) }
                 if (!groups.has(a.groupId.toString())) groups.put(a.groupId.toString(), group.enabled)
                 Alarms.setGroupEnabled(app, a.groupId, a.on)
             }
-            is Action.StartOffGrid -> if (!app.offGrid.isLocked()) {
-                OffGridManager.start(
-                    PlanrAccessibilityService.instance ?: app,
-                    a.minutes * 60_000L, emptySet(), allowCamera = true, challenge = UnlockChallenge.TYPING,
-                )
-            }
-            is Action.StartFocus -> if (!app.focus.state.value.active) {
-                val blocked = app.db.shieldDao().getAll().filter { it.enabled }.map { it.packageName }.toSet()
-                app.focus.start(a.minutes, 5, a.cycles, blocked)
-            }
             is Action.Notify -> Notifier.routine(app, a.text)
             Action.TodayBrief -> Notifier.today(app, TodaySummary.text(TodaySummary.load()))
             is Action.OpenApp -> {
                 val launch = app.apps.launchIntent(a.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
-                // Only the accessibility service may open apps from the background.
-                val svc = PlanrAccessibilityService.instance
-                if (svc != null) svc.startActivity(launch) else Notifier.openApp(app, a.packageName, launch)
+                if (mayOpenApps(app)) app.startActivity(launch) else Notifier.openApp(app, a.packageName, launch)
             }
         }
+    }
+
+    /**
+     * Android lets an app open another one only while it is on screen itself, or with the
+     * "display over other apps" permission PLANR's alarms ask for. Otherwise nothing would
+     * happen, so a notification to tap takes its place.
+     */
+    private fun mayOpenApps(app: PlanrApp): Boolean {
+        if (Settings.canDrawOverlays(app)) return true
+        val me = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }
+        return me.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
     }
 
     private suspend fun undo(app: PlanrApp, snap: JSONObject) {
@@ -196,12 +167,6 @@ object RoutineEngine {
         }
         runCatching { if (snap.has("ringer")) am?.ringerMode = snap.getInt("ringer") }
         runCatching { if (snap.has("media")) am?.setStreamVolume(AudioManager.STREAM_MUSIC, snap.getInt("media"), 0) }
-        runCatching {
-            if (snap.has("gateway")) {
-                val on = snap.getBoolean("gateway")
-                app.settings.edit { it.copy(gatewayEnabled = on) }
-            }
-        }
         snap.optJSONObject("groups")?.let { groups ->
             groups.keys().forEach { k ->
                 k.toLongOrNull()?.let { id -> runCatching { Alarms.setGroupEnabled(app, id, groups.getBoolean(k)) } }
@@ -275,12 +240,14 @@ object Routines {
     }
 
     suspend fun delete(context: Context, id: Long) {
+        val app = PlanrApp.instance
         RoutineScheduler.cancel(context, id)
-        PlanrApp.instance.db.routineDao().delete(id)
+        app.db.routineDao().get(id)?.let { RoutineEngine.putBack(app, it) }
+        app.db.routineDao().delete(id)
         RoutineEngine.post(RoutineEvent.Evaluate)
     }
 
-    /** Ready-made routines that show how the modules work together. */
+    /** Ready-made routines to start from. */
     fun templates(): List<Routine> = listOf(
         Routine.of(
             "Good morning",
@@ -291,22 +258,12 @@ object Routines {
         Routine.of(
             "Bedtime",
             Trigger.Time(start = 23 * 60, end = 7 * 60),
-            listOf(Action.Dnd(true), Action.Gateway(true), Action.MediaVolume(20)),
+            listOf(Action.Dnd(true), Action.MediaVolume(20)),
         ),
         Routine.of(
-            "Desk focus",
-            Trigger.Charging,
-            listOf(Action.StartFocus(25, 2), Action.Ringer(RingerMode.VIBRATE)),
-        ),
-        Routine.of(
-            "Headphones on",
-            Trigger.Headphones,
-            listOf(Action.MediaVolume(40)),
-        ),
-        Routine.of(
-            "After Off-Grid",
-            Trigger.OffGridEnded,
-            listOf(Action.TodayBrief),
+            "Pack for tomorrow",
+            Trigger.Time(start = 20 * 60, days = 0b0011111),
+            listOf(Action.Notify("Pack your bag")),
             undo = false,
         ),
     )

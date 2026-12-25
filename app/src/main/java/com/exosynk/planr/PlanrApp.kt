@@ -5,8 +5,6 @@ import androidx.core.content.edit
 import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.data.AppsRepository
 import com.exosynk.planr.reminder.Reminders
-import com.exosynk.planr.routine.RoutineEngine
-import com.exosynk.planr.routine.RoutineEvent
 import com.exosynk.planr.routine.RoutineScheduler
 import com.exosynk.planr.data.DailyCounters
 import com.exosynk.planr.data.FocusStore
@@ -66,7 +64,6 @@ class PlanrApp : Application() {
         Notifier.createChannels(this)
         progress.onUnlocked = { Notifier.achievements(this, it) }
         focus.onFocusBlockDone = { minutes -> progress.update { Progression.focusBlockDone(it, minutes) } }
-        focus.onSessionDone = { RoutineEngine.post(RoutineEvent.FocusFinished) }
         seedProgressFromHistory()
         // Re-register alarms, reminders and routine timers (also covers app updates and data restores).
         appScope.launch { rescheduleEverything(this@PlanrApp) }
