@@ -201,7 +201,7 @@ text, 3:1 for icons and control outlines.
 | Quiet text | 626267 | A3A3A9 | 5F545A | A79FAA | B0B0B6 |
 | ➕ / on it | 2563EB / FFFFFF | 3B82F6 / FFFFFF | E2541B / 140D12 | FF9645 / 1B1118 | 0A84FF / FFFFFF |
 | Links | 2563EB | 60A5FA | B23F10 | FFA45F | 5AAEFF |
-| Filled button / on it | 0A0A0B / FFFFFF | F5F5F6 / 0A0A0B | 140D12 / FFF7EE | FF9645 / 1B1118 | 0A6FE0 / FFFFFF |
+| Filled button / on it | 0A0A0B / FFFFFF | F5F5F6 / 0A0A0B | 140D12 / FFF7EE | FF9645 / 1B1118 | 0A72E6 / FFFFFF |
 | Track | E5E5EA | 232328 | E9E0D5 | 2A2330 | white 16% |
 | Control outline | 87878F | 74747C | 1B1118 | 80768A | 8E8E95 |
 | Danger | B91C1C | F87171 | B91C1C | FF8A80 | FF8A80 |
