@@ -9,7 +9,10 @@ import androidx.compose.animation.Crossfade
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.BringIntoViewSpec
+import androidx.compose.foundation.gestures.LocalBringIntoViewSpec
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -74,11 +77,15 @@ import com.exosynk.planr.ui.components.PlanrSnackbar
 import com.exosynk.planr.ui.components.Segmented
 import com.exosynk.planr.ui.components.Snack
 import com.exosynk.planr.ui.components.TabTop
+import com.exosynk.planr.ui.components.barFloats
 import com.exosynk.planr.ui.components.isBehind
 import com.exosynk.planr.ui.components.rememberBackdrop
-import com.exosynk.planr.ui.screens.AboutScreen
-import com.exosynk.planr.ui.screens.SearchScreen
-import com.exosynk.planr.ui.screens.SettingsScreen
+import com.exosynk.planr.ui.search.SearchScreen
+import com.exosynk.planr.ui.settings.AboutPage
+import com.exosynk.planr.ui.settings.BackupPage
+import com.exosynk.planr.ui.settings.ConnectedAppsPage
+import com.exosynk.planr.ui.settings.NotificationsPage
+import com.exosynk.planr.ui.settings.SettingsScreen
 import com.exosynk.planr.ui.theme.Look
 import com.exosynk.planr.ui.theme.PlanrTheme
 import com.exosynk.planr.ui.theme.moves
@@ -193,7 +200,15 @@ fun PlanrRoot(asked: Destination?, onThere: () -> Unit = {}) {
     TakeInQuestion()
 }
 
+/** What a keyboard moves to comes to rest above the bar, which covers the last [covered] pixels of a list. */
+@OptIn(ExperimentalFoundationApi::class)
+private class AboveTheBar(private val covered: Float) : BringIntoViewSpec {
+    override fun calculateScrollDistance(offset: Float, size: Float, containerSize: Float) =
+        super.calculateScrollDistance(offset, size, containerSize - covered)
+}
+
 /** The tabs with their bar, which on Glass and Noir floats over them. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun Tabs(
     tab: Tab,
@@ -218,15 +233,19 @@ private fun Tabs(
             )
         },
     ) { taken ->
-        // Lists end below the phone's status bar, but go on behind PLANR's own bar.
+        // Lists end below the phone's status bar, but go on behind PLANR's own bar where that floats.
         val above = taken.calculateTopPadding()
+        val bar = taken.calculateBottomPadding()
+        val covered = if (look.barFloats) bar else 0.dp
         val direction = LocalLayoutDirection.current
         val room = PaddingValues(
             taken.calculateStartPadding(direction), (28.dp - above).coerceAtLeast(8.dp),
-            taken.calculateEndPadding(direction), taken.calculateBottomPadding(),
+            taken.calculateEndPadding(direction), covered,
         )
-        Crossfade(tab, Modifier.fillMaxSize().padding(top = above).isBehind(behind), look.moves(), label = "tab") { shown ->
-            Box(Modifier.fillMaxSize().semantics { paneTitle = shown.title }) { content(shown, room) }
+        CompositionLocalProvider(LocalBringIntoViewSpec provides remember(covered, density) { AboveTheBar(with(density) { covered.toPx() }) }) {
+            Crossfade(tab, Modifier.fillMaxSize().padding(top = above, bottom = bar - covered).isBehind(behind), look.moves(), label = "tab") { shown ->
+                Box(Modifier.fillMaxSize().semantics { paneTitle = shown.title }) { content(shown, room) }
+            }
         }
     }
 }
@@ -244,9 +263,12 @@ private fun Page(name: String, open: (String) -> Unit, leave: () -> Unit, modifi
     val parts = name.split(':')
     val id = parts.getOrNull(1)?.toLongOrNull() ?: 0L
     when (parts[0]) {
-        "settings" -> SettingsScreen(modifier, leave, { open("about") }, parts.getOrNull(1))
-        "about" -> AboutScreen(modifier, leave)
-        "search" -> SearchScreen(modifier, leave, { open("alarm:$it") }, { open("reminder:$it") }, { open("note:$it") }, { open("routine:$it") })
+        "settings" -> SettingsScreen(modifier, open, leave)
+        "notifications" -> NotificationsPage(modifier, leave)
+        "backup" -> BackupPage(modifier, leave)
+        "connected" -> ConnectedAppsPage(modifier, leave)
+        "about" -> AboutPage(modifier, leave)
+        "search" -> SearchScreen(modifier, open, leave)
         "alarm" -> AlarmEditor(modifier, id, leave)
         "reminder" -> ReminderEditor(modifier, id, parts.getOrNull(2)?.toLongOrNull(), { open("note:$it") }, leave)
         "note" -> NoteEditor(modifier, id, { open("reminder:0:$it") }, { open("reminder:$it") }, leave)

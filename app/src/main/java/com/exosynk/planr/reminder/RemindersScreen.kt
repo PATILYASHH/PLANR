@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -50,6 +51,7 @@ import com.exosynk.planr.ui.components.PlanrChip
 import com.exosynk.planr.ui.components.SectionHead
 import com.exosynk.planr.ui.components.Swipe
 import com.exosynk.planr.ui.components.SwipeRow
+import com.exosynk.planr.ui.components.onceRead
 import com.exosynk.planr.ui.components.rememberNow
 import com.exosynk.planr.ui.components.withMargins
 import com.exosynk.planr.ui.theme.Glyph
@@ -99,7 +101,7 @@ fun RemindersScreen(
     }
     val around = Around(now, t, lists, open, onMove = { moving = it.id })
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = room.withMargins()) {
+    LazyColumn(Modifier.fillMaxSize(), onceRead(saved != null) { rememberLazyListState() }, contentPadding = room.withMargins()) {
         item("top") { top() }
         if (saved == null) return@LazyColumn
         item("lists") {

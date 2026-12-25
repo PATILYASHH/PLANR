@@ -5,9 +5,7 @@ import android.content.Intent
 import android.media.RingtoneManager
 import android.net.Uri
 import androidx.activity.compose.LocalActivityResultRegistryOwner
-import androidx.activity.result.ActivityResultRegistry
-import androidx.activity.result.ActivityResultRegistryOwner
-import androidx.activity.result.contract.ActivityResultContract
+import androidx.activity.result.ActivityResult
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -23,8 +21,8 @@ import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
-import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ApplicationProvider
+import com.exosynk.planr.Answers
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.alarm.AlarmEditor
@@ -82,15 +80,7 @@ class AlarmFormTest {
 
     /** The phone's own list of sounds, where this one is picked. */
     private var sound: Uri? = null
-    private val asked = mutableListOf<Intent>()
-    private val phonesOwn = object : ActivityResultRegistryOwner {
-        override val activityResultRegistry = object : ActivityResultRegistry() {
-            override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
-                asked += input as Intent
-                dispatchResult(requestCode, Activity.RESULT_OK, Intent().putExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, sound))
-            }
-        }
-    }
+    private val phonesOwn = Answers { ActivityResult(Activity.RESULT_OK, Intent().putExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI, sound)) }
 
     @Composable private fun Form(id: Long = 0) = CompositionLocalProvider(LocalActivityResultRegistryOwner provides phonesOwn) {
         AlarmEditor(Modifier.padding(top = 28.dp), id, { left++ }, clock = { now })
@@ -210,8 +200,9 @@ class AlarmFormTest {
         sound = Uri.parse("content://media/ringtone/5")
         row("Sound", "The phone's alarm sound")
         press("Sound")
-        assertEquals(RingtoneManager.ACTION_RINGTONE_PICKER, asked.single().action)
-        assertEquals(RingtoneManager.TYPE_ALARM, asked.single().getIntExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, 0))
+        val asked = phonesOwn.asked.single() as Intent
+        assertEquals(RingtoneManager.ACTION_RINGTONE_PICKER, asked.action)
+        assertEquals(RingtoneManager.TYPE_ALARM, asked.getIntExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, 0))
         press("Save")
         phone.waitTill { left == 1 }
         assertEquals("content://media/ringtone/5", all().single().sound)

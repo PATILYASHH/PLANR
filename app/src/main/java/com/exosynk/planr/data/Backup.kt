@@ -44,6 +44,9 @@ object Backup {
     const val FORMAT = "planr-backup"
     const val VERSION = 3
 
+    /** No backup is this large. A file that is isn't read into memory. */
+    const val MAX_BYTES = 4 * 1024 * 1024
+
     /** Who wrote a backup and when; read without touching the rest of the file's meaning. */
     data class Header(val exportedAt: Long, val device: String, val deviceName: String)
 
@@ -226,10 +229,10 @@ object Backup {
      */
     fun decode(json: String, here: PlanrSettings = PlanrSettings()): BackupData {
         val root = runCatching { JSONObject(json) }.getOrElse {
-            throw BackupFormatException("This file isn't valid JSON.")
+            throw BackupFormatException(NOT_OURS)
         }
         if (root.optString("format") != FORMAT) {
-            throw BackupFormatException("This isn't a PLANR backup file.")
+            throw BackupFormatException(NOT_OURS)
         }
         if (root.optInt("version", 0) > VERSION) {
             throw BackupFormatException("This backup is from a newer PLANR. Update the app first.")
@@ -242,6 +245,8 @@ object Backup {
         )
         return BackupData(settings, decodePlanner(root))
     }
+
+    private const val NOT_OURS = "This isn't a PLANR backup file."
 
     private fun JSONArray?.objects(): List<JSONObject> =
         if (this == null) emptyList() else (0 until length()).mapNotNull { optJSONObject(it) }

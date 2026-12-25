@@ -12,6 +12,7 @@ import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -39,6 +40,7 @@ import com.exosynk.planr.ui.components.PlanrCard
 import com.exosynk.planr.ui.components.PlanrChip
 import com.exosynk.planr.ui.components.SectionHead
 import com.exosynk.planr.ui.components.besideLine
+import com.exosynk.planr.ui.components.onceRead
 import com.exosynk.planr.ui.components.rememberNow
 import com.exosynk.planr.ui.components.withMargins
 import com.exosynk.planr.ui.theme.Glyph
@@ -84,7 +86,8 @@ fun NotesScreen(room: PaddingValues, top: @Composable () -> Unit, open: (String)
 
     val wide = StaggeredGridItemSpan.FullLine
     LazyVerticalStaggeredGrid(
-        Columns, Modifier.fillMaxSize(), contentPadding = room.withMargins(), horizontalArrangement = Arrangement.spacedBy(GAP),
+        Columns, Modifier.fillMaxSize(), onceRead(saved != null) { rememberLazyStaggeredGridState() },
+        contentPadding = room.withMargins(), horizontalArrangement = Arrangement.spacedBy(GAP),
     ) {
         item("top", span = wide) { top() }
         if (saved == null) return@LazyVerticalStaggeredGrid

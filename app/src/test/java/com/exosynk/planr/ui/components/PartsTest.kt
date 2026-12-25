@@ -20,6 +20,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.isHeading
@@ -41,6 +42,7 @@ import com.exosynk.planr.ui.theme.ClassicLight
 import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.Hue
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -140,6 +142,40 @@ class PartsTest {
         shot("parts-${look.id}")
         phone.onNodeWithText("New reminder").performScrollTo()
         shot("parts-below-${look.id}")
+    }
+
+    /** Android doesn't break a line there, so the rest of the row has to make room. */
+    @Test fun aWordWithAHyphenStaysWhole() = phone.forEachLook({
+        Column(Modifier.padding(horizontal = 16.dp)) {
+            SwitchRow("Auto-backup", true, {}, lead = { HueTile(Glyph.FOLDER, Hue.BLUE) })
+            NavRow(Glyph.FOLDER, Hue.BLUE, "Auto-backup", null, {})
+            ItemRow("Auto-backup", {}, lead = { Tick(false, "Auto-backup", onChange = {}) }, trailing = { PlanrButton("Edit", {}) })
+        }
+    }) { phone.assertAccessible() }
+
+    /** Or the last line touches the next row. */
+    @Test fun aRowWithMuchToSayKeepsRoomAroundIt() {
+        val much = "So much to say about it that this never fits on one line, not even on a wide phone"
+        phone.show(ClassicLight, content = {
+            Column {
+                NavRow(Glyph.ALARM, Hue.ORANGE, "Page", much, {})
+                SwitchRow("Switch", true, {}, detail = much)
+                AllowRow("Permission", much, allowed = false, needed = true, {})
+            }
+        }) {
+            val tops = listOf("Page", "Switch", "Permission").map { phone.onNodeWithText(it, useUnmergedTree = true).getUnclippedBoundsInRoot().top }
+            val ends = phone.onAllNodesWithText(much, useUnmergedTree = true).fetchSemanticsNodes().indices
+                .map { phone.onAllNodesWithText(much, useUnmergedTree = true)[it].getUnclippedBoundsInRoot().bottom }
+            assertTrue("above the first: ${tops[0]}", tops[0] >= 10.dp)
+            for (i in 1..2) assertTrue("between $i and ${i + 1}: ${tops[i] - ends[i - 1]}", tops[i] - ends[i - 1] >= 20.dp)
+        }
+    }
+
+    @Test fun aTimeStandsClearOfWhatFollowsIt() = phone.show(
+        ClassicLight, content = { ItemRow("Trip taxi", {}, time = "05:15", timeWidth = timeColumn(listOf("05:15"))) },
+    ) {
+        fun at(text: String) = phone.onNodeWithText(text, useUnmergedTree = true).getUnclippedBoundsInRoot()
+        assertTrue("${at("Trip taxi").left - at("05:15").right}", at("Trip taxi").left - at("05:15").right >= 12.dp)
     }
 
     @Test fun aSwitchRowIsOneControlWithItsNameAndState() = phone.show(

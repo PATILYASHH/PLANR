@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
+import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import com.exosynk.planr.ui.theme.LOOKS
 import com.exosynk.planr.ui.theme.Look
@@ -30,6 +31,15 @@ private val shots: String? = System.getenv("PLANR_SHOTS")
 /** A phone high enough that nothing in a list is still out of sight, and so not made yet. */
 const val ALL_OF_IT = 4000
 
+private var shown: ActivityScenario<ComponentActivity>? = null
+
+/** To another app and back, as a visit to the phone's settings is. */
+fun ComposeTestRule.leaveAndReturn() {
+    shown!!.moveToState(Lifecycle.State.CREATED)
+    shown!!.moveToState(Lifecycle.State.RESUMED)
+    waitForIdle()
+}
+
 /** Shows [content] in [look] on a phone [width] by [height] dp large with text [text] times as large, then runs [check]. */
 fun ComposeTestRule.show(look: Look, text: Float = 1f, width: Int = 360, height: Int = 780, content: @Composable () -> Unit, check: () -> Unit) {
     // Pictures are drawn at the preview's size, to be put beside it.
@@ -37,6 +47,7 @@ fun ComposeTestRule.show(look: Look, text: Float = 1f, width: Int = 360, height:
     RuntimeEnvironment.setFontScale(text)
     try {
         ActivityScenario.launch(ComponentActivity::class.java).use { phone ->
+            shown = phone
             phone.onActivity {
                 it.setContent { PlanrTheme(look) { Box(Modifier.fillMaxSize().background(look.bg)) { content() } } }
             }
@@ -48,6 +59,7 @@ fun ComposeTestRule.show(look: Look, text: Float = 1f, width: Int = 360, height:
             }
         }
     } finally {
+        shown = null
         RuntimeEnvironment.setFontScale(1f)
     }
 }

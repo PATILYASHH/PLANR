@@ -26,7 +26,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.layout.IntrinsicMeasurable
+import androidx.compose.ui.layout.IntrinsicMeasureScope
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.LayoutModifier
+import androidx.compose.ui.layout.Measurable
+import androidx.compose.ui.layout.MeasureResult
+import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
@@ -93,6 +99,24 @@ internal fun GivingRow(
             placed.placeRelative(start, top + (line - placed.height) / 2)
             aside?.let { if (sideBeside) it.placeRelative(width - it.width, top + (line - it.height) / 2) else it.placeRelative(start, top + line) }
         }
+    }
+}
+
+/**
+ * For a [text] in a [GivingRow]. When Compose is asked how narrow a text can be, it counts on a line
+ * break after a hyphen. Android never breaks there, and cuts through the word instead.
+ */
+@Composable
+private fun Modifier.wholeWords(text: String, style: TextStyle): Modifier {
+    if ('-' !in text) return this
+    val measurer = rememberTextMeasurer()
+    val widest = remember(text, style, measurer) { text.split(' ', '\n').maxOf { measurer.measure(it, style, softWrap = false).size.width } }
+    return this then object : LayoutModifier {
+        override fun MeasureScope.measure(measurable: Measurable, constraints: Constraints): MeasureResult =
+            measurable.measure(constraints).let { layout(it.width, it.height) { it.placeRelative(0, 0) } }
+
+        override fun IntrinsicMeasureScope.minIntrinsicWidth(measurable: IntrinsicMeasurable, height: Int): Int =
+            maxOf(widest, measurable.minIntrinsicWidth(height))
     }
 }
 
@@ -193,7 +217,7 @@ fun ItemRow(
     ) {
         if (beside) Box(Modifier.width(timeWidth!!)) { if (time!!.isNotEmpty()) Text(time, style = look.type.time, color = look.muted) }
         GivingRow(
-            Modifier.weight(1f).padding(start = if (beside) 4.dp else 0.dp),
+            Modifier.weight(1f).padding(start = if (!beside) 0.dp else if (lead == null) 12.dp else 4.dp),
             lead = lead?.let { { Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) { it() } } },
             side = trailing,
             gap = 6.dp,
@@ -208,7 +232,7 @@ fun ItemRow(
                     Text(time, style = style, color = if (big == Big.LOUD) look.text else look.muted)
                 }
                 Text(
-                    title, style = look.type.item, color = if (done) look.muted else look.text,
+                    title, Modifier.wholeWords(title, look.type.item), style = look.type.item, color = if (done) look.muted else look.text,
                     textDecoration = if (done) TextDecoration.LineThrough else null,
                 )
                 detail?.invoke()
@@ -251,13 +275,13 @@ fun SwitchRow(
     val look = PlanrTheme.look
     GivingRow(
         modifier.fillMaxWidth().toggleable(checked, enabled, Role.Switch, onChange).fade(enabled)
-            .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 8.dp),
+            .heightIn(min = 56.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         lead = lead,
         side = { SwitchTrack(checked) },
         gap = 14.dp,
     ) {
         Column {
-            Text(label, style = look.type.item, color = look.text)
+            Text(label, Modifier.wholeWords(label, look.type.item), style = look.type.item, color = look.text)
             if (detail != null) Text(detail, style = look.type.detail, color = look.muted)
         }
     }
@@ -305,12 +329,12 @@ fun NavRow(icon: Glyph, hue: Hue?, title: String, detail: String?, onClick: () -
     val look = PlanrTheme.look
     Row(
         modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 64.dp).padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
+            .heightIn(min = 64.dp).padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GivingRow(Modifier.weight(1f), lead = { HueTile(icon, hue) }, gap = 14.dp) {
             Column {
-                Text(title, style = look.type.item, color = look.text)
+                Text(title, Modifier.wholeWords(title, look.type.item), style = look.type.item, color = look.text)
                 if (detail != null) Text(detail, style = look.type.detail, color = look.muted)
             }
         }

@@ -1,9 +1,6 @@
 package com.exosynk.planr.today
 
-import android.Manifest
 import android.content.Context
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,7 +37,6 @@ import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.alarm.AlarmGroup
 import com.exosynk.planr.connect.PlanrAi
 import com.exosynk.planr.connect.XpencDues
-import com.exosynk.planr.data.AutoBackup
 import com.exosynk.planr.notes.Note
 import com.exosynk.planr.notes.name
 import com.exosynk.planr.reminder.ContactButton
@@ -65,9 +61,11 @@ import com.exosynk.planr.ui.components.PlanrCard
 import com.exosynk.planr.ui.components.RowLine
 import com.exosynk.planr.ui.components.SectionHead
 import com.exosynk.planr.ui.components.Snack
+import com.exosynk.planr.ui.components.onceRead
 import com.exosynk.planr.ui.components.rememberNow
 import com.exosynk.planr.ui.components.timeColumn
 import com.exosynk.planr.ui.components.withMargins
+import com.exosynk.planr.ui.settings.NewerData
 import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.Hue
 import com.exosynk.planr.ui.theme.PlanrTheme
@@ -133,25 +131,16 @@ fun TodayScreen(
         saved?.run { plannedCounts(shown.start, shown.endInclusive, now, reminders, alarms, groups, events) }.orEmpty()
     }
     val plan = remember(saved, events, date, now) { saved?.run { planDay(date, now, reminders, alarms, groups, events, notes) } }
-    val newer by AutoBackup.remote.collectAsState()
     val suggestions by PlanrAi.suggestions.collectAsState()
 
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(room.withMargins())) {
+    Column(Modifier.fillMaxSize().verticalScroll(onceRead(saved != null) { rememberScrollState() }).padding(room.withMargins())) {
         top()
         DayPicker(
             date, today, month, planned, t,
             onSelect = { d -> onDay(d.takeIf { it != today }) },
             onMonth = { monthOpen = it?.atDay(1)?.toEpochDay() },
         )
-        newer?.let { from ->
-            Box(Modifier.padding(top = 12.dp)) {
-                NewerData(
-                    from, now,
-                    onUse = { app.appScope.launch { Snack.show(AutoBackup.acceptRemote(app) ?: "This phone now has the data from ${from.deviceName}") } },
-                    onKeep = { app.appScope.launch { AutoBackup.keepMine(app); Snack.show("Kept this phone's data") } },
-                )
-            }
-        }
+        NewerData(now, Modifier.padding(top = 12.dp))
         if (suggestions.isNotEmpty()) SuggestionsCard(suggestions.size, onSuggestions)
         if (plan != null) {
             val around = Around(now, t, saved?.lists.orEmpty(), open)
@@ -177,24 +166,6 @@ private fun phoneEvents(on: Boolean, shown: ClosedRange<LocalDate>, date: LocalD
 }
 
 // ── Above the day ───────────────────────────────────────────────────────
-
-/**
- * Another phone saved newer data to the folder both back up to. PLANR stops saving there until
- * this is answered, so neither phone's data is replaced unseen.
- */
-@Composable
-internal fun NewerData(from: AutoBackup.Remote, now: LocalDateTime, onUse: () -> Unit, onKeep: () -> Unit) {
-    val look = PlanrTheme.look
-    val saved = TimeText.of(LocalContext.current).at(ReminderTime.toLocal(from.exportedAt), false, now, inSentence = true)
-    PlanrCard(padding = PaddingValues(16.dp)) {
-        Text("Newer data from ${from.deviceName}", style = look.type.cardTitle, color = look.text)
-        Text(
-            "Saved $saved." + if (from.localChangesPending) " This phone also has changes that aren't in it; using it here replaces them." else "",
-            Modifier.padding(top = 2.dp, bottom = 14.dp), style = look.type.body, color = look.text,
-        )
-        ButtonPair("Keep this phone's", onKeep, "Use it here", onUse)
-    }
-}
 
 @Composable
 private fun SuggestionsCard(count: Int, onReview: () -> Unit) {
@@ -380,15 +351,9 @@ private fun NotesOfTheDay(notes: List<Note>, isToday: Boolean, open: (String) ->
 /** Asked once: Settings has the switch from then on. */
 @Composable
 private fun CalendarOffer() {
-    val app = PlanrApp.instance
     val look = PlanrTheme.look
-    fun answer(show: Boolean, say: String?) {
-        app.settings.edit { it.copy(deviceCalendar = show, calendarAsked = true) }
-        if (say != null) Snack.show(say)
-    }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        answer(granted, if (granted) null else "PLANR wasn't allowed to read your calendar. You can change that in Settings.")
-    }
+    val later = "You can turn it on later in Settings"
+    val calendar = rememberCalendarSwitch(refused = later)
     PlanrCard(Modifier.padding(top = 24.dp), padding = PaddingValues(16.dp)) {
         GivingRow(Modifier.fillMaxWidth().padding(bottom = 14.dp), lead = { HueTile(Glyph.EVENT, Hue.PURPLE) }, gap = 14.dp) {
             Column {
@@ -396,9 +361,6 @@ private fun CalendarOffer() {
                 Text("PLANR only reads it. Nothing leaves this phone.", style = look.type.detail, color = look.muted)
             }
         }
-        ButtonPair(
-            "Not now", { answer(false, "You can turn it on later in Settings") },
-            "Show", { if (DeviceCalendar.hasPermission(app)) answer(true, null) else ask.launch(Manifest.permission.READ_CALENDAR) },
-        )
+        ButtonPair("Not now", { calendar.turn(false); Snack.show(later) }, "Show", { calendar.turn(true) })
     }
 }

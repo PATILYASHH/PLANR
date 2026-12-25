@@ -260,12 +260,12 @@ class RemindersScreenTest {
         screen(ALL_OF_IT) {
             phone.waitTillShown("Send invoice")
             phone.onNodeWithText("Send invoice").performTouchInput { swipeRight() }
-            phone.waitTill { saved("Send invoice").completed }
+            phone.waitTill { saved("Send invoice").completed && phone.gone("Send invoice") }
             undo("Done: Send invoice")
             phone.waitTillShown("Send invoice")
 
             phone.onNodeWithText("Send invoice").performTouchInput { swipeLeft() }
-            phone.waitTill { all().none { it.title == "Send invoice" } }
+            phone.waitTill { all().none { it.title == "Send invoice" } && phone.gone("Send invoice") }
             undo("Deleted: Send invoice")
             phone.waitTillShown("Send invoice")
 

@@ -15,7 +15,7 @@ enum class ThemeStyle(val title: String, val blurb: String) {
 }
 
 /** Light or dark, for the looks that have both. */
-enum class ThemeMode(val title: String) { SYSTEM("System"), LIGHT("Light"), DARK("Dark") }
+enum class ThemeMode(val title: String) { SYSTEM("Auto"), LIGHT("Light"), DARK("Dark") }
 
 data class PlanrSettings(
     val themeStyle: ThemeStyle = ThemeStyle.CLASSIC,

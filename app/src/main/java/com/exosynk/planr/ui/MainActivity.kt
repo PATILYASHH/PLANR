@@ -8,7 +8,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.layout.systemBarsPadding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -25,8 +25,8 @@ import com.exosynk.planr.connect.PlanrAi
 import com.exosynk.planr.connect.XpencDues
 import com.exosynk.planr.data.AutoBackup
 import com.exosynk.planr.ui.components.Snack
+import com.exosynk.planr.ui.onboarding.FirstRun
 import com.exosynk.planr.ui.onboarding.Onboarding
-import com.exosynk.planr.ui.onboarding.OnboardingScreen
 import com.exosynk.planr.ui.theme.PlanrTheme
 import com.exosynk.planr.ui.widget.PlanrWidget
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
                 WindowInLook()
                 var firstRun by rememberSaveable { mutableStateOf(Onboarding.shouldShow(this)) }
                 if (firstRun) {
-                    Surface(color = PlanrTheme.look.bg) { OnboardingScreen(Modifier.systemBarsPadding()) { firstRun = false } }
+                    Surface(color = PlanrTheme.look.bg) { FirstRun(Modifier.safeDrawingPadding()) { firstRun = false } }
                 } else {
                     val to by asked.collectAsState()
                     PlanrRoot(to) { asked.value = null }

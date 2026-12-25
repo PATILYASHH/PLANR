@@ -1,6 +1,7 @@
 package com.exosynk.planr.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,6 +31,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.exosynk.planr.ui.theme.PlanrTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -71,7 +73,8 @@ fun FormPage(
                     if (!saving) {
                         saving = true
                         scope.launch {
-                            withContext(NonCancellable) { onSave() }
+                            // Whatever becomes of the page meanwhile, it isn't left half done.
+                            withContext(NonCancellable + Dispatchers.IO) { onSave() }
                             onLeave()
                         }
                     }
@@ -79,7 +82,7 @@ fun FormPage(
                 it, canSave = canSave,
             )
         },
-        modifier, content,
+        modifier, content = content,
     )
     if (asking) {
         ConfirmDialog(
@@ -89,26 +92,47 @@ fun FormPage(
     }
 }
 
-/** Something that was opened: Back, what it is, then the thing itself. */
+/**
+ * Something that was opened: Back, what it is, then the thing itself.
+ *
+ * @param below comes under the title and stays in sight with it.
+ * @param read see [onceRead].
+ */
 @Composable
-fun PlanrPage(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Page(title, { PageTop(title, onBack, it) }, modifier, content)
+fun PlanrPage(
+    title: String,
+    onBack: () -> Unit,
+    modifier: Modifier = Modifier,
+    below: (@Composable () -> Unit)? = null,
+    read: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) = Page(title, { PageTop(title, onBack, it) }, modifier, below, read, content)
 
 /** @param title is read out when the page opens. */
 @Composable
-private fun Page(title: String, top: @Composable (Modifier) -> Unit, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+private fun Page(
+    title: String,
+    top: @Composable (Modifier) -> Unit,
+    modifier: Modifier,
+    below: (@Composable () -> Unit)? = null,
+    read: Boolean = true,
+    content: @Composable ColumnScope.() -> Unit,
+) {
     val room = PaddingValues(0.dp).withMargins()
     val direction = LocalLayoutDirection.current
     val start = room.calculateStartPadding(direction)
     val end = room.calculateEndPadding(direction)
     // The cross or arrow itself lines up with the page, not the room around it to tap.
-    val above = @Composable { top(Modifier.padding(start = start - 8.dp, end = end, top = 8.dp)) }
+    val above = @Composable {
+        top(Modifier.padding(start = start - 8.dp, end = end, top = 8.dp))
+        if (below != null) Box(Modifier.padding(start = start, end = end, bottom = 8.dp)) { below() }
+    }
     // It stays in sight, unless that would leave no room to type between it and the keyboard.
     val screen = LocalConfiguration.current
     val stays = screen.screenHeightDp / screen.fontScale >= 480
     Column(modifier.fillMaxSize().semantics { paneTitle = title }.imePadding()) {
         if (stays) above()
-        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())) {
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(onceRead(read) { rememberScrollState() })) {
             if (!stays) above()
             Column(Modifier.padding(start = start, end = end, bottom = room.calculateBottomPadding()), content = content)
         }

@@ -78,11 +78,11 @@ class HourlyJobTest {
     @Test
     fun backsUpOnceAFolderIsChosen() {
         anHourPasses()
-        assertEquals("there's no folder to write to yet", null, AutoBackup.lastError(app))
+        assertEquals("there's no folder to write to yet", null, AutoBackup.past(app).error)
 
         app.settings.edit { it.copy(autoBackupFolder = "content://nowhere/tree/backups") }
         anHourPasses()
-        assertNotNull("never tried", AutoBackup.lastError(app))
+        assertNotNull("never tried", AutoBackup.past(app).error)
     }
 
     /** If the alarm for a window's end is lost, the phone must not stay silent for good. */

@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -37,7 +38,6 @@ import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.alarm.AlarmGroup
 import com.exosynk.planr.alarm.AlarmNeed
 import com.exosynk.planr.alarm.NeedsCard
-import com.exosynk.planr.alarm.openSettings
 import com.exosynk.planr.alarm.said
 import com.exosynk.planr.smart.Drafts
 import com.exosynk.planr.time.TimeText
@@ -50,7 +50,9 @@ import com.exosynk.planr.ui.components.PlanrCard
 import com.exosynk.planr.ui.components.PlanrSwitch
 import com.exosynk.planr.ui.components.SectionHead
 import com.exosynk.planr.ui.components.Snack
+import com.exosynk.planr.ui.components.onceRead
 import com.exosynk.planr.ui.components.withMargins
+import com.exosynk.planr.ui.components.openSettings
 import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.Hue
 import com.exosynk.planr.ui.theme.PlanrTheme
@@ -75,7 +77,7 @@ fun RoutinesScreen(room: PaddingValues, top: @Composable () -> Unit, open: (Stri
     val ideas = Routines.templates().filter { idea -> routines.none { it.name.equals(idea.name, ignoreCase = true) } }
     val blocked = !silence.ok && routines.any { (it.enabled || it.isByHand) && it.parsedActions.any(Action::needsSilence) }
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = room.withMargins()) {
+    LazyColumn(Modifier.fillMaxSize(), onceRead(saved != null) { rememberLazyListState() }, contentPadding = room.withMargins()) {
         item("top") { top() }
         if (saved == null) return@LazyColumn
         if (blocked) item("needs") { NeedsCard("Routines can't do everything yet", listOf(silence), rememberOpen(), Modifier.padding(top = 14.dp)) }
@@ -201,5 +203,5 @@ internal fun rememberSilence(): AlarmNeed {
 @Composable
 internal fun rememberOpen(): (AlarmNeed) -> Unit {
     val context = LocalContext.current
-    return { need -> need.fix?.let(context::openSettings) }
+    return { need -> need.fix?.let { context.openSettings(it) } }
 }

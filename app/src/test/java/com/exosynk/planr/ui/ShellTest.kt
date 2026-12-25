@@ -2,22 +2,29 @@ package com.exosynk.planr.ui
 
 import android.content.Intent
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.requestFocus
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -28,11 +35,15 @@ import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.notes.Note
 import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.reminder.ReminderTime
+import com.exosynk.planr.routine.Action
+import com.exosynk.planr.routine.Routine
+import com.exosynk.planr.routine.Trigger
 import com.exosynk.planr.settle
 import com.exosynk.planr.time.dayLabel
 import com.exosynk.planr.ui.components.Snack
 import com.exosynk.planr.ui.onboarding.Onboarding
 import com.exosynk.planr.ui.theme.ClassicLight
+import com.exosynk.planr.ui.theme.LOOKS
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -105,6 +116,17 @@ class ShellTest {
         bar(Tab.NOTES).assertIsSelected()
     }
 
+    @Test fun eachSettingsPageOpensFromSettingsAndLeadsBackToIt() = planr {
+        press("Settings")
+        for (page in listOf("Notifications", "Backup & sync", "Connected apps", "About PLANR")) {
+            phone.press(page)
+            phone.waitTill { phone.gone("Glass") }
+            title(page).assertIsDisplayed()
+            phone.press("Back")
+            phone.waitTill { !phone.gone("Glass") }
+        }
+    }
+
     @Test fun searchIsStillThereAfterLookingAtWhatItFound() {
         runBlocking { app.db.reminderDao().upsert(Reminder(title = "Buy a cake")) }
         planr {
@@ -116,8 +138,71 @@ class ShellTest {
             Espresso.pressBack()
             phone.waitForIdle()
             phone.onNode(hasSetTextAction() and hasText("cake")).assertExists()
-            phone.onNodeWithText("Buy a cake").assertExists()
+            phone.waitTillShown("Buy a cake")
         }
+    }
+
+    /** They are read again on the way back, and an empty list has no place to keep. */
+    @Test fun longListsAreWhereTheyWereOnTheWayBack() {
+        runBlocking {
+            val today = ReminderTime.toMillis(LocalDate.now().atStartOfDay())
+            for (i in 10..59) {
+                app.db.reminderDao().upsert(Reminder(title = "Reminder $i", dueAt = today, allDay = true))
+                app.db.alarmDao().upsert(Alarm(label = "Alarm $i", hour = 6, minute = i, daysMask = 0b1111111))
+                app.db.routineDao().upsert(Routine.of("Routine $i", Trigger.Manual, listOf(Action.Dnd(true))))
+                app.db.noteDao().upsert(Note(title = "Note $i", updatedAt = i.toLong()))
+            }
+        }
+        val lost = mutableListOf<String>()
+        fun comesBackTo(where: String, item: String, page: String, press: String = item) {
+            // Not by touch: the row may be behind the bar.
+            phone.find(press).performSemanticsAction(SemanticsActions.OnClick)
+            phone.waitTillShown(page)
+            Espresso.pressBack()
+            phone.waitForIdle()
+            val there = runCatching {
+                phone.waitTillShown(item)
+                phone.onAllNodesWithText(item).onFirst().assertIsDisplayed()
+            }
+            if (there.isFailure) lost += where
+        }
+        planr {
+            comesBackTo("Today", "Reminder 35", "Edit reminder")
+            bar(Tab.REMINDERS).performClick()
+            comesBackTo("Reminders", "Reminder 35", "Edit reminder")
+            bar(Tab.ALARMS).performClick()
+            comesBackTo("Alarms", "Alarm 35", "Edit alarm")
+            phone.press("Routines")
+            comesBackTo("Routines", "Routine 35", "Edit routine", press = "Edit: Routine 35")
+            bar(Tab.NOTES).performClick()
+            comesBackTo("Notes", "Note 35", "Note")
+            phone.press("Search")
+            phone.onNode(hasSetTextAction()).performTextInput("Reminder")
+            comesBackTo("Search", "Reminder 35", "Edit reminder")
+        }
+        assertEquals(emptyList<String>(), lost)
+    }
+
+    /** What the phone scrolls to by itself, for a keyboard or a screen reader. */
+    @Test fun theBarDoesNotHideWhatIsMovedTo() {
+        runBlocking {
+            val today = ReminderTime.toMillis(LocalDate.now().atStartOfDay())
+            for (i in 10..39) app.db.reminderDao().upsert(Reminder(title = "Reminder $i", dueAt = today, allDay = true))
+        }
+        InstrumentationRegistry.getInstrumentation().setInTouchMode(false)
+        val hidden = LOOKS.filter { look ->
+            var under = false
+            phone.show(look, content = { PlanrRoot(null) }) {
+                phone.waitTillShown("Reminder 30")
+                val row = phone.onNode(hasText("Reminder 30") and hasClickAction())
+                row.requestFocus()
+                phone.waitForIdle()
+                row.assertIsFocused()
+                under = row.getUnclippedBoundsInRoot().bottom > phone.onNodeWithContentDescription("Add to your day").getUnclippedBoundsInRoot().top
+            }
+            under
+        }
+        assertEquals(emptyList<String>(), hidden.map { it.id })
     }
 
     @Test fun aScreenReaderSaysWhichPageOpened() = planr(MainActivity.OPEN_NEW_REMINDER) {
@@ -135,8 +220,9 @@ class ShellTest {
         phone.waitTillShown("Reminders")
         phone.onNode(hasText("Party") and hasClickAction() and !hasSetTextAction()).performClick()
         phone.waitTillShown("Edit reminder")
-        phone.waitTillShown("Party")
-        phone.onNode(hasText("Note") and hasText("Party") and hasClickAction()).performScrollTo().performClick()
+        val note = hasText("Note") and hasText("Party") and hasClickAction()
+        phone.waitTill { phone.onAllNodes(note).fetchSemanticsNodes().isNotEmpty() }
+        phone.onNode(note).performScrollTo().performClick()
         phone.waitTillShown("Write something")
         phone.type("Write something", "Bring a cake")
         Espresso.pressBack()

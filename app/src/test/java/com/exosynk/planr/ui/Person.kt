@@ -30,8 +30,9 @@ fun ComposeTestRule.find(text: String): SemanticsNodeInteraction {
     val list = hasScrollToNodeAction()
     val inFront = isInFront()
     // It may still be on its way, from the database for one.
-    if (gone(text)) try {
-        waitTill { !gone(text) || (onAllNodes(list).fetchSemanticsNodes().isNotEmpty() && runCatching { onAllNodes(list).onLast().performScrollToNode(says(text)) }.isSuccess) }
+    fun missing() = onAllNodes(says(text)).fetchSemanticsNodes().isEmpty()
+    if (missing()) try {
+        waitTill { !missing() || (onAllNodes(list).fetchSemanticsNodes().isNotEmpty() && runCatching { onAllNodes(list).onLast().performScrollToNode(says(text)) }.isSuccess) }
     } catch (e: ComposeTimeoutException) {
         throw AssertionError("Nothing is called \"$text\", only: " + spoken().joinToString("; "), e)
     }
@@ -58,7 +59,8 @@ fun ComposeTestRule.type(label: String, text: String) {
     waitForIdle()
 }
 
-fun ComposeTestRule.gone(text: String): Boolean = onAllNodes(says(text)).fetchSemanticsNodes().isEmpty()
+/** Nothing says it, no heading either. */
+fun ComposeTestRule.gone(text: String): Boolean = onAllNodes(hasText(text) or hasContentDescription(text)).fetchSemanticsNodes().isEmpty()
 
 /**
  * Everything a screen reader finds on what is in front, in the order that Compose gives it: what is

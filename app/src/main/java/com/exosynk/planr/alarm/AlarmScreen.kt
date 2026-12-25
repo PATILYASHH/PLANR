@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -39,6 +40,7 @@ import com.exosynk.planr.ui.components.PlanrButton
 import com.exosynk.planr.ui.components.PlanrCard
 import com.exosynk.planr.ui.components.PlanrSwitch
 import com.exosynk.planr.ui.components.SectionHead
+import com.exosynk.planr.ui.components.onceRead
 import com.exosynk.planr.ui.components.rememberNow
 import com.exosynk.planr.ui.components.withMargins
 import com.exosynk.planr.ui.theme.Glyph
@@ -64,7 +66,7 @@ fun AlarmScreen(room: PaddingValues, top: @Composable () -> Unit, open: (String)
         combine(app.db.alarmDao().observeAll(), app.db.alarmGroupDao().observeAll()) { alarms, groups -> Saved(alarms, groups) }
     }.collectAsState(null).value
     val needs = rememberAlarmNeeds()
-    val missing = needs.all.filter { !it.ok && !it.extra }
+    val missing = needs.missing
     // The alarm to move, and the groups to rename (0 for a new one) and to delete.
     var moving by rememberSaveable { mutableStateOf<Long?>(null) }
     var naming by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -75,14 +77,14 @@ fun AlarmScreen(room: PaddingValues, top: @Composable () -> Unit, open: (String)
     val others = alarms.filter { a -> groups.none { it.id == a.groupId } }
     val around = Around(now, t, open, onMove = { moving = it.id })
 
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = room.withMargins()) {
+    LazyColumn(Modifier.fillMaxSize(), onceRead(saved != null) { rememberLazyListState() }, contentPadding = room.withMargins()) {
         item("top") { top() }
         if (saved == null) return@LazyColumn
         if (alarms.isEmpty()) {
             item("nothing") { Box(Modifier.padding(top = 16.dp)) { EmptyCard("No alarms yet", action = "Add an alarm", onAction = { open("alarm:0") }) } }
         } else {
             item("next") { Next(alarms, groups, now, t) }
-            if (missing.isNotEmpty()) item("needs") { NeedsCard("Alarms could be late or missed", missing, needs.fix, Modifier.padding(top = 14.dp)) }
+            if (missing.isNotEmpty()) item("needs") { NeedsCard(HELD_BACK, missing, needs.fix, Modifier.padding(top = 14.dp)) }
         }
         groups.forEachIndexed { i, group ->
             item("group${group.id}") {

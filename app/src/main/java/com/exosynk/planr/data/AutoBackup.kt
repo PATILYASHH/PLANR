@@ -1,11 +1,17 @@
 package com.exosynk.planr.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.core.content.edit
-import kotlinx.coroutines.sync.withLock
 import com.exosynk.planr.PlanrApp
+import kotlinx.coroutines.channels.awaitClose
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.sync.withLock
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 
@@ -26,11 +32,20 @@ object AutoBackup {
 
     fun fileName(day: LocalDate): String = day.format(NAME_FMT) + "PLANRBACKUP.json"
 
-    fun lastBackupDay(context: Context): String? =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(K_LAST_DAY, null)
+    /** When a backup was last written, or 0, and why the latest try failed, if it did. */
+    data class Past(val lastWriteAt: Long, val error: String?)
 
-    fun lastError(context: Context): String? =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString(K_LAST_ERROR, null)
+    fun past(context: Context): Past = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        .let { Past(it.getLong(K_LAST_WRITE, 0L), it.getString(K_LAST_ERROR, null)) }
+
+    /** [past], and again whenever it changes. */
+    fun follow(context: Context): Flow<Past> = callbackFlow {
+        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val changed = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> trySend(past(context)) }
+        prefs.registerOnSharedPreferenceChangeListener(changed)
+        trySend(past(context))
+        awaitClose { prefs.unregisterOnSharedPreferenceChangeListener(changed) }
+    }.conflate().distinctUntilChanged()
 
     private const val K_DEVICE = "device"
     private const val K_DIRTY = "dirty"
@@ -49,6 +64,9 @@ object AutoBackup {
 
     private val mutex = kotlinx.coroutines.sync.Mutex()
 
+    /** Goes up with every change, so that one made while a backup is written isn't taken for saved. */
+    @Volatile private var changes = 0
+
     /** Random id for this install, so PLANR can tell its own backups from another phone's. */
     fun deviceId(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -57,13 +75,18 @@ object AutoBackup {
         }
     }
 
-    fun lastWriteAt(context: Context): Long =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getLong(K_LAST_WRITE, 0L)
-
     /** Something the user saved changed; the next [runIfDue] writes a fresh backup. */
+    @Synchronized
     fun markDirty(context: Context) {
+        changes++
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         if (!prefs.getBoolean(K_DIRTY, false)) prefs.edit { putBoolean(K_DIRTY, true) }
+    }
+
+    /** All changes up to number [upTo] are in a backup. */
+    @Synchronized
+    private fun markSaved(prefs: SharedPreferences, upTo: Int) {
+        if (changes == upTo) prefs.edit { putBoolean(K_DIRTY, false) }
     }
 
     /**
@@ -88,9 +111,10 @@ object AutoBackup {
         val due = newDay || (dirty && now - prefs.getLong(K_LAST_WRITE, 0L) >= MIN_WRITE_GAP_MS)
         if (!force && !due) return@withLock null
 
+        val included = changes
         val error = runCatching {
             val json = BackupManager.export(app)
-            write(context, tree, fileName(today), json.toByteArray())
+            runCatching { write(context, tree, fileName(today), json.toByteArray()) }.onFailure { error(inWords(it)) }
             // CONECTR may upload this file: remember what data it held.
             com.exosynk.planr.connect.ConectrInbox.recordWritten(context, json)
             prune(context, tree)
@@ -99,14 +123,18 @@ object AutoBackup {
             if (error == null) {
                 putString(K_LAST_DAY, today.toString())
                 putLong(K_LAST_WRITE, System.currentTimeMillis())
-                putBoolean(K_DIRTY, false)
                 remove(K_LAST_ERROR)
             } else {
                 putString(K_LAST_ERROR, error)
             }
         }
+        if (error == null) markSaved(prefs, included)
         error
     }
+
+    /** What can be done about it. Android only says what it tried. */
+    private fun inWords(e: Throwable): String =
+        if ("ENOSPC" in e.message.orEmpty()) "There is no room left on the phone." else "PLANR can't save in that folder any more. Choose it again."
 
     /** Take the other phone's backup: replaces this phone's data. Returns an error message or null. */
     suspend fun acceptRemote(context: Context): String? {
@@ -141,10 +169,10 @@ object AutoBackup {
             val uri = DocumentsContract.buildDocumentUriUsingTree(tree, c.documentId)
             val json = context.contentResolver.openInputStream(uri)?.use { input ->
                 val bytes = input.readBytes()
-                if (bytes.size > 4 * 1024 * 1024) null else String(bytes)
+                if (bytes.size > Backup.MAX_BYTES) null else String(bytes)
             } ?: continue
             val h = Backup.header(json) ?: continue
-            if (isRemoteNewer(h, mine, handledAt, lastWriteAt(context)) && h.exportedAt > (best?.exportedAt ?: 0L)) {
+            if (isRemoteNewer(h, mine, handledAt, past(context).lastWriteAt) && h.exportedAt > (best?.exportedAt ?: 0L)) {
                 best = Remote(h.exportedAt, h.deviceName.ifBlank { "another phone" }, json, dirty)
             }
         }

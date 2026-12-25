@@ -28,6 +28,7 @@ import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.exosynk.planr.FakeCalendar
+import com.exosynk.planr.FakeFolder
 import com.exosynk.planr.FakeConectr
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.Alarm
@@ -41,7 +42,7 @@ import com.exosynk.planr.reminder.ReminderCategory
 import com.exosynk.planr.reminder.ReminderTime
 import com.exosynk.planr.reminder.Repeat
 import com.exosynk.planr.settle
-import com.exosynk.planr.today.NewerData
+import com.exosynk.planr.ui.settings.NewerData
 import com.exosynk.planr.today.TodayScreen
 import com.exosynk.planr.ui.components.TabTop
 import com.exosynk.planr.ui.theme.ClassicLight
@@ -360,19 +361,24 @@ class TodayScreenTest {
 
     // ── Newer data from another phone ───────────────────────────────────
 
+    /** Nothing is written over it until it is decided which data to keep. */
     @Test fun newerDataIsAskedAbout() {
-        val answers = mutableListOf<String>()
-        val from = AutoBackup.Remote(ReminderTime.toMillis(today.atTime(8, 10)), "Pixel 8", "{}", localChangesPending = true)
-        val card = @Composable {
-            Column(Modifier.verticalScroll(rememberScrollState())) { NewerData(from, now, onUse = { answers += "use" }, onKeep = { answers += "keep" }) }
-        }
-        phone.forEachLook(card) { phone.assertAccessible() }
-        phone.show(ClassicLight, content = card) {
-            phone.onNodeWithText("Newer data from Pixel 8").assertIsDisplayed()
-            phone.onNodeWithText("Saved today at 08:10. This phone also has changes that aren't in it; using it here replaces them.").assertIsDisplayed()
-            phone.press("Use it here")
+        FakeFolder.install()
+        app.settings.edit { it.copy(autoBackupFolder = FakeFolder.TREE.toString()) }
+        runBlocking { app.db.reminderDao().upsert(Reminder(title = "Call Mum")) }
+        AutoBackup.markDirty(app)
+        val file = AutoBackup.fileName(LocalDate.now())
+        val theirs = """{"format":"planr-backup","version":3,"exportedAt":${ReminderTime.toMillis(today.atTime(8, 10))},"device":"other","deviceName":"Pixel 8"}"""
+        FakeFolder.put(file, theirs)
+        runBlocking { AutoBackup.runIfDue(app) }
+
+        phone.forEachLook({ Column(Modifier.verticalScroll(rememberScrollState())) { NewerData(now) } }) { phone.assertAccessible() }
+        screen {
+            phone.waitTillShown("Newer data from Pixel 8")
+            phone.find("Saved today at 08:10. This phone also has changes that aren't in it; using it here replaces them.")
+            assertEquals(theirs, FakeFolder.read(file))
             phone.press("Keep this phone's")
-            assertEquals(listOf("use", "keep"), answers)
+            phone.waitTill { phone.gone("Newer data from Pixel 8") && "Call Mum" in FakeFolder.read(file) }
         }
     }
 }

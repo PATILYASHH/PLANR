@@ -90,6 +90,12 @@ class PagesTest {
         assertEquals(listOf("reminder:0:5"), again.all.map { it.name })
     }
 
+    @Test fun theOtherPagesSurviveItToo() {
+        val names = listOf("settings", "notifications", "backup", "connected", "about", "search")
+        names.forEach { pages.open(it) }
+        assertEquals(names, Pages.restore(pages.save()).all.map { it.name })
+    }
+
     /** What an older PLANR saved can be handed to this one right after an update. */
     @Test fun whatAnotherVersionSavedIsNotTrusted() {
         assertTrue(Pages.restore("alarm:5").all.isEmpty())

@@ -66,6 +66,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.exosynk.planr.ui.Tab
 import com.exosynk.planr.ui.theme.Glyph
+import com.exosynk.planr.ui.theme.Look
 import com.exosynk.planr.ui.theme.PlanrTheme
 
 // ── Around a page ───────────────────────────────────────────────────────
@@ -112,22 +113,22 @@ fun TabTop(title: String, onSearch: () -> Unit, onSettings: () -> Unit, modifier
 /** The top of a page that was opened from somewhere. */
 @Composable
 fun PageTop(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, trailing: (@Composable () -> Unit)? = null) =
-    Top(title, Glyph.BACK, "Back", onBack, modifier, trailing)
+    Top(title, Glyph.BACK, "Back", onBack, modifier, PlanrTheme.type.tabTitle, trailing)
 
 /** The top of a form. */
 @Composable
 fun EditorTop(title: String, onClose: () -> Unit, onSave: () -> Unit, modifier: Modifier = Modifier, canSave: Boolean = true) =
-    Top(title, Glyph.CLOSE, "Close", onClose, modifier) { PlanrButton("Save", onSave, enabled = canSave) }
+    Top(title, Glyph.CLOSE, "Close", onClose, modifier, PlanrTheme.type.pageTitle) { PlanrButton("Save", onSave, enabled = canSave) }
 
 @Composable
-private fun Top(title: String, icon: Glyph, label: String, onLeave: () -> Unit, modifier: Modifier, trailing: (@Composable () -> Unit)?) {
+private fun Top(title: String, icon: Glyph, label: String, onLeave: () -> Unit, modifier: Modifier, style: TextStyle, trailing: (@Composable () -> Unit)?) {
     val look = PlanrTheme.look
     GivingRow(
         modifier.fillMaxWidth().heightIn(min = 56.dp),
         lead = { IconAction(icon, label, onLeave) },
         side = trailing,
         gap = 4.dp,
-    ) { Text(title, Modifier.semantics { heading() }, style = look.type.pageTitle, color = look.text) }
+    ) { Text(title, Modifier.semantics { heading() }, style = style, color = look.text) }
 }
 
 // ── Frost ───────────────────────────────────────────────────────────────
@@ -181,6 +182,9 @@ private fun FrostedBox(backdrop: Backdrop?, corner: RoundedCornerShape, modifier
 /** Four names have to fit beside each other, so in the bar text stops growing here. */
 private const val LARGEST_TAB_TEXT = 1.2f
 private val TAB_WIDTH = 48.dp
+
+/** Otherwise it is solid, and as wide as the screen. */
+val Look.barFloats: Boolean get() = glass || noir
 
 /**
  * The four tabs, always with their names, and +.

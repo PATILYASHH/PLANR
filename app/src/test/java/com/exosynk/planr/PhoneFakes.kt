@@ -15,15 +15,27 @@ import android.database.Cursor
 import android.database.MatrixCursor
 import android.net.Uri
 import android.os.Bundle
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Instances
 import android.provider.ContactsContract.CommonDataKinds.Phone
+import android.provider.DocumentsContract
+import android.provider.DocumentsContract.Document
 import android.provider.Settings
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.core.app.ActivityOptionsCompat
+import androidx.test.core.app.ApplicationProvider
 import com.exosynk.planr.connect.Conectr
 import com.exosynk.planr.connect.PlanrAi
+import com.exosynk.planr.connect.XpencDues
 import com.exosynk.planr.ui.components.Snack
 import com.exosynk.planr.ui.components.SnackMessage
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -38,6 +50,7 @@ import org.robolectric.fakes.RoboCursor
 import org.robolectric.shadows.ShadowAlarmManager
 import org.robolectric.shadows.ShadowNotificationManager
 import org.robolectric.shadows.ShadowSettings
+import java.io.ByteArrayOutputStream
 import java.time.LocalDateTime
 import java.time.ZoneId
 import java.time.ZoneOffset
@@ -47,6 +60,9 @@ import java.time.ZoneOffset
 fun Application.use24Hours(yes: Boolean) {
     Settings.System.putString(contentResolver, Settings.System.TIME_12_24, if (yes) "24" else "12")
 }
+
+/** The test phone doesn't know PLANR's icon by itself. */
+fun Application.showsItsIcon() = shadowOf(packageManager).setApplicationIcon(packageName, getDrawable(R.mipmap.ic_launcher)!!)
 
 /** Everything an alarm needs from the phone. For a test with the shadow [FullScreenAllowance]. */
 fun Application.allowAlarms(yes: Boolean) {
@@ -64,6 +80,21 @@ class FullScreenAllowance : ShadowNotificationManager() {
 
     companion object {
         var allowed = true
+    }
+}
+
+/**
+ * What a person answers when Android asks something for PLANR: whether it may, which file, which
+ * folder. For screens shown with it as their LocalActivityResultRegistryOwner.
+ */
+class Answers(private val answer: (Any?) -> Any?) : ActivityResultRegistryOwner {
+    val asked = mutableListOf<Any?>()
+
+    override val activityResultRegistry = object : ActivityResultRegistry() {
+        override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+            asked += input
+            dispatchResult(requestCode, answer(input))
+        }
     }
 }
 
@@ -104,6 +135,57 @@ class FakeCalendar : FakeProvider() {
     }
 }
 
+/** A folder of the phone that PLANR may write to, with what was written into it. */
+class FakeFolder : FakeProvider() {
+    override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor =
+        MatrixCursor(projection!!).apply {
+            files.keys.forEach { name -> addRow(projection.map { if (it == Document.COLUMN_DOCUMENT_ID || it == Document.COLUMN_DISPLAY_NAME) name else null }) }
+        }
+
+    override fun call(method: String, arg: String?, extras: Bundle?): Bundle? {
+        if (method != "android:createDocument") return null
+        refuses?.let { throw it }
+        val name = extras!!.getString(Document.COLUMN_DISPLAY_NAME)!!
+        return Bundle().apply { putParcelable("uri", file(name)) }
+    }
+
+    companion object {
+        val TREE: Uri = DocumentsContract.buildTreeDocumentUri("com.example.files", "Backups")
+        private val files = mutableMapOf<String, ByteArrayOutputStream>()
+
+        /** What it says instead of taking a file. */
+        var refuses: Exception? = null
+
+        /** What happens on the phone while a file is written. */
+        var whileWriting: () -> Unit = {}
+
+        val names get() = files.keys.toList()
+
+        /** An empty one. What is written to one later replaces what was in it. */
+        private fun file(name: String): Uri = DocumentsContract.buildDocumentUriUsingTree(TREE, name).also { uri ->
+            files[name] = ByteArrayOutputStream()
+            val here = shadowOf(ApplicationProvider.getApplicationContext<Application>().contentResolver)
+            here.registerOutputStreamSupplier(uri) { whileWriting(); ByteArrayOutputStream().also { files[name] = it } }
+            here.registerInputStreamSupplier(uri) { read(name).byteInputStream() }
+        }
+
+        /** Another phone saved [text] as [name]. */
+        fun put(name: String, text: String) {
+            file(name)
+            files.getValue(name).write(text.toByteArray())
+        }
+
+        fun read(name: String) = files.getValue(name).toString("UTF-8")
+
+        fun install() {
+            files.clear()
+            refuses = null
+            whileWriting = {}
+            Robolectric.buildContentProvider(FakeFolder::class.java).create(TREE.authority)
+        }
+    }
+}
+
 /** An app with an icon to start it by. */
 fun Application.hasApp(packageName: String, name: String) {
     val apps = shadowOf(packageManager)
@@ -128,7 +210,7 @@ fun Application.hasContacts(typed: String, vararg people: Pair<String, String>) 
     shadowOf(contentResolver).setCursor(Uri.withAppendedPath(Phone.CONTENT_FILTER_URI, Uri.encode(typed)), found)
 }
 
-/** CONECTR, installed and holding suggestions for PLANR. */
+/** CONECTR, installed and holding suggestions for PLANR, and what XPENC sent for it. */
 class FakeConectr : FakeProvider() {
     override fun call(method: String, arg: String?, extras: Bundle?): Bundle? = when (method) {
         "aiRequests" -> Bundle().apply { putString("json", JSONObject().put("signedIn", true).put("requests", JSONArray(waiting)).toString()) }
@@ -137,6 +219,7 @@ class FakeConectr : FakeProvider() {
             Bundle().apply { putBoolean("ok", true) }
         }
         "aiSnapshot", "aiSync" -> Bundle().apply { putBoolean("ok", true) }
+        "dues" -> if (refuses) throw SecurityException("Who are you?") else Bundle().apply { putString("json", dues) }
         else -> null
     }
 
@@ -144,25 +227,47 @@ class FakeConectr : FakeProvider() {
         private var waiting = emptyList<JSONObject>()
         val answers = mutableListOf<Pair<String, String>>()
 
+        /** What XPENC sent for PLANR, or null while it doesn't. */
+        var dues: String? = null
+
+        /** It doesn't take this for the real PLANR. */
+        var refuses = false
+
         fun suggestion(id: String, action: String, payload: JSONObject, summary: String = "Something") =
             JSONObject().put("id", id).put("action", action).put("payload", payload).put("summary", summary)
+
+        /** Without [talks] it is one from before it knew PLANR. */
+        fun installApp(app: Application, talks: Boolean = true) {
+            dues = null
+            refuses = false
+            val provider = ProviderInfo().apply { authority = Conectr.AUTHORITY; packageName = Conectr.PACKAGE; name = "PlanrProvider"; exported = true }
+            shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = Conectr.PACKAGE; if (talks) providers = arrayOf(provider) })
+            if (talks) Robolectric.buildContentProvider(FakeConectr::class.java).create(Conectr.AUTHORITY)
+        }
 
         /** With "Share with AI" turned on in PLANR. */
         fun install(app: Application, vararg suggestions: JSONObject) {
             waiting = suggestions.toList()
             answers.clear()
-            val provider = ProviderInfo().apply { authority = Conectr.AUTHORITY; packageName = Conectr.PACKAGE; name = "PlanrProvider"; exported = true }
-            shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = Conectr.PACKAGE; providers = arrayOf(provider) })
-            Robolectric.buildContentProvider(FakeConectr::class.java).create(Conectr.AUTHORITY)
+            installApp(app)
             runBlocking { PlanrAi.setOn(app, true); PlanrAi.refresh(app) }
         }
 
         /** What PLANR remembers of it outlives a test. */
-        fun remove(app: Application) = runBlocking { PlanrAi.setOn(app, false) }
+        fun remove(app: Application) = runBlocking { PlanrAi.setOn(app, false); XpencDues.clear(app) }
     }
 }
 
-/** What PLANR said at the bottom of the screen, where nothing is showing it. */
-fun nextMessage(): SnackMessage = runBlocking { withTimeout(5_000) { Snack.messages.first() } }
+/** What PLANR said at the bottom of the screen, where nothing is showing it. Until then its screen goes on. */
+fun nextMessage(): SnackMessage = runBlocking {
+    withTimeout(5_000) {
+        val next = async(Dispatchers.Default) { Snack.messages.first() }
+        while (!next.isCompleted) {
+            shadowOf(Looper.getMainLooper()).idle()
+            delay(5)
+        }
+        next.await()
+    }
+}
 
 fun forgetMessages() = runBlocking { while (withTimeoutOrNull(20) { Snack.messages.first() } != null) Unit }

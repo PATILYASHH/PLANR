@@ -10,14 +10,9 @@ import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
 import android.provider.Settings
-import androidx.activity.compose.LocalActivity
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,16 +26,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.exosynk.planr.engine.Notifier
-import com.exosynk.planr.ui.components.ButtonKind
-import com.exosynk.planr.ui.components.GivingRow
+import com.exosynk.planr.ui.components.AllowRow
 import com.exosynk.planr.ui.components.Pic
-import com.exosynk.planr.ui.components.PlanrButton
 import com.exosynk.planr.ui.components.PlanrCard
 import com.exosynk.planr.ui.components.RowLine
+import com.exosynk.planr.ui.components.openSettings
+import com.exosynk.planr.ui.components.rememberPermission
 import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.PlanrTheme
 
@@ -90,7 +84,7 @@ private fun notifications(context: Context): AlarmNeed {
     val loud = alarms == null || alarms.importance >= NotificationManager.IMPORTANCE_HIGH
     val on = Notifier.canPost(context)
     return AlarmNeed(
-        "Notifications", "Without them you see no alarm, and no button to stop it.", ok = on && loud,
+        "Notifications", "Without them you see no reminder, no alarm and no button to stop it.", ok = on && loud,
         fix = when {
             !allowed -> null
             !on -> notificationSettings(context)
@@ -99,39 +93,32 @@ private fun notifications(context: Context): AlarmNeed {
     )
 }
 
-private fun notificationSettings(context: Context) =
+internal fun notificationSettings(context: Context) =
     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
 
 /** What an alarm needs, as it is now, and how to put right what is missing. */
-class AlarmNeeds(val all: List<AlarmNeed>, val fix: (AlarmNeed) -> Unit)
+class AlarmNeeds(val all: List<AlarmNeed>, val fix: (AlarmNeed) -> Unit) {
+    val notifications: AlarmNeed get() = all.first()
+
+    /** Without these, an alarm is late, silent or out of sight. */
+    val missing: List<AlarmNeed> get() = all.filter { !it.ok && !it.extra }
+}
+
+internal const val HELD_BACK = "Alarms could be late or missed"
 
 /** Looks again when PLANR is back in front, which is after a visit to the phone's settings. */
 @Composable
 fun rememberAlarmNeeds(): AlarmNeeds {
     val context = LocalContext.current
-    val activity = LocalActivity.current
     var all by remember { mutableStateOf(alarmNeeds(context)) }
     val look = { all = alarmNeeds(context) }
     LifecycleResumeEffect(Unit) {
         look()
         onPauseOrDispose { }
     }
-    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        // After a second no, Android doesn't ask any more. Then only its settings can change it.
-        val asksAgain = Build.VERSION.SDK_INT >= 33 && activity != null &&
-            ActivityCompat.shouldShowRequestPermissionRationale(activity, Manifest.permission.POST_NOTIFICATIONS)
-        if (!granted && !asksAgain) context.openSettings(notificationSettings(context))
-        look()
-    }
-    return AlarmNeeds(all) { need ->
-        if (need.fix != null) context.openSettings(need.fix) else if (Build.VERSION.SDK_INT >= 33) ask.launch(Manifest.permission.POST_NOTIFICATIONS)
-    }
-}
-
-/** Not every phone has each page. PLANR's own page in the phone's settings is always there. */
-internal fun Context.openSettings(page: Intent) {
-    if (runCatching { startActivity(page) }.isSuccess) return
-    runCatching { startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null))) }
+    @SuppressLint("InlinedApi") // Before Android 13 there is nothing to ask: see [notifications].
+    val question = rememberPermission(Manifest.permission.POST_NOTIFICATIONS, page = notificationSettings(context), onYes = look)
+    return AlarmNeeds(all) { need -> if (need.fix != null) context.openSettings(need.fix) else question.ask() }
 }
 
 /** What is missing, each with a button to put it right. */
@@ -148,15 +135,7 @@ fun NeedsCard(title: String, needs: List<AlarmNeed>, onFix: (AlarmNeed) -> Unit,
         }
         needs.forEachIndexed { i, need ->
             if (i > 0) RowLine()
-            GivingRow(
-                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), gap = 12.dp,
-                side = { PlanrButton("Fix", { onFix(need) }, kind = ButtonKind.TONAL, name = "Fix: ${need.title}") },
-            ) {
-                Column {
-                    Text(need.title, style = look.type.item, color = look.text)
-                    Text(need.why, style = look.type.detail, color = look.muted)
-                }
-            }
+            AllowRow(need.title, need.why, allowed = false, needed = true, { onFix(need) }, mark = false)
         }
     }
 }
