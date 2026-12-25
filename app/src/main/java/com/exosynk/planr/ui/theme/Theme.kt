@@ -113,9 +113,3 @@ private fun LookType.material(): Typography {
         labelLarge = button, labelMedium = label, labelSmall = tab,
     )
 }
-
-// ── Used by the screens that aren't rebuilt yet ─────────────────────────
-
-val Accent: Color @Composable @ReadOnlyComposable get() = PlanrTheme.look.link
-val Danger = Color(0xFFFF6B6B)
-val Success = Color(0xFF5BD6A0)

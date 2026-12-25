@@ -70,7 +70,6 @@ import kotlin.math.roundToInt
 fun Pic(glyph: Glyph, modifier: Modifier = Modifier, size: Dp = 24.dp, tint: Color = LocalContentColor.current, line: Boolean = false) =
     Icon(glyph.vector(PlanrTheme.look, line), contentDescription = null, modifier.size(size), tint)
 
-/** Dims what can't be used now. */
 /** Puts the middle of a picture beside the middle of the first line of text in [style], which itself has to be `alignByBaseline()`. */
 @Composable
 internal fun RowScope.besideLine(style: TextStyle): Modifier {
@@ -78,6 +77,7 @@ internal fun RowScope.besideLine(style: TextStyle): Modifier {
     return Modifier.alignBy { (it.measuredHeight / 2 + half).roundToInt() }
 }
 
+/** Dims what can't be used now. */
 internal fun Modifier.fade(enabled: Boolean) = if (enabled) this else alpha(.45f)
 
 // ── Colour marks ────────────────────────────────────────────────────────

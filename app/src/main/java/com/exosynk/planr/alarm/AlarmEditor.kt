@@ -178,8 +178,6 @@ private fun Pick(title: String, usual: List<Int>, now: Int, say: (Int) -> String
     ChoiceSheet(title, all.map(say), all.indexOf(now), { onPick(all[it]) }, onDismiss)
 }
 
-private fun minutes(n: Int) = if (n == 1) "1 minute" else "$n minutes"
-
 private fun often(times: Int) = when (times) {
     0 -> "As often as you like"
     1 -> "Once"

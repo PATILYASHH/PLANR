@@ -16,6 +16,7 @@ import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.alarm.Alarms
 import com.exosynk.planr.engine.Notifier
+import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.today.TodaySummary
 import com.exosynk.planr.ui.components.Snack
 import kotlinx.coroutines.channels.awaitClose
@@ -178,7 +179,7 @@ object RoutineEngine {
                 Alarms.setGroupEnabled(app, a.groupId, a.on)
             }
             is Action.Notify -> Notifier.routine(app, a.text)
-            Action.TodayBrief -> Notifier.today(app, TodaySummary.text(TodaySummary.load()))
+            Action.TodayBrief -> LocalDateTime.now().let { Notifier.today(app, TodaySummary.text(TodaySummary.load(it), it, TimeText.of(app))) }
             is Action.OpenApp -> {
                 val launch = app.apps.launchIntent(a.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
                 if (mayOpenApps(app)) app.startActivity(launch) else Notifier.openApp(app, a.packageName, launch)

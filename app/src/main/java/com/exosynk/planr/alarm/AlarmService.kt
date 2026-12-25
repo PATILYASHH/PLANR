@@ -31,6 +31,7 @@ import com.exosynk.planr.engine.Notifier
 import com.exosynk.planr.reminder.Reminders
 import com.exosynk.planr.routine.RoutineEngine
 import com.exosynk.planr.routine.RoutineEvent
+import com.exosynk.planr.time.TimeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -41,8 +42,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
+import java.time.LocalTime
 
 /** Receives AlarmManager fires and notification buttons, and hands them to [AlarmService]. */
 class AlarmReceiver : BroadcastReceiver() {
@@ -76,7 +76,7 @@ class AlarmReceiver : BroadcastReceiver() {
 /**
  * Rings an alarm or an alarm-style reminder: sound on the alarm stream (per-alarm
  * volume, optional fade-in), vibration pattern, optional read-aloud, a full-screen
- * notification, snooze/dismiss and a 5-minute auto-silence.
+ * notification, Snooze and Stop, and silence after 5 minutes.
  */
 class AlarmService : Service() {
 
@@ -129,6 +129,7 @@ class AlarmService : Service() {
 
     private suspend fun ring(kind: Kind, id: Long, isSnooze: Boolean) {
         val app = PlanrApp.instance
+        val time = TimeText.of(this).time(LocalTime.now())
         val ring: Ring
         when (kind) {
             Kind.ALARM -> {
@@ -147,8 +148,8 @@ class AlarmService : Service() {
                 ring = Ring(
                     kind = kind,
                     id = id,
-                    title = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date()),
-                    subtitle = alarm.label.ifBlank { "Alarm" },
+                    title = time,
+                    subtitle = alarm.name,
                     canSnooze = alarm.snoozeEnabled && (left == null || left > 0),
                     snoozeMinutes = alarm.snoozeMinutes,
                     snoozesLeft = left,
@@ -156,7 +157,7 @@ class AlarmService : Service() {
                     morningBrief = alarm.morningBrief,
                 )
                 val speech = if (alarm.readAloud) {
-                    "It's ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())}." +
+                    "It's $time." +
                         (if (alarm.label.isNotBlank()) " ${alarm.label}." else "")
                 } else null
                 show(ring)
@@ -166,7 +167,7 @@ class AlarmService : Service() {
                 ring = Ring(
                     kind = kind,
                     id = 0,
-                    title = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date()),
+                    title = time,
                     subtitle = "Test alarm",
                     canSnooze = false,
                     snoozeMinutes = 5,
@@ -454,7 +455,7 @@ class AlarmService : Service() {
             b.addAction(0, "Snooze", servicePending(this, ACTION_SNOOZE, 2))
         }
         if (ring.challenge == DismissChallenge.NONE) {
-            b.addAction(0, if (ring.kind == Kind.REMINDER) "Complete" else "Dismiss", servicePending(this, ACTION_DISMISS, 3))
+            b.addAction(0, if (ring.kind == Kind.REMINDER) "Done" else "Stop", servicePending(this, ACTION_DISMISS, 3))
         }
         return b.build()
     }

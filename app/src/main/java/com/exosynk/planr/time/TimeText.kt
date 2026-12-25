@@ -26,9 +26,12 @@ class TimeText(val is24Hour: Boolean, val locale: Locale = Locale.getDefault()) 
         d == today.plusDays(1) -> "Tomorrow"
         d == today.minusDays(1) -> "Yesterday"
         d.isAfter(today) && d.isBefore(today.plusDays(7)) -> d.dayOfWeek.getDisplayName(TextStyle.FULL, locale)
-        d.year == today.year -> d.format(DateTimeFormatter.ofPattern("EEEE d MMMM", locale))
-        else -> d.format(DateTimeFormatter.ofPattern("EEEE d MMMM yyyy", locale))
+        else -> wholeDate(d, today)
     }
+
+    /** The day and its date, whatever day it is: "Friday 25 December". The year only if it isn't [today]'s. */
+    fun wholeDate(d: LocalDate, today: LocalDate): String =
+        d.format(DateTimeFormatter.ofPattern(if (d.year == today.year) "EEEE d MMMM" else "EEEE d MMMM yyyy", locale))
 
     /** A day gone by, in short: "Today", "Yesterday", "Tuesday", "12 December". */
     fun past(d: LocalDate, today: LocalDate): String = when {

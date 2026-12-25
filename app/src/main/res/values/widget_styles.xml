@@ -1,22 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <style name="WidgetRow">
-        <item name="android:layout_width">match_parent</item>
+<resources xmlns:tools="http://schemas.android.com/tools">
+    <!-- PLANR sets the size of the text when it writes a widget: as large as the phone asks for and the widget has room for. -->
+    <style name="WidgetText">
+        <item name="android:layout_width">wrap_content</item>
         <item name="android:layout_height">wrap_content</item>
-        <item name="android:layout_marginTop">6dp</item>
-        <item name="android:maxLines">1</item>
         <item name="android:ellipsize">end</item>
-        <item name="android:textColor">#E7E8EE</item>
-        <item name="android:textSize">14sp</item>
+        <item name="android:includeFontPadding">false</item>
+        <item name="android:maxLines">1</item>
+        <item name="android:textColor">@color/widget_muted</item>
+        <item name="android:textSize" tools:ignore="SpUsage">13dp</item>
     </style>
-    <style name="WidgetButton">
-        <item name="android:layout_width">0dp</item>
+    <!-- Lies over what can be seen of a button, so that a screen reader calls it one. -->
+    <style name="WidgetPress">
+        <item name="android:layout_width">match_parent</item>
         <item name="android:layout_height">match_parent</item>
-        <item name="android:layout_weight">1</item>
-        <item name="android:layout_margin">4dp</item>
-        <item name="android:background">@drawable/widget_chip</item>
-        <item name="android:gravity">center</item>
-        <item name="android:textColor">#DDE3FF</item>
-        <item name="android:textSize">13sp</item>
+        <item name="android:background">@drawable/widget_press</item>
+        <item name="android:elevation">0dp</item>
+        <item name="android:stateListAnimator">@null</item>
     </style>
 </resources>

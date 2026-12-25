@@ -4,63 +4,57 @@ import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.alarm.Alarms
 import com.exosynk.planr.reminder.Reminder
-import com.exosynk.planr.reminder.ReminderTime
 import com.exosynk.planr.routine.RoutineEngine
-import java.text.DateFormat
-import java.time.LocalDate
+import com.exosynk.planr.time.TimeText
 import java.time.LocalDateTime
-import java.time.ZoneId
-import java.util.Date
 
 /** One snapshot of the day across every module. */
 data class TodayData(
+    /** Today, as the Today tab has it. */
+    val plan: DayPlan,
     val nextAlarm: Pair<Alarm, LocalDateTime>?,
-    /** Not completed and due today, oldest first. */
-    val dueToday: List<Reminder>,
-    /** Not completed and due before today. */
-    val overdue: List<Reminder>,
-    val pinnedNotes: Int,
     val activeRoutines: List<String>,
-)
+) {
+    /** Not done yet and due today, those for all of the day first. */
+    val dueToday: List<Reminder>
+        get() = (plan.allDay + plan.timed).filterIsInstance<DayEntry.Due>().map { it.of.reminder }.filterNot { it.completed }
+
+    /** Not done yet and due before today, the oldest first. */
+    val overdue: List<Reminder> get() = plan.overdue
+}
 
 object TodaySummary {
 
     suspend fun load(now: LocalDateTime = LocalDateTime.now()): TodayData {
         val app = PlanrApp.instance
-        val zone = ZoneId.systemDefault()
         val today = now.toLocalDate()
-        val next = Alarms.nextOf(app.db.alarmDao().getAll(), app.db.alarmGroupDao().getAll(), now)
-        val open = app.db.reminderDao().getAll().filter { !it.completed && it.dueAt != null }
-        fun day(r: Reminder) = ReminderTime.toLocal(r.dueAt!!, zone).toLocalDate()
-        val dueToday = open.filter { day(it) == today }.sortedBy { it.dueAt }
-        val overdue = open.filter { day(it).isBefore(today) }.sortedBy { it.dueAt }
-        val routines = app.db.routineDao().getAll()
+        val alarms = app.db.alarmDao().getAll()
+        val groups = app.db.alarmGroupDao().getAll()
+        val events = if (app.settings.current.deviceCalendar) DeviceCalendar.events(app, today, today) else emptyList()
         val active = RoutineEngine.activeIds(app)
         return TodayData(
-            nextAlarm = next,
-            dueToday = dueToday,
-            overdue = overdue,
-            pinnedNotes = app.db.noteDao().getAll().count { it.pinned && !it.archived },
-            activeRoutines = routines.filter { it.id in active }.map { it.name },
+            plan = planDay(today, now, app.db.reminderDao().getAll(), alarms, groups, events, notes = emptyList()),
+            nextAlarm = Alarms.nextOf(alarms, groups, now),
+            activeRoutines = app.db.routineDao().getAll().filter { it.id in active }.map { it.name },
         )
     }
 
     /** Plain text for notifications. */
-    fun text(d: TodayData, today: LocalDate = LocalDate.now()): String = buildList {
-        val reminders = d.dueToday.size
+    fun text(d: TodayData, now: LocalDateTime, t: TimeText): String = buildList {
+        val due = d.dueToday
         add(
-            when (reminders) {
+            when (due.size) {
                 0 -> "No reminders due today"
-                1 -> "1 reminder today: ${d.dueToday[0].title}"
-                else -> "$reminders reminders today, first: ${d.dueToday[0].title}"
+                1 -> "1 reminder today: ${due[0].title}"
+                else -> "${due.size} reminders today, first: ${due[0].title}"
             }
         )
         if (d.overdue.isNotEmpty()) add("${d.overdue.size} overdue")
-        d.nextAlarm?.let { (a, at) ->
-            val time = DateFormat.getTimeInstance(DateFormat.SHORT)
-                .format(Date(at.atZone(ZoneId.systemDefault()).toInstant().toEpochMilli()))
-            val whenText = if (at.toLocalDate() == today) "today" else if (at.toLocalDate() == today.plusDays(1)) "tomorrow" else at.toLocalDate().toString()
-            add("Next alarm $time $whenText" + if (a.label.isNotBlank()) " (${a.label})" else "")
-        }
+        d.nextAlarmText(now, t)?.let(::add)
     }.joinToString("\n")
+}
+
+/** "Next alarm tomorrow at 07:00, Gym". */
+fun TodayData.nextAlarmText(now: LocalDateTime, t: TimeText): String? = nextAlarm?.let { (alarm, at) ->
+    listOf("Next alarm " + t.at(at, false, now, inSentence = true), alarm.label).filter { it.isNotBlank() }.joinToString(", ")
 }

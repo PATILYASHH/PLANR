@@ -1,6 +1,7 @@
 package com.exosynk.planr
 
 import android.app.Application
+import android.content.res.Configuration
 import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.data.AppsRepository
 import com.exosynk.planr.reminder.Reminders
@@ -44,6 +45,12 @@ class PlanrApp : Application() {
         watchChanges()
         if (settings.current.xpencDues) com.exosynk.planr.connect.XpencDues.watch(this)
         if (com.exosynk.planr.connect.PlanrAi.isOn(this)) com.exosynk.planr.connect.PlanrAi.watch(this)
+    }
+
+    /** Light or dark, the size of text, the language: widgets are written for all of these. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        com.exosynk.planr.ui.widget.PlanrWidget.refresh(this)
     }
 
     /**

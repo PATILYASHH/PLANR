@@ -1,6 +1,8 @@
 package com.exosynk.planr.ui
 
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.semantics.SemanticsNode
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeTimeoutException
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -66,11 +68,12 @@ fun ComposeTestRule.gone(text: String): Boolean = onAllNodes(hasText(text) or ha
  * Everything a screen reader finds on what is in front, in the order that Compose gives it: what is
  * beside each other is a row and is read from left to right, and the rows from top to bottom.
  */
+@OptIn(ExperimentalComposeUiApi::class)
 fun ComposeTestRule.spoken(): List<String> {
     fun SemanticsNode.all(): List<SemanticsNode> = listOf(this) + children.flatMap { it.all() }
     class Row(var top: Float, var bottom: Float, val nodes: MutableList<SemanticsNode>)
     val rows = mutableListOf<Row>()
-    for (n in onAllNodes(isRoot()).onLast().fetchSemanticsNode().all().filter { it.spokenName().isNotEmpty() }) {
+    for (n in onAllNodes(isRoot()).onLast().fetchSemanticsNode().all().filter { it.spokenName().isNotEmpty() && SemanticsProperties.InvisibleToUser !in it.config }) {
         val top = n.positionInRoot.y
         val bottom = top + n.size.height
         val row = rows.firstOrNull { maxOf(it.top, top) < minOf(it.bottom, bottom) }

@@ -134,7 +134,7 @@
         <receiver
             android:name=".ui.widget.PlanrWidget"
             android:exported="false"
-            android:label="@string/app_name">
+            android:label="PLANR · What's next">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

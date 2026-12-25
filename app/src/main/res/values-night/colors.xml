@@ -1,4 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="planr_bg">#0E0F13</color>
+    <color name="planr_bg">#000000</color>
+    <color name="widget_card">#17171A</color>
+    <color name="widget_edge">#2F2F35</color>
+    <color name="widget_text">#F5F5F6</color>
+    <color name="widget_muted">#A3A3A9</color>
+    <color name="widget_link">#60A5FA</color>
+    <color name="widget_track">#232328</color>
+    <color name="widget_accent">#3B82F6</color>
 </resources>

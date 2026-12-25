@@ -36,3 +36,5 @@ fun Alarm.about(t: TimeText, now: LocalDateTime, group: AlarmGroup?): String {
 /** As a form saves it: turned on, with nothing skipped, and with a date only if that is still to come. */
 fun Alarm.ready(now: LocalDateTime): Alarm =
     copy(label = label.trim(), enabled = true, skippedAt = 0, date = date.takeIf { !isRepeating && AlarmTime.next(this, now) != null })
+
+internal fun minutes(n: Int): String = if (n == 1) "1 minute" else "$n minutes"
