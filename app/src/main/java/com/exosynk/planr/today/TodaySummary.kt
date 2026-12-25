@@ -6,7 +6,6 @@ import com.exosynk.planr.alarm.Alarms
 import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.reminder.ReminderTime
 import com.exosynk.planr.routine.RoutineEngine
-import com.exosynk.planr.ui.components.formatDuration
 import java.text.DateFormat
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -22,10 +21,6 @@ data class TodayData(
     val overdue: List<Reminder>,
     val pinnedNotes: Int,
     val activeRoutines: List<String>,
-    val level: Int,
-    val offGridStreak: Int,
-    val focusMinutesToday: Int,
-    val screenTimeYesterdayMs: Long,
 )
 
 object TodaySummary {
@@ -41,18 +36,12 @@ object TodaySummary {
         val overdue = open.filter { day(it).isBefore(today) }.sortedBy { it.dueAt }
         val routines = app.db.routineDao().getAll()
         val active = RoutineEngine.activeIds(app)
-        val yesterday = today.minusDays(1).toString()
-        val stats = app.progress.state.value.stats
         return TodayData(
             nextAlarm = next,
             dueToday = dueToday,
             overdue = overdue,
             pinnedNotes = app.db.noteDao().getAll().count { it.pinned && !it.archived },
             activeRoutines = routines.filter { it.id in active }.map { it.name },
-            level = stats.level,
-            offGridStreak = stats.currentStreak,
-            focusMinutesToday = app.focus.state.value.minutesToday,
-            screenTimeYesterdayMs = app.db.dailyUsageDao().since(yesterday).filter { it.day == yesterday }.sumOf { it.ms },
         )
     }
 
@@ -73,7 +62,5 @@ object TodaySummary {
             val whenText = if (at.toLocalDate() == today) "today" else if (at.toLocalDate() == today.plusDays(1)) "tomorrow" else at.toLocalDate().toString()
             add("Next alarm $time $whenText" + if (a.label.isNotBlank()) " (${a.label})" else "")
         }
-        if (d.screenTimeYesterdayMs > 0) add("Screen time yesterday ${formatDuration(d.screenTimeYesterdayMs)}")
-        add("Level ${d.level} · Off-Grid streak ${d.offGridStreak}")
     }.joinToString("\n")
 }

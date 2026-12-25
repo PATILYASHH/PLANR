@@ -86,7 +86,7 @@ class TodayWidget : AppWidgetProvider() {
     }
 }
 
-/** One-tap buttons: Reminder (smart sheet), Alarm, Note, Focus. */
+/** One-tap buttons: Reminder (smart sheet), Alarm, Note. */
 class QuickAddWidget : AppWidgetProvider() {
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) = refresh(context)
 
@@ -100,7 +100,6 @@ class QuickAddWidget : AppWidgetProvider() {
             ))
             views.setOnClickPendingIntent(R.id.qa_alarm, openApp(context, MainActivity.OPEN_NEW_ALARM, 51))
             views.setOnClickPendingIntent(R.id.qa_note, openApp(context, MainActivity.OPEN_NEW_NOTE, 52))
-            views.setOnClickPendingIntent(R.id.qa_focus, openApp(context, MainActivity.OPEN_FOCUS, 53))
             runCatching { AppWidgetManager.getInstance(context).updateAppWidget(ids, views) }
         }
     }

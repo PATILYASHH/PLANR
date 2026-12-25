@@ -7,6 +7,7 @@ import android.content.Context
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
 import com.exosynk.planr.PlanrApp
+import com.exosynk.planr.settle
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
@@ -30,6 +31,7 @@ class RoutineEngineTest {
 
     /** The routine turned Do Not Disturb on; before that it was off. */
     @Before fun aRoutineIsHoldingTheSilence() {
+        app.settle()
         shadowOf(notifications).setNotificationPolicyAccessGranted(true)
         notifications.setInterruptionFilter(INTERRUPTION_FILTER_PRIORITY)
         app.getSharedPreferences("routine_state", Context.MODE_PRIVATE)

@@ -85,7 +85,6 @@ import com.exosynk.planr.reminder.Reminders
 import com.exosynk.planr.today.TodayData
 import com.exosynk.planr.today.TodaySummary
 import com.exosynk.planr.ui.components.Gap
-import com.exosynk.planr.ui.components.formatDuration
 import com.exosynk.planr.ui.theme.Accent
 import com.exosynk.planr.ui.theme.PlanrTheme
 import com.exosynk.planr.ui.theme.Success
@@ -403,12 +402,6 @@ private fun MorningBrief(onDone: () -> Unit) {
                         }
                     }
                     Gap(4.dp)
-                }
-            }
-            BriefSection("Habits") {
-                BriefLine("Level ${d.level} · Off-Grid streak ${d.offGridStreak}")
-                if (d.screenTimeYesterdayMs > 0) {
-                    BriefLine("Screen time yesterday: ${formatDuration(d.screenTimeYesterdayMs)}")
                 }
             }
             d.nextAlarm?.let { (a, at) ->

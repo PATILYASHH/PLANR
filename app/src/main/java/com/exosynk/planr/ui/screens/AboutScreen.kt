@@ -124,7 +124,7 @@ fun AboutScreen(modifier: Modifier, onBack: () -> Unit) {
             .putExtra(Intent.EXTRA_SUBJECT, "PLANR")
             .putExtra(
                 Intent.EXTRA_TEXT,
-                "I plan my day and guard my attention with PLANR: offline, private, no ads. ${ExoSynkLinks.WEBSITE}",
+                "I plan my day with PLANR: offline, private, no ads. ${ExoSynkLinks.WEBSITE}",
             )
         runCatching { context.startActivity(Intent.createChooser(send, "Share PLANR").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
@@ -138,7 +138,7 @@ fun AboutScreen(modifier: Modifier, onBack: () -> Unit) {
             Gap(16.dp)
             Text("PLANR", fontSize = 34.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Gap(6.dp)
-            Text("Plan your day. Guard your attention.", color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Plan your day.", color = MaterialTheme.colorScheme.onSurfaceVariant)
             Gap(16.dp)
             Text(
                 "Version $versionLabel",
@@ -173,7 +173,7 @@ fun AboutScreen(modifier: Modifier, onBack: () -> Unit) {
 
         SectionCard {
             Text(
-                "An offline-first planner and focus guard. Alarms, reminders, notes, routines, habits and app shields " +
+                "An offline-first planner. Alarms, reminders, notes and routines " +
                     "live on this phone: PLANR has no internet permission, no accounts, no ads and no tracking.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

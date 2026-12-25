@@ -27,9 +27,7 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.R
-import com.exosynk.planr.data.Progression
 import com.exosynk.planr.engine.Notifier
-import com.exosynk.planr.engine.PlanrAccessibilityService
 import com.exosynk.planr.reminder.Reminders
 import com.exosynk.planr.routine.RoutineEngine
 import com.exosynk.planr.routine.RoutineEvent
@@ -218,18 +216,10 @@ class AlarmService : Service() {
      * Opens the full-screen alarm right away. The notification's full-screen intent does
      * this when the phone is locked or the screen is off; launching directly also covers
      * an unlocked phone in use, and phones where the full-screen intent is denied.
-     * Android allows the direct launch when "Display over other apps" is granted or the
-     * PLANR accessibility service is on.
+     * Android allows the direct launch when "Display over other apps" is granted.
      */
     private fun launchRingScreen() {
-        val canLaunch = Settings.canDrawOverlays(this)
-        val svc = PlanrAccessibilityService.instance
-        runCatching {
-            when {
-                canLaunch -> startActivity(AlarmRingActivity.intent(this))
-                svc != null -> svc.startActivity(AlarmRingActivity.intent(svc))
-            }
-        }
+        if (Settings.canDrawOverlays(this)) runCatching { startActivity(AlarmRingActivity.intent(this)) }
     }
 
     /** Turns the screen on for the alarm (the ring screen then keeps it on). */
@@ -278,14 +268,12 @@ class AlarmService : Service() {
         val app = PlanrApp.instance
         when (ring.kind) {
             Kind.ALARM -> {
-                val noSnooze = AlarmScheduler.snoozesUsed(this, ring.id) == 0
                 AlarmScheduler.cancelSnooze(this, ring.id)
                 AlarmScheduler.resetSnoozes(this, ring.id)
                 getSystemService(NotificationManager::class.java)?.cancel(Notifier.snoozedId(ring.id))
                 if (missed) {
                     Notifier.missedAlarm(this, ring.subtitle)
                 } else {
-                    app.progress.update { Progression.wokeUp(it, noSnooze) }
                     RoutineEngine.post(RoutineEvent.AlarmDismissed(ring.id))
                     if (ring.morningBrief) _briefFor.value = ring.id
                 }

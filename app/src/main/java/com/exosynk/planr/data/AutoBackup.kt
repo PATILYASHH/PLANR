@@ -12,8 +12,8 @@ import java.time.format.DateTimeFormatter
 /**
  * Daily backup into a folder the user picked (Storage Access Framework), named
  * like XPENC's: `DDMMYYPLANRBACKUP.json`, so CONECTR can later sync it the same
- * way. Keeps the newest [KEEP] files. Runs at most once a day, from the app and
- * the accessibility service's hourly tick; nothing leaves the phone.
+ * way. Keeps the newest [KEEP] files. Runs after changes and at least once a day, from
+ * the app and the hourly job; nothing leaves the phone.
  */
 object AutoBackup {
 

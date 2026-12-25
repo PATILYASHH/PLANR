@@ -428,7 +428,7 @@ object BackupManager {
             shields = app.db.shieldDao().getAll(),
             schedules = app.db.scheduleDao().getAll(),
             settings = app.settings.current,
-            progress = app.progress.state.value,
+            progress = ProgressState(),
             sessions = app.db.offGridDao().getAll(),
             planner = PlannerData(
                 alarmGroups = app.db.alarmGroupDao().getAll(),
@@ -450,12 +450,9 @@ object BackupManager {
     }
 
     /**
-     * Replaces rules, settings and progress with the backup's. Refused during
-     * Lockdown or Off-Grid, since a backup could loosen the rules.
+     * Replaces settings and everything planned with the backup's.
      */
     suspend fun restore(app: com.exosynk.planr.PlanrApp, json: String): BackupData {
-        if (app.settings.isLockdown()) throw BackupFormatException("Restore isn't available during Lockdown.")
-        if (app.offGrid.isLocked()) throw BackupFormatException("Restore isn't available during Off-Grid.")
         val data = Backup.decode(json)
         app.db.shieldDao().replaceAll(data.shields)
         app.db.scheduleDao().replaceAll(data.schedules)
@@ -466,7 +463,6 @@ object BackupManager {
             // Depends on what is installed on this phone, not the backup.
             xpencDues = app.settings.current.xpencDues,
         ), force = true)
-        app.progress.restore(data.progress)
         data.planner?.let { p ->
             // Cancel what's registered for the alarms/reminders being replaced, then register the new set.
             app.db.alarmDao().getAll().forEach { com.exosynk.planr.alarm.AlarmScheduler.cancelAll(app, it.id) }

@@ -20,7 +20,6 @@ import com.exosynk.planr.ui.components.Snack
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.CalendarMonth
-import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.automirrored.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.TaskAlt
 import androidx.compose.material3.Icon
@@ -39,25 +38,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.lifecycle.lifecycleScope
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.AlarmEditor
 import com.exosynk.planr.alarm.AlarmScreen
-import com.exosynk.planr.engine.OffGridManager
 import com.exosynk.planr.notes.NoteEditor
 import com.exosynk.planr.notes.NotesScreen
 import com.exosynk.planr.reminder.ReminderEditor
 import com.exosynk.planr.reminder.RemindersScreen
 import com.exosynk.planr.routine.RoutineEditor
 import com.exosynk.planr.routine.RoutinesScreen
-import com.exosynk.planr.ui.habit.HABIT_FOCUS
-import com.exosynk.planr.ui.habit.HABIT_OFFGRID
-import com.exosynk.planr.ui.habit.HabitModule
 import com.exosynk.planr.today.TodayNav
 import com.exosynk.planr.today.TodayScreen
 import com.exosynk.planr.ui.screens.AboutScreen
 import com.exosynk.planr.ui.screens.SearchScreen
-import com.exosynk.planr.ui.screens.InsightsScreen
 import com.exosynk.planr.ui.screens.SettingsScreen
 import com.exosynk.planr.ui.theme.PlanrTheme
 import com.exosynk.planr.ui.widget.PlanrWidget
@@ -65,23 +58,21 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 
 const val MODULE_TODAY = 0
-const val MODULE_HABIT = 1
-const val MODULE_ALARM = 2
-const val MODULE_REMINDERS = 3
-const val MODULE_NOTES = 4
+const val MODULE_ALARM = 1
+const val MODULE_REMINDERS = 2
+const val MODULE_NOTES = 3
 
 private data class Module(val label: String, val icon: ImageVector)
 
 private val modules = listOf(
     Module("Today", Icons.Outlined.CalendarMonth),
-    Module("Habit", Icons.Outlined.SelfImprovement),
     Module("Alarm", Icons.Outlined.Alarm),
     Module("Reminders", Icons.Outlined.TaskAlt),
     Module("Notes", Icons.AutoMirrored.Outlined.StickyNote2),
 )
 
 /**
- * One app, five modules. Editors and Settings/Insights are full-screen "pages" on
+ * One app, four modules. Editors and Settings are full-screen "pages" on
  * top of the module tabs, addressed by a short string (e.g. "alarm:12", "reminder:0:5").
  */
 class MainActivity : ComponentActivity() {
@@ -112,7 +103,6 @@ class MainActivity : ComponentActivity() {
                     return@PlanrTheme
                 }
                 var module by rememberSaveable { mutableIntStateOf(MODULE_TODAY) }
-                var habitTab by rememberSaveable { mutableIntStateOf(0) }
                 var page by rememberSaveable { mutableStateOf<String?>(null) }
 
                 // A backup from another phone, through CONECTR, when this phone has
@@ -127,10 +117,7 @@ class MainActivity : ComponentActivity() {
                         OPEN_ALARM -> module = MODULE_ALARM
                         OPEN_REMINDERS -> module = MODULE_REMINDERS
                         OPEN_NOTES -> module = MODULE_NOTES
-                        OPEN_HABIT -> module = MODULE_HABIT
                         OPEN_TODAY -> module = MODULE_TODAY
-                        OPEN_OFFGRID -> { module = MODULE_HABIT; habitTab = HABIT_OFFGRID }
-                        OPEN_FOCUS -> { module = MODULE_HABIT; habitTab = HABIT_FOCUS }
                     }
                     page = when (request) {
                         OPEN_ROUTINES -> PAGE_ROUTINES
@@ -199,7 +186,6 @@ class MainActivity : ComponentActivity() {
                             openNote = { page = "note:$it" },
                             openRoutine = { page = "routine:$it" },
                         )
-                        PAGE_INSIGHTS -> InsightsScreen(m, onBack = back)
                         "alarm" -> AlarmEditor(m, id, onDone = back)
                         "reminder" -> ReminderEditor(
                             m, id,
@@ -225,22 +211,11 @@ class MainActivity : ComponentActivity() {
                                     openAlarm = { page = "alarm:$it" },
                                     openReminder = { page = "reminder:$it" },
                                     openNote = { page = "note:$it" },
-                                    focus = { module = MODULE_HABIT; habitTab = HABIT_FOCUS },
-                                    offGrid = { module = MODULE_HABIT; habitTab = HABIT_OFFGRID },
                                     routines = { page = PAGE_ROUTINES },
-                                    habit = { module = MODULE_HABIT; habitTab = 0 },
                                     settings = { page = PAGE_SETTINGS },
                                     about = { page = PAGE_ABOUT },
                                     search = { page = PAGE_SEARCH },
                                 ),
-                            )
-                            MODULE_HABIT -> HabitModule(
-                                m,
-                                tab = habitTab,
-                                onTab = { habitTab = it },
-                                onOpenInsights = { page = PAGE_INSIGHTS },
-                                onOpenSettings = { page = PAGE_SETTINGS },
-                                onOpenAbout = { page = PAGE_ABOUT },
                             )
                             MODULE_ALARM -> AlarmScreen(m, onEdit = { page = "alarm:$it" })
                             MODULE_REMINDERS -> RemindersScreen(m, onEdit = { page = "reminder:$it" })
@@ -288,11 +263,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onResume() {
         super.onResume()
-        // Main UI must never be usable during Off-Grid.
-        lifecycleScope.launch {
-            OffGridManager.completeIfExpired()
-            if (PlanrApp.instance.offGrid.isLocked()) OffGridManager.showLock(this@MainActivity)
-        }
         PlanrWidget.refresh(this)
         PlanrApp.instance.appScope.launch { runCatching { com.exosynk.planr.data.AutoBackup.runIfDue(applicationContext) } }
         PlanrApp.instance.appScope.launch {
@@ -308,14 +278,11 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_OPEN = "open"
-        const val OPEN_HABIT = "habit"
         const val OPEN_TODAY = "today"
         const val OPEN_NEW_REMINDER = "new-reminder"
         const val OPEN_NEW_ALARM = "new-alarm"
         const val OPEN_NEW_NOTE = "new-note"
         const val OPEN_SEARCH = "search"
-        const val OPEN_OFFGRID = "offgrid"
-        const val OPEN_FOCUS = "focus"
         const val OPEN_ALARM = "alarm"
         const val OPEN_REMINDERS = "reminders"
         const val OPEN_NOTES = "notes"
@@ -323,7 +290,6 @@ class MainActivity : ComponentActivity() {
         const val OPEN_AI = "ai-suggestions"
 
         private const val PAGE_SETTINGS = "settings"
-        private const val PAGE_INSIGHTS = "insights"
         private const val PAGE_ROUTINES = "routines"
         private const val PAGE_ABOUT = "about"
         private const val PAGE_SEARCH = "search"

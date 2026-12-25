@@ -94,8 +94,9 @@ object RoutineEngine {
 
     private suspend fun end(app: PlanrApp, r: Routine) {
         val saved = prefs(app).getString(key(r.id), null) ?: return
-        prefs(app).edit(commit = true) { remove(key(r.id)) }
+        // Forgotten only once it's undone: if PLANR is stopped in between, the next check tries again.
         if (r.undoOnEnd) runCatching { JSONObject(saved) }.getOrNull()?.let { undo(app, it) }
+        prefs(app).edit(commit = true) { remove(key(r.id)) }
     }
 
     private fun prefs(app: PlanrApp) = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)

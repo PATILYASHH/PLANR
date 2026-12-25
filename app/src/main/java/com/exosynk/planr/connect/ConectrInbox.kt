@@ -167,8 +167,6 @@ object ConectrInbox {
                 null
             }
             Action.APPLY_NOW -> {
-                // Lockdown or Off-Grid: restore waits; asked again next time.
-                if (app.settings.isLockdown() || app.offGrid.isLocked()) return@withLock null
                 apply(context, pending)
                 pending
             }

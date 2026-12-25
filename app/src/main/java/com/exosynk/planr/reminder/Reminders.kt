@@ -10,7 +10,6 @@ import android.net.Uri
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.alarm.AlarmService
-import com.exosynk.planr.data.Progression
 import com.exosynk.planr.engine.Notifier
 import com.exosynk.planr.ui.widget.PlanrWidget
 import kotlinx.coroutines.launch
@@ -47,7 +46,6 @@ object Reminders {
             app.db.reminderDao().upsert(r.copy(completed = true, completedAt = now, snoozedUntil = 0))
         }
         context.getSystemService(NotificationManager::class.java)?.cancel(Notifier.reminderId(id))
-        app.progress.update { Progression.reminderCompleted(it) }
         schedule(context, id)
         PlanrWidget.refresh(context)
     }

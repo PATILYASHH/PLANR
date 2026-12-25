@@ -9,21 +9,12 @@ import android.content.Intent
 import android.widget.RemoteViews
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.R
-import com.exosynk.planr.alarm.Alarms
-import com.exosynk.planr.reminder.ReminderTime
+import com.exosynk.planr.time.TimeText
+import com.exosynk.planr.today.TodaySummary
 import com.exosynk.planr.ui.MainActivity
-import com.exosynk.planr.ui.components.formatDuration
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.time.LocalDate
-import java.time.format.DateTimeFormatter
-import java.time.format.FormatStyle
-import java.util.Date
 
-/**
- * Home-screen widget: today's screen time (or the Off-Grid end time), level,
- * streak and focus minutes. Refreshed by the service watchdog and on key events.
- */
+/** Home-screen widget: what's due today and the next alarm. */
 class PlanrWidget : AppWidgetProvider() {
 
     override fun onUpdate(context: Context, manager: AppWidgetManager, ids: IntArray) {
@@ -41,47 +32,20 @@ class PlanrWidget : AppWidgetProvider() {
                 manager.getAppWidgetIds(ComponentName(appContext, PlanrWidget::class.java))
             }.getOrNull()
             if (ids == null || ids.isEmpty()) return
-            val app = PlanrApp.instance
-            app.appScope.launch {
-                val views = build(appContext, app)
+            PlanrApp.instance.appScope.launch {
+                val views = build(appContext)
                 runCatching { manager.updateAppWidget(ids, views) }
             }
         }
 
-        private suspend fun build(context: Context, app: PlanrApp): RemoteViews {
+        private suspend fun build(context: Context): RemoteViews {
             val views = RemoteViews(context.packageName, R.layout.widget_planr)
-            val offGrid = app.offGrid.current()
-            val progress = app.progress.state.value.stats
-            val focus = app.focus.state.value
-
-            if (offGrid.active) {
-                views.setTextViewText(R.id.widget_label, "Off-Grid until")
-                views.setTextViewText(
-                    R.id.widget_value,
-                    DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(offGrid.endAt)),
-                )
-            } else {
-                views.setTextViewText(R.id.widget_label, "Screen time today")
-                val text = if (app.usage.hasPermission()) {
-                    formatDuration(app.usage.todayUsage().values.sum())
-                } else {
-                    "—"
-                }
-                views.setTextViewText(R.id.widget_value, text)
-            }
-            val next = Alarms.nextOf(app.db.alarmDao().getAll(), app.db.alarmGroupDao().getAll())
-            val due = app.db.reminderDao().getAll().count { r ->
-                !r.completed && r.dueAt != null && !ReminderTime.toLocal(r.dueAt).toLocalDate().isAfter(LocalDate.now())
-            }
+            val day = TodaySummary.load()
+            val due = day.overdue.size + day.dueToday.size
+            views.setTextViewText(R.id.widget_value, if (due > 0) "$due" else context.getString(R.string.widget_nothing_due))
             views.setTextViewText(
                 R.id.widget_footer,
-                listOfNotNull(
-                    next?.let { "⏰ " + it.second.toLocalTime().format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT)) },
-                    if (due > 0) "$due due" else null,
-                    "Lv ${progress.level}",
-                    "Streak ${progress.currentStreak}",
-                    if (focus.minutesToday > 0) "Focus ${formatDuration(focus.minutesToday * 60_000L)}" else null,
-                ).joinToString(" · "),
+                day.nextAlarm?.let { "Next alarm " + TimeText.of(context).time(it.second.toLocalTime()) } ?: "No alarms set",
             )
             val open = PendingIntent.getActivity(
                 context, 0,

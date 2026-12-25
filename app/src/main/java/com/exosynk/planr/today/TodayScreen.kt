@@ -32,14 +32,12 @@ import androidx.compose.material.icons.outlined.AutoMode
 import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Circle
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Event
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Repeat
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.TaskAlt
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -58,7 +56,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -75,7 +72,6 @@ import com.exosynk.planr.reminder.Repeat
 import com.exosynk.planr.smart.SmartAddBar
 import com.exosynk.planr.smart.SmartKind
 import com.exosynk.planr.ui.components.Gap
-import com.exosynk.planr.ui.components.formatDuration
 import com.exosynk.planr.ui.theme.Accent
 import com.exosynk.planr.ui.theme.AccentSoft
 import com.exosynk.planr.ui.theme.Success
@@ -105,10 +101,7 @@ class TodayNav(
     val openAlarm: (Long) -> Unit,
     val openReminder: (Long) -> Unit,
     val openNote: (Long) -> Unit,
-    val focus: () -> Unit,
-    val offGrid: () -> Unit,
     val routines: () -> Unit,
-    val habit: () -> Unit,
     val settings: () -> Unit,
     val about: () -> Unit,
     val search: () -> Unit,
@@ -126,7 +119,6 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
     val groups by app.db.alarmGroupDao().observeAll().collectAsState(initial = emptyList())
     val reminders by app.db.reminderDao().observeAll().collectAsState(initial = emptyList())
     val notes by app.db.noteDao().observeAll().collectAsState(initial = emptyList())
-    val progress by app.progress.state.collectAsState()
 
     var now by remember { mutableStateOf(LocalDateTime.now()) }
     LaunchedEffect(Unit) { while (true) { delay(30_000); now = LocalDateTime.now() } }
@@ -168,9 +160,6 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
     val overdue = reminders.filter { r ->
         !r.completed && r.dueAt != null && r.dueAt < System.currentTimeMillis() &&
             com.exosynk.planr.reminder.ReminderTime.toLocal(r.dueAt).toLocalDate().isBefore(today)
-    }
-    val screenMs by produceState(0L, now) {
-        value = withContext(Dispatchers.IO) { app.usage.todayUsage().values.sum() }
     }
 
     LazyColumn(modifier.fillMaxSize(), contentPadding = PaddingValues(20.dp, 16.dp, 20.dp, 32.dp)) {
@@ -402,33 +391,13 @@ fun TodayScreen(modifier: Modifier, nav: TodayNav) {
                 Triple(Icons.Outlined.Alarm, "Alarm", nav.newAlarm),
                 Triple(Icons.Outlined.TaskAlt, "Reminder", nav.newReminder),
                 Triple(Icons.AutoMirrored.Outlined.StickyNote2, "Note", nav.newNote),
-                Triple(Icons.Outlined.Timer, "Focus", nav.focus),
-                Triple(Icons.Outlined.DarkMode, "Off-Grid", nav.offGrid),
                 Triple(Icons.Outlined.AutoMode, "Routines", nav.routines),
             )
-            actions.chunked(3).forEach { row ->
+            actions.chunked(2).forEach { row ->
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     row.forEach { (icon, label, go) -> QuickAction(icon, label, Modifier.weight(1f), go) }
                 }
                 Gap(10.dp)
-            }
-            Gap(10.dp)
-
-            // Habit glance
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-                    .background(Brush.horizontalGradient(listOf(AccentSoft, MaterialTheme.colorScheme.surfaceContainer)))
-                    .clickable(onClick = nav.habit).padding(20.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("Screen time today", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text(formatDuration(screenMs), style = MaterialTheme.typography.headlineMedium)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Level ${progress.stats.level}", style = MaterialTheme.typography.titleMedium)
-                    Text("Streak ${progress.stats.currentStreak}", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
             }
         }
     }

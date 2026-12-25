@@ -106,7 +106,7 @@ fun NotesScreen(modifier: Modifier, onOpen: (Long) -> Unit) {
                                 archived -> "No archived notes"
                                 else -> "No notes yet"
                             },
-                            if (query.isBlank() && !archived) "Tip: during Off-Grid you can jot thoughts from the lock screen." else "",
+                            "",
                         )
                     }
                 }

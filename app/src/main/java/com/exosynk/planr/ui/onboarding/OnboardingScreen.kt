@@ -33,9 +33,7 @@ import androidx.compose.material.icons.outlined.AutoMode
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.RadioButtonUnchecked
-import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.TaskAlt
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -47,7 +45,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -66,7 +63,6 @@ import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.data.ThemeMode
 import com.exosynk.planr.engine.Notifier
-import com.exosynk.planr.engine.PlanrAccessibilityService
 import com.exosynk.planr.smart.Contacts
 import com.exosynk.planr.smart.SmartAddBar
 import com.exosynk.planr.today.DeviceCalendar
@@ -145,7 +141,7 @@ private fun WelcomeStep() {
         Gap(16.dp)
         Text("Welcome to PLANR", style = MaterialTheme.typography.headlineMedium, textAlign = TextAlign.Center)
         Text(
-            "Plan your day. Guard your attention.\nEverything stays on this phone, with no internet at all.",
+            "Plan your day.\nEverything stays on this phone, with no internet at all.",
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
@@ -155,7 +151,6 @@ private fun WelcomeStep() {
     Feature(Icons.Outlined.Alarm, "Alarm", "Groups, snooze rules, math-to-dismiss and a morning brief")
     Feature(Icons.Outlined.TaskAlt, "Reminders", "Type “call Parth at 9 am” and PLANR sets it up")
     Feature(Icons.AutoMirrored.Outlined.StickyNote2, "Notes", "Notes and checklists, linked to reminders")
-    Feature(Icons.Outlined.SelfImprovement, "Habit", "Mindful pauses, Focus and Off-Grid Mode")
     Feature(Icons.Outlined.AutoMode, "Routines", "If this, then that, and undo when it ends")
 }
 
@@ -213,7 +208,6 @@ private fun PermissionsStep() {
     val app = PlanrApp.instance
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
-    var disclosure by remember { mutableStateOf(false) }
     val runtime = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     val calendar = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) app.settings.update(app.settings.current.copy(deviceCalendar = true), force = true)
@@ -238,12 +232,6 @@ private fun PermissionsStep() {
                     open(Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg))
                 })
             }
-            add(Perm("Accessibility service", "Shields, Focus and Off-Grid Mode (sees only which app is open)", PlanrAccessibilityService.isEnabled(context), false) {
-                disclosure = true
-            })
-            add(Perm("Usage access", "Screen time and daily limits", app.usage.hasPermission(), false) {
-                open(Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS).setData(pkg))
-            })
             add(Perm("Contacts", "Turn “call Parth” into a one-tap Call button", Contacts.hasPermission(context), true) {
                 runtime.launch(Manifest.permission.READ_CONTACTS)
             })
@@ -254,7 +242,7 @@ private fun PermissionsStep() {
     }
     Text("Allow what you want to use", style = MaterialTheme.typography.headlineMedium)
     Text(
-        "Each one has a reason. Optional ones can wait. You can find them all later in Habit → Home and Alarm → Alarm setup.",
+        "Each one has a reason. Optional ones can wait. You can find them all later in Settings and Alarm → Alarm setup.",
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
     Gap(12.dp)
@@ -272,27 +260,6 @@ private fun PermissionsStep() {
             }
             if (!p.ok) FilledTonalButton(onClick = p.ask) { Text("Allow") }
         }
-    }
-    if (disclosure) {
-        // Prominent disclosure, required by Google Play before opening accessibility settings.
-        AlertDialog(
-            onDismissRequest = { disclosure = false },
-            title = { Text("Accessibility permission") },
-            text = {
-                Text(
-                    "PLANR uses the Accessibility API only to detect which app is in front, so it can show mindful " +
-                        "pauses, enforce your schedules and keep Off-Grid Mode locked.\n\nPLANR does not read your screen " +
-                        "content or what you type, and it has no internet access. Nothing leaves your phone."
-                )
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    disclosure = false
-                    open(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-                }) { Text("Agree & open settings") }
-            },
-            dismissButton = { TextButton(onClick = { disclosure = false }) { Text("Not now") } },
-        )
     }
 }
 

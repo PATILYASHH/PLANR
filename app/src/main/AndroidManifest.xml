@@ -1,13 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"
-        tools:ignore="ProtectedPermissions" />
+    <!-- After a restart: set alarms, reminders and routines again -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
-    <!-- Wind Down / Eye Care reminders and achievements (local only) -->
+    <!-- Reminders, alarms and routine messages (local only) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Wind Down: optional Do-Not-Disturb, only after the user grants access -->
+    <!-- Routines: Do Not Disturb, only after the user grants access -->
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
 
     <!-- Alarm clock & reminders: exact alarms, ringing over the lock screen -->
@@ -26,8 +24,6 @@
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
     <!-- Smart reminders: match "call Parth" to a contact (read on-device only) -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
-    <!-- Off-Grid: bring the full-screen call screen forward when a call rings (optional) -->
-    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
     <!-- Today: show the phone's calendar events (optional, read-only, on-device) -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Routines: media volume -->
@@ -40,17 +36,7 @@
             <category android:name="android.intent.category.LAUNCHER" />
         </intent>
         <intent>
-            <action android:name="android.intent.action.MAIN" />
-            <category android:name="android.intent.category.HOME" />
-        </intent>
-        <intent>
             <action android:name="android.intent.action.DIAL" />
-        </intent>
-        <intent>
-            <action android:name="android.media.action.STILL_IMAGE_CAMERA" />
-        </intent>
-        <intent>
-            <action android:name="android.view.InputMethod" />
         </intent>
         <!-- CONECTR: passes XPENC's dues to PLANR, app to app on the phone -->
         <package android:name="com.yash.xpenc.conectr" />
@@ -79,61 +65,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Off-Grid lock screen: own task, hidden from recents -->
-        <activity
-            android:name=".ui.lock.LockActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:showWhenLocked="true"
-            android:taskAffinity="${applicationId}.lock"
-            android:theme="@style/Theme.Planr.Lock" />
-
-        <!-- Shield / schedule interception screen -->
-        <activity
-            android:name=".ui.intercept.InterceptActivity"
-            android:excludeFromRecents="true"
-            android:exported="false"
-            android:launchMode="singleTask"
-            android:taskAffinity="${applicationId}.intercept"
-            android:theme="@style/Theme.Planr.Lock" />
-
-        <service
-            android:name=".engine.PlanrAccessibilityService"
-            android:exported="false"
-            android:label="@string/app_name"
-            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
-            <intent-filter>
-                <action android:name="android.accessibilityservice.AccessibilityService" />
-            </intent-filter>
-            <meta-data
-                android:name="android.accessibilityservice"
-                android:resource="@xml/accessibility_service_config" />
-        </service>
-
-        <receiver
-            android:name=".admin.PlanrDeviceAdmin"
-            android:exported="true"
-            android:permission="android.permission.BIND_DEVICE_ADMIN">
-            <meta-data
-                android:name="android.app.device_admin"
-                android:resource="@xml/device_admin" />
-            <intent-filter>
-                <action android:name="android.app.action.DEVICE_ADMIN_ENABLED" />
-            </intent-filter>
-        </receiver>
-
-        <!-- Quick Settings tiles -->
-        <service
-            android:name=".engine.FocusTileService"
-            android:exported="true"
-            android:icon="@drawable/ic_tile_focus"
-            android:label="Focus"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
+        <!-- Quick Settings tile -->
         <service
             android:name=".engine.QuickAddTileService"
             android:exported="true"
@@ -144,16 +76,12 @@
                 <action android:name="android.service.quicksettings.action.QS_TILE" />
             </intent-filter>
         </service>
+
+        <!-- Backup, XPENC dues, widgets and routine windows, about once an hour -->
         <service
-            android:name=".engine.OffGridTileService"
-            android:exported="true"
-            android:icon="@drawable/ic_tile_offgrid"
-            android:label="Off-Grid"
-            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
-            <intent-filter>
-                <action android:name="android.service.quicksettings.action.QS_TILE" />
-            </intent-filter>
-        </service>
+            android:name=".engine.HourlyJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
 
         <!-- Share → PLANR, and "PLANR" in the text-selection menu -->
         <activity

@@ -10,5 +10,4 @@
     <TextView android:id="@+id/qa_reminder" style="@style/WidgetButton" android:text="@string/widget_qa_reminder" />
     <TextView android:id="@+id/qa_alarm" style="@style/WidgetButton" android:text="@string/widget_qa_alarm" />
     <TextView android:id="@+id/qa_note" style="@style/WidgetButton" android:text="@string/widget_qa_note" />
-    <TextView android:id="@+id/qa_focus" style="@style/WidgetButton" android:text="@string/widget_qa_focus" />
 </LinearLayout>

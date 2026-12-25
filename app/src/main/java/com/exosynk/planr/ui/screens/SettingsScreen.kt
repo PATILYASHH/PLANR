@@ -1,8 +1,6 @@
 package com.exosynk.planr.ui.screens
 
 import android.Manifest
-import android.app.NotificationManager
-import android.app.TimePickerDialog
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
@@ -28,14 +26,10 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Backup
-import androidx.compose.material.icons.outlined.Bedtime
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
-import androidx.compose.material.icons.outlined.SelfImprovement
 import androidx.compose.material.icons.outlined.SyncAlt
-import androidx.compose.material.icons.outlined.Timer
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
@@ -65,23 +59,16 @@ import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.data.BackupManager
 import com.exosynk.planr.data.PlanrSettings
 import com.exosynk.planr.engine.Notifier
-import com.exosynk.planr.ui.components.AppIcon
-import com.exosynk.planr.ui.components.AppPickerSheet
 import com.exosynk.planr.ui.components.Gap
-import com.exosynk.planr.ui.components.LockdownBanner
 import com.exosynk.planr.ui.components.PageHeader
 import com.exosynk.planr.ui.components.SettingsGroup
 import com.exosynk.planr.ui.components.SettingsTile
 import com.exosynk.planr.ui.components.TileDivider
 import com.exosynk.planr.ui.components.SectionCard
-import com.exosynk.planr.ui.components.formatClock
-import com.exosynk.planr.ui.components.rememberLockdown
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.time.LocalDate
-
-private val dayLetters = listOf("M", "T", "W", "T", "F", "S", "S")
 
 @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
@@ -109,27 +96,12 @@ fun SettingsScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val s by app.settings.state.collectAsState()
-    val lockdown = rememberLockdown()
 
     var tick by remember { mutableIntStateOf(0) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { tick++ }
     val notificationsOn = remember(tick) { Notifier.canPost(context) }
-    val dndAccess = remember(tick) {
-        context.getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true
-    }
 
-    var pickingWhitelist by remember { mutableStateOf(false) }
     var confirmRestore by remember { mutableStateOf<String?>(null) }
-
-    fun change(transform: (PlanrSettings) -> PlanrSettings) {
-        if (!app.settings.edit(transform)) {
-            Toast.makeText(context, "Lockdown is on: settings can only get stricter.", Toast.LENGTH_SHORT).show()
-        }
-    }
-
-    fun pickTime(current: Int, set: (Int) -> Unit) {
-        TimePickerDialog(context, { _, h, m -> set(h * 60 + m) }, current / 60, current % 60, false).show()
-    }
 
     val notifLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { tick++ }
     val calendarLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -192,10 +164,6 @@ fun SettingsScreen(
         modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = 20.dp),
     ) {
         PageHeader(page?.title ?: "Settings", onBack = back)
-        if (lockdown && page != SettingsPage.CONNECTED && page != SettingsPage.APPEARANCE) {
-            LockdownBanner("Settings can only be made stricter")
-            Gap(16.dp)
-        }
 
         when (page) {
         null -> SettingsHub(s, notificationsOn, open = { pageName = it.name }, onOpenAbout = onOpenAbout)
@@ -227,7 +195,7 @@ fun SettingsScreen(
         SettingsPage.NOTIFICATIONS -> SectionCard {
                 Text(if (notificationsOn) "Notifications are on" else "Notifications are off", style = MaterialTheme.typography.titleLarge)
                 Text(
-                    "PLANR uses them for reminders, Wind Down, Eye Care and achievements. Alarms ring either way.",
+                    "PLANR uses them for reminders and routine messages. Alarms ring either way.",
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Gap(8.dp)
@@ -246,156 +214,10 @@ fun SettingsScreen(
                 }
         }
 
-        SettingsPage.GATEWAY -> SectionCard {
-            ToggleRow(
-                "Mindful Gateway",
-                "A short pause before every app you open, not just shielded ones.",
-                s.gatewayEnabled,
-            ) { on -> change { it.copy(gatewayEnabled = on) } }
-            if (s.gatewayEnabled) {
-                Gap(8.dp)
-                ChipChoice("Pause", listOf(3, 5, 10, 15), s.gatewayPauseSeconds, { "${it}s" }) { v ->
-                    change { it.copy(gatewayPauseSeconds = v) }
-                }
-                ChipChoice("Then open for", listOf(5, 10, 20, 30), s.gatewayPassMinutes, { "${it}m" }) { v ->
-                    change { it.copy(gatewayPassMinutes = v) }
-                }
-                Text(
-                    "Shielded apps keep their own settings. Settings, camera, calls and keyboards are never paused.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-                Gap(8.dp)
-                if (s.gatewayWhitelist.isNotEmpty()) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        s.gatewayWhitelist.sorted().forEach { AppIcon(it, 32.dp) }
-                    }
-                    Gap(8.dp)
-                }
-                OutlinedButton(onClick = { pickingWhitelist = true }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Apps that skip the pause (${s.gatewayWhitelist.size})")
-                }
-            }
-        }
-
-        SettingsPage.PASSES -> SectionCard {
-            Text(
-                "Open an app that's over its limit or blocked by a schedule, a few times a day. Never works during Off-Grid.",
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            Gap(8.dp)
-            ChipChoice("Per day", (0..PlanrSettings.MAX_EMERGENCY_QUOTA).toList(), s.emergencyQuota, {
-                if (it == 0) "Off" else "$it"
-            }) { v -> change { it.copy(emergencyQuota = v) } }
-            if (s.emergencyQuota > 0) {
-                ChipChoice("Each lasts", listOf(3, 5, 10), s.emergencyMinutes, { "${it}m" }) { v ->
-                    change { it.copy(emergencyMinutes = v) }
-                }
-            }
-        }
-
-        SettingsPage.LOCKDOWN -> SectionCard {
-            ToggleRow(
-                "Lockdown",
-                "During these hours, rules can only get stricter: no pausing shields, deleting schedules or stopping focus.",
-                s.lockdownEnabled,
-                enabled = !lockdown,
-            ) { on -> change { it.copy(lockdownEnabled = on) } }
-            if (s.lockdownEnabled) {
-                Gap(8.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(enabled = !lockdown, onClick = {
-                        pickTime(s.lockdownStart) { v ->
-                            if (v == s.lockdownEnd) sameTimeToast(context) else change { it.copy(lockdownStart = v) }
-                        }
-                    }) { Text("From ${formatClock(s.lockdownStart)}") }
-                    OutlinedButton(enabled = !lockdown, onClick = {
-                        pickTime(s.lockdownEnd) { v ->
-                            if (v == s.lockdownStart) sameTimeToast(context) else change { it.copy(lockdownEnd = v) }
-                        }
-                    }) { Text("To ${formatClock(s.lockdownEnd)}") }
-                }
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    dayLetters.forEachIndexed { i, label ->
-                        val bit = 1 shl i
-                        FilterChip(
-                            selected = s.lockdownDays and bit != 0,
-                            enabled = !lockdown,
-                            onClick = {
-                                val next = s.lockdownDays xor bit
-                                if (next != 0) change { it.copy(lockdownDays = next) }
-                            },
-                            label = { Text(label) },
-                        )
-                    }
-                }
-                ToggleRow(
-                    "Also block Android Settings",
-                    "Stops PLANR from being switched off in Settings during Lockdown. Quick settings still work.",
-                    s.lockdownBlocksSettings,
-                ) { on -> change { it.copy(lockdownBlocksSettings = on) } }
-            }
-        }
-
-        SettingsPage.WIND_DOWN -> Column {
-        SectionCard {
-            ToggleRow(
-                "Wind Down",
-                "A bedtime reminder, and optional Do Not Disturb until morning.",
-                s.windDownEnabled,
-            ) { on -> change { it.copy(windDownEnabled = on) } }
-            if (s.windDownEnabled) {
-                Gap(8.dp)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(onClick = {
-                        pickTime(s.windDownStart) { v ->
-                            if (v == s.windDownEnd) sameTimeToast(context) else change { it.copy(windDownStart = v) }
-                        }
-                    }) { Text("Bedtime ${formatClock(s.windDownStart)}") }
-                    OutlinedButton(onClick = {
-                        pickTime(s.windDownEnd) { v ->
-                            if (v == s.windDownStart) sameTimeToast(context) else change { it.copy(windDownEnd = v) }
-                        }
-                    }) { Text("Wake ${formatClock(s.windDownEnd)}") }
-                }
-                ToggleRow(
-                    "Do Not Disturb",
-                    if (dndAccess) "Turns on at bedtime and off at wake time."
-                    else "Needs Do Not Disturb access.",
-                    s.windDownDnd,
-                ) { on -> change { it.copy(windDownDnd = on) } }
-                if (s.windDownDnd && !dndAccess) {
-                    FilledTonalButton(onClick = {
-                        context.startActivity(
-                            Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS)
-                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                        )
-                    }) { Text("Grant access") }
-                }
-            }
-        }
-        Gap(16.dp)
-
-        // Eye Care
-        SectionCard {
-            ToggleRow(
-                "Eye Care 20-20-20",
-                "Every 20 minutes of screen time, look at something 20 feet away for 20 seconds.",
-                s.eyeCareEnabled,
-            ) { on -> change { it.copy(eyeCareEnabled = on) } }
-        }
-        Gap(8.dp)
-        Text(
-            "Reminders run inside the PLANR accessibility service, so it needs to be on.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        }
-
         SettingsPage.BACKUP -> SectionCard {
             Text("Backup & restore", style = MaterialTheme.typography.titleLarge)
             Text(
-                "Save alarms, reminders, notes, routines, shields, schedules, settings, XP and Off-Grid history to a file you control. Nothing is uploaded.",
+                "Save alarms, reminders, notes, routines and settings to a file you control. Nothing is uploaded.",
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Gap(12.dp)
@@ -404,7 +226,6 @@ fun SettingsScreen(
                     Text("Export")
                 }
                 OutlinedButton(
-                    enabled = !lockdown,
                     onClick = { importLauncher.launch(arrayOf("application/json", "text/plain", "*/*")) },
                 ) { Text("Restore") }
             }
@@ -447,25 +268,12 @@ fun SettingsScreen(
         Gap(32.dp)
     }
 
-    if (pickingWhitelist) {
-        AppPickerSheet(
-            title = "Skip the Gateway pause",
-            initiallySelected = s.gatewayWhitelist,
-            exclude = app.apps.alwaysAllowed(),
-            onDismiss = { pickingWhitelist = false },
-            onConfirm = { chosen ->
-                pickingWhitelist = false
-                change { it.copy(gatewayWhitelist = chosen) }
-            },
-        )
-    }
-
     confirmRestore?.let { json ->
         AlertDialog(
             onDismissRequest = { confirmRestore = null },
             title = { Text("Restore this backup?") },
             text = {
-                Text("Everything in PLANR (alarms, reminders, notes, routines, shields, schedules, settings, XP and Off-Grid history) will be replaced by the backup.")
+                Text("Everything in PLANR (alarms, reminders, notes, routines and settings) will be replaced by the backup.")
             },
             confirmButton = {
                 TextButton(onClick = {
@@ -473,7 +281,7 @@ fun SettingsScreen(
                     scope.launch {
                         val result = withContext(Dispatchers.IO) { runCatching { BackupManager.restore(app, json) } }
                         val msg = result.fold(
-                            onSuccess = { "Restored ${it.shields.size} shields and ${it.schedules.size} schedules" },
+                            onSuccess = { "Backup restored" },
                             onFailure = { it.message ?: "Restore failed" },
                         )
                         Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
@@ -499,9 +307,6 @@ private fun readBounded(input: java.io.InputStream): String {
     }
     return out.toString(Charsets.UTF_8.name())
 }
-
-private fun sameTimeToast(context: android.content.Context) =
-    Toast.makeText(context, "Start and end can't be the same time", Toast.LENGTH_SHORT).show()
 
 @Composable
 private fun ToggleRow(
@@ -541,10 +346,6 @@ private fun ChipChoice(
 private enum class SettingsPage(val title: String) {
     APPEARANCE("Appearance"),
     NOTIFICATIONS("Notifications"),
-    GATEWAY("Mindful Gateway"),
-    PASSES("Emergency passes"),
-    LOCKDOWN("Lockdown"),
-    WIND_DOWN("Wind Down & Eye Care"),
     BACKUP("Backup & sync"),
     CONNECTED("Connected apps"),
 }
@@ -558,7 +359,6 @@ private fun SettingsHub(
     onOpenAbout: () -> Unit,
 ) {
     val context = LocalContext.current
-    fun onOff(on: Boolean, detail: String) = if (on) "On · $detail" else "Off"
 
     SettingsGroup {
         SettingsTile(
@@ -574,33 +374,6 @@ private fun SettingsHub(
             Icons.Outlined.Notifications, "Notifications",
             if (notificationsOn) "Allowed" else "Off · reminders can't alert you",
         ) { open(SettingsPage.NOTIFICATIONS) }
-    }
-
-    SettingsGroup("Focus & limits") {
-        SettingsTile(
-            Icons.Outlined.SelfImprovement, "Mindful Gateway",
-            onOff(s.gatewayEnabled, "${s.gatewayPauseSeconds}s pause before every app"),
-        ) { open(SettingsPage.GATEWAY) }
-        TileDivider()
-        SettingsTile(
-            Icons.Outlined.Timer, "Emergency passes",
-            if (s.emergencyQuota == 0) "Off" else "${s.emergencyQuota} a day · ${s.emergencyMinutes} min each",
-        ) { open(SettingsPage.PASSES) }
-        TileDivider()
-        SettingsTile(
-            Icons.Outlined.Lock, "Lockdown",
-            onOff(s.lockdownEnabled, "${formatClock(s.lockdownStart)}–${formatClock(s.lockdownEnd)}"),
-        ) { open(SettingsPage.LOCKDOWN) }
-    }
-
-    SettingsGroup("Wellbeing") {
-        SettingsTile(
-            Icons.Outlined.Bedtime, "Wind Down & Eye Care",
-            buildList {
-                if (s.windDownEnabled) add("Bedtime ${formatClock(s.windDownStart)}")
-                if (s.eyeCareEnabled) add("Eye Care on")
-            }.joinToString(" · ").ifEmpty { "Bedtime reminder, Do Not Disturb, 20-20-20" },
-        ) { open(SettingsPage.WIND_DOWN) }
     }
 
     SettingsGroup("Data & sync") {
@@ -822,7 +595,7 @@ private data class LabsApp(val name: String, val blurb: String, val tag: String)
 private fun MoreFromUs() {
     val context = LocalContext.current
     val apps = listOf(
-        LabsApp("PLANR", "Plan your day, guard your attention", "You're here"),
+        LabsApp("PLANR", "Plan your day", "You're here"),
         LabsApp("XPENC", "Money, tracked honestly", "Android"),
         LabsApp("CONECTR", "Backup & sync for your apps", "Android"),
         LabsApp("FITNS", "Offline fitness tracker", "Soon"),

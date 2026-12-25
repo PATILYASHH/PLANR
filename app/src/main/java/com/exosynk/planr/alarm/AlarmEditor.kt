@@ -233,7 +233,7 @@ fun AlarmEditor(modifier: Modifier, alarmId: Long, onDone: () -> Unit) {
             Gap(4.dp)
             SwitchRow(
                 "Morning brief",
-                "After dismissing: today's reminders, habit streak, next alarm and running routines",
+                "After dismissing: today's reminders, next alarm and running routines",
                 a.morningBrief,
             ) { a = a.copy(morningBrief = it) }
         }

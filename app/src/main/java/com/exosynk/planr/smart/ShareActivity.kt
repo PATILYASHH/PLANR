@@ -24,7 +24,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
-import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.ui.MainActivity
 import com.exosynk.planr.ui.components.Gap
 import com.exosynk.planr.ui.theme.PlanrTheme
@@ -39,11 +38,6 @@ class ShareActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        // Off-Grid: the main app stays locked, so don't offer a way around it.
-        if (PlanrApp.instance.offGrid.isLocked()) {
-            finish()
-            return
-        }
         val shared = sharedText(intent)
         setContent {
             PlanrTheme {

@@ -8,14 +8,13 @@ import com.exosynk.planr.PlanrApp
 import kotlinx.coroutines.launch
 
 /**
- * After a reboot, an app update, or a clock/time-zone change: close Off-Grid sessions
- * that expired, and re-register every alarm, reminder and routine timer (AlarmManager
- * forgets them on reboot, and wall-clock times move with the time zone).
+ * After a reboot, an app update, or a clock/time-zone change: re-register every alarm,
+ * reminder and routine timer (AlarmManager forgets them on reboot, and wall-clock times
+ * move with the time zone).
  */
 class BootReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in HANDLED) return
-        OffGridManager.completeIfExpired()
         val pending = goAsync()
         PlanrApp.instance.appScope.launch {
             try {
