@@ -71,6 +71,8 @@ class SettingsPagesTest {
 
     @After fun leave() {
         FakeConectr.remove(app)
+        // Which data to keep is asked until it is answered, in the next test too.
+        runBlocking { AutoBackup.keepMine(app) }
         forgetMessages()
     }
 
@@ -406,6 +408,8 @@ class SettingsPagesTest {
             phone.waitTillShown("Buy a cake")
             press("Accept: Buy a cake")
             phone.waitTill { !phone.gone("No suggestions are waiting") }
+            // The sheet goes by itself after the last one, a moment later.
+            phone.waitTill { phone.gone("AI suggestions") }
             assertEquals(listOf("Buy a cake"), runBlocking { app.db.reminderDao().getAll() }.filter { !it.fromXpenc }.map { it.title })
             press("Share with AI through CONECTR")
             phone.waitTill { !PlanrAi.isOn(app) }
