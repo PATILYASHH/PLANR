@@ -36,6 +36,7 @@ import com.exosynk.planr.ui.assertAccessible
 import com.exosynk.planr.ui.forEachLook
 import com.exosynk.planr.ui.shot
 import com.exosynk.planr.ui.show
+import com.exosynk.planr.ui.spokenName
 import com.exosynk.planr.ui.theme.ClassicLight
 import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.Hue
@@ -48,6 +49,20 @@ import org.robolectric.RobolectricTestRunner
 /** The parts every screen is made of. */
 @RunWith(RobolectricTestRunner::class)
 class PartsTest {
+
+    @Test fun aSpokenNameTakesThePlaceOfTheWords() = phone.show(
+        ClassicLight, content = {
+            Column {
+                PlanrButton("Do today", {}, name = "Do today: Post")
+                ButtonPair("Reject", {}, "Accept", {}, about = "Post")
+                PlanrChip("Mon", {}, selected = true, role = Role.Checkbox, name = "Monday")
+            }
+        },
+    ) {
+        val controls = phone.onAllNodes(hasClickAction()).fetchSemanticsNodes().map { it.spokenName() }
+        // Not "Do today: Post, Do today".
+        assertEquals(listOf("Do today: Post", "Reject: Post", "Accept: Post", "Monday"), controls)
+    }
 
     @get:Rule val phone = createEmptyComposeRule()
 

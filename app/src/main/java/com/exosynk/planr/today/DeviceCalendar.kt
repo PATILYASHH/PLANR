@@ -24,14 +24,11 @@ data class CalendarEvent(
     val calendar: String,
     val location: String?,
 ) {
-    /** Days the event covers (multi-day events appear on each). */
-    fun days(): List<LocalDate> {
-        val last = if (allDay) end.toLocalDate().minusDays(1) else end.minusNanos(1).toLocalDate()
-        val out = mutableListOf<LocalDate>()
-        var d = begin.toLocalDate()
-        while (!d.isAfter(maxOf(last, begin.toLocalDate())) && out.size < 62) { out += d; d = d.plusDays(1) }
-        return out
-    }
+    /** Its last day. All-day events end at midnight after it, in UTC as the calendar stores them. */
+    val lastDay: LocalDate
+        get() = maxOf(if (allDay) end.toLocalDate().minusDays(1) else end.minusNanos(1).toLocalDate(), begin.toLocalDate())
+
+    fun isOn(date: LocalDate): Boolean = date in begin.toLocalDate()..lastDay
 }
 
 /**
@@ -86,13 +83,7 @@ object DeviceCalendar {
                 }
             }
         }
-        return out.filter { ev -> ev.days().any { !it.isBefore(from) && !it.isAfter(to) } }
-    }
-
-    fun byDay(events: List<CalendarEvent>): Map<LocalDate, List<CalendarEvent>> {
-        val out = HashMap<LocalDate, MutableList<CalendarEvent>>()
-        events.forEach { ev -> ev.days().forEach { out.getOrPut(it) { mutableListOf() } += ev } }
-        return out.mapValues { (_, l) -> l.sortedWith(compareBy({ !it.allDay }, { it.begin })) }
+        return out.filter { !it.begin.toLocalDate().isAfter(to) && !it.lastDay.isBefore(from) }
     }
 
     fun openIntent(eventId: Long): Intent =

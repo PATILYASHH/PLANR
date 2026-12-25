@@ -24,6 +24,9 @@ data class PlanrSettings(
     /** Show the phone's calendar events on Today (needs READ_CALENDAR). */
     val deviceCalendar: Boolean = false,
 
+    /** Today's offer to show them was answered, so it isn't made again. */
+    val calendarAsked: Boolean = false,
+
     /** Daily auto-backup to a folder the user picked (SAF tree URI; null = off). */
     val autoBackupFolder: String? = null,
 
@@ -50,6 +53,7 @@ class SettingsStore(context: Context) {
         putString("theme", s.themeMode.name)
         putString("backupFolder", s.autoBackupFolder)
         putBoolean("deviceCal", s.deviceCalendar)
+        putBoolean("calendarAsked", s.calendarAsked)
         // Not "xpencDues": that was saved off on every install before the default turned on.
         putBoolean("xpencDuesOn", s.xpencDues)
     }
@@ -60,6 +64,7 @@ class SettingsStore(context: Context) {
             themeStyle = ThemeStyle.entries.firstOrNull { it.name == prefs.getString("style", null) } ?: d.themeStyle,
             themeMode = ThemeMode.entries.firstOrNull { it.name == prefs.getString("theme", null) } ?: d.themeMode,
             deviceCalendar = prefs.getBoolean("deviceCal", d.deviceCalendar),
+            calendarAsked = prefs.getBoolean("calendarAsked", d.calendarAsked),
             autoBackupFolder = prefs.getString("backupFolder", null),
             xpencDues = prefs.getBoolean("xpencDuesOn", d.xpencDues),
         )

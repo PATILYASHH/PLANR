@@ -43,6 +43,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -155,6 +156,7 @@ fun Tick(done: Boolean, title: String, modifier: Modifier = Modifier, enabled: B
 
 enum class ButtonKind { FILL, TONAL, TEXT, DANGER }
 
+/** @param name for a screen reader, where the words alone don't say what it is about. It has to begin with them. */
 @Composable
 fun PlanrButton(
     text: String,
@@ -164,6 +166,7 @@ fun PlanrButton(
     icon: Glyph? = null,
     wide: Boolean = false,
     enabled: Boolean = true,
+    name: String? = null,
 ) {
     val look = PlanrTheme.look
     val shape = RoundedCornerShape(look.shape.button)
@@ -188,24 +191,33 @@ fun PlanrButton(
         Row(
             modifier.then(if (wide) Modifier.fillMaxWidth() else Modifier).fade(enabled).clip(shape).background(fill)
                 .then(if (outline != null) Modifier.border(maxOf(look.shape.edge, 1.4.dp), outline, shape) else Modifier)
-                .clickable(enabled, role = Role.Button, onClick = onClick)
+                .clickable(enabled, role = Role.Button, onClick = onClick).named(name)
                 .heightIn(min = if (wide) 54.dp else 48.dp).widthIn(min = 48.dp)
                 .padding(horizontal = if (kind == ButtonKind.TEXT) 12.dp else 18.dp, vertical = 8.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) Pic(icon, size = 20.dp, tint = ink)
-            Text(text, style = look.type.button, color = ink, textAlign = TextAlign.Center)
+            Text(text, Modifier.unsaid(name != null), style = look.type.button, color = ink, textAlign = TextAlign.Center)
         }
     }
 }
 
-/** Two answers to one question, side by side; under each other when their words need the room. */
+private fun Modifier.named(name: String?) = if (name == null) this else semantics { contentDescription = name }
+
+/** Words inside something that has a name already: a screen reader would say them after it. */
+private fun Modifier.unsaid(yes: Boolean) = if (yes) clearAndSetSemantics { } else this
+
+/**
+ * Two answers to one question, side by side; under each other when their words need the room.
+ *
+ * @param about what they answer, for a screen reader, when there are several such questions.
+ */
 @Composable
-fun ButtonPair(no: String, onNo: () -> Unit, yes: String, onYes: () -> Unit, yesIcon: Glyph? = null, modifier: Modifier = Modifier) {
+fun ButtonPair(no: String, onNo: () -> Unit, yes: String, onYes: () -> Unit, yesIcon: Glyph? = null, modifier: Modifier = Modifier, about: String? = null) {
     Even(modifier.fillMaxWidth(), gap = 10.dp) {
-        PlanrButton(no, onNo, kind = ButtonKind.TONAL)
-        PlanrButton(yes, onYes, icon = yesIcon)
+        PlanrButton(no, onNo, kind = ButtonKind.TONAL, name = about?.let { "$no: $it" })
+        PlanrButton(yes, onYes, icon = yesIcon, name = about?.let { "$yes: $it" })
     }
 }
 
@@ -249,7 +261,7 @@ fun PlanrChip(
                     else -> Modifier.selectable(selected, role = role, onClick = onClick)
                 },
             )
-            .then(if (name != null) Modifier.semantics { contentDescription = name } else Modifier)
+            .named(name)
             // 44 to look at, 48 to touch.
             .padding(vertical = 2.dp),
     ) {
@@ -264,7 +276,7 @@ fun PlanrChip(
                 dot != null -> HueDot(dot)
                 icon != null -> Pic(icon, size = 18.dp, tint = ink)
             }
-            Text(label, style = look.type.button.copy(fontWeight = look.type.item.fontWeight), color = ink)
+            Text(label, Modifier.unsaid(name != null), style = look.type.button.copy(fontWeight = look.type.item.fontWeight), color = ink)
         }
     }
 }

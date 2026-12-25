@@ -19,8 +19,9 @@ class TimeText(val is24Hour: Boolean, val locale: Locale = Locale.getDefault()) 
 
     fun time(minuteOfDay: Int): String = time(LocalTime.MIN.plusMinutes(minuteOfDay.toLong()))
 
-    /** "Today", "Monday" within the coming week, otherwise the date. */
-    fun day(d: LocalDate, today: LocalDate): String = when {
+    /** "Today", "Monday" within the coming week, otherwise the date; [inSentence] "today". */
+    fun day(d: LocalDate, today: LocalDate, inSentence: Boolean = false): String = when {
+        inSentence && d in today.minusDays(1)..today.plusDays(1) -> day(d, today).lowercase()
         d == today -> "Today"
         d == today.plusDays(1) -> "Tomorrow"
         d == today.minusDays(1) -> "Yesterday"
@@ -31,9 +32,7 @@ class TimeText(val is24Hour: Boolean, val locale: Locale = Locale.getDefault()) 
 
     /** "Tomorrow at 18:00", "Today, all day"; [inSentence] "tomorrow at 18:00". */
     fun at(at: LocalDateTime, allDay: Boolean, now: LocalDateTime, inSentence: Boolean = false): String {
-        val date = at.toLocalDate()
-        val today = now.toLocalDate()
-        val day = day(date, today).let { if (inSentence && date in today.minusDays(1)..today.plusDays(1)) it.lowercase() else it }
+        val day = day(at.toLocalDate(), now.toLocalDate(), inSentence)
         return if (allDay) "$day, all day" else "$day at ${time(at.toLocalTime())}"
     }
 

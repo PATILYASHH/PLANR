@@ -55,6 +55,7 @@ import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.AlarmEditor
 import com.exosynk.planr.alarm.AlarmScreen
 import com.exosynk.planr.connect.ConectrInbox
+import com.exosynk.planr.connect.SuggestionsSheet
 import com.exosynk.planr.notes.NoteEditor
 import com.exosynk.planr.notes.NotesScreen
 import com.exosynk.planr.reminder.ReminderEditor
@@ -99,6 +100,7 @@ fun PlanrRoot(asked: Destination?, onThere: () -> Unit = {}) {
     var pickedDay by rememberSaveable { mutableStateOf<Long?>(null) }
     val day = pickedDay?.let(LocalDate::ofEpochDay)
     var adding by rememberSaveable { mutableStateOf(false) }
+    var reviewing by rememberSaveable { mutableStateOf(false) }
     val pages = rememberSaveable(saver = Pages.Saver) { Pages() }
     val kept = rememberSaveableStateHolder()
 
@@ -114,10 +116,11 @@ fun PlanrRoot(asked: Destination?, onThere: () -> Unit = {}) {
     LaunchedEffect(asked) {
         val to = asked ?: return@LaunchedEffect
         adding = false
+        reviewing = to.suggestions
         tabName = to.tab.name
         routines = to.routines
         if (to.tab == Tab.TODAY) pickedDay = null
-        change { openFromOutside(if (to.suggestions) "settings:CONNECTED" else to.page) }
+        change { openFromOutside(to.page) }
         onThere()
     }
 
@@ -142,11 +145,18 @@ fun PlanrRoot(asked: Destination?, onThere: () -> Unit = {}) {
                     Page(page.name, open, leave, Modifier.windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout)))
                 }
             } else {
-                Tabs(tab, { tabName = it.name }, { adding = true }, { barHeight = it }) { shown, room ->
+                val pick = { to: Tab ->
+                    // Today is a tab and a day: pressing it again is for the day.
+                    if (to == tab && to == Tab.TODAY) pickedDay = null
+                    tabName = to.name
+                }
+                Tabs(tab, pick, { adding = true }, { barHeight = it }) { shown, room ->
                     kept.SaveableStateProvider(shown.name) {
                         val top = @Composable { TabTop(shown.title, onSearch = { open("search") }, onSettings = { open("settings") }) }
                         when (shown) {
-                            Tab.TODAY -> TodayScreen(room, top, open, day) { pickedDay = it?.toEpochDay() }
+                            Tab.TODAY -> TodayScreen(
+                                room, top, day, { pickedDay = it?.toEpochDay() }, open, onAdd = { adding = true }, onSuggestions = { reviewing = true },
+                            )
                             Tab.REMINDERS -> RemindersScreen(room, top, open)
                             Tab.ALARMS -> {
                                 val both = @Composable {
@@ -175,6 +185,7 @@ fun PlanrRoot(asked: Destination?, onThere: () -> Unit = {}) {
         // Only Today shows which day is picked, so only there does it count.
         AddSheet(day.takeIf { tab == Tab.TODAY }, "", { adding = false }, { Snack.show(it) }, open)
     }
+    if (reviewing) SuggestionsSheet { reviewing = false }
     TakeInQuestion()
 }
 

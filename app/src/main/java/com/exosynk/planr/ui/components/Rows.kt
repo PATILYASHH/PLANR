@@ -26,7 +26,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -38,6 +40,8 @@ import com.exosynk.planr.ui.theme.PlanrTheme
  * [lead], then [content] in the room that is left, then [side]. Large text may need more room than
  * that: [side] then goes below, and if that isn't enough [lead] goes above. Words are never cut
  * off, nor broken in the middle as long as they fit on a line at all.
+ *
+ * @param atTop puts [lead] beside the first line of a longer text instead of its middle.
  */
 @Composable
 internal fun GivingRow(
@@ -45,6 +49,7 @@ internal fun GivingRow(
     lead: (@Composable () -> Unit)? = null,
     side: (@Composable () -> Unit)? = null,
     gap: Dp = 8.dp,
+    atTop: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     Layout(listOf(content, lead ?: {}, side ?: {}), modifier) { (contents, leads, sides), limits ->
@@ -73,7 +78,7 @@ internal fun GivingRow(
         val height = (above + line + below).coerceAtLeast(limits.minHeight)
         val top = above + (height - above - line - below) / 2
         layout(width, height) {
-            leading?.placeRelative(0, if (leadBeside) top + (line - leading.height) / 2 else 0)
+            leading?.placeRelative(0, if (!leadBeside) 0 else if (atTop) top else top + (line - leading.height) / 2)
             placed.placeRelative(start, top + (line - placed.height) / 2)
             aside?.let { if (sideBeside) it.placeRelative(width - it.width, top + (line - it.height) / 2) else it.placeRelative(start, top + line) }
         }
@@ -125,12 +130,27 @@ fun timeColumn(times: List<String>): Dp? {
     }
 }
 
+/** [style], made smaller until each of [words] fits into [room] on one line. For what has only so much room, like a day in a week. */
+@Composable
+internal fun fitting(words: List<String>, style: TextStyle, room: Dp): TextStyle {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(words, style, room, density) {
+        with(density) {
+            generateSequence(style) { it.copy(fontSize = it.fontSize * .95f) }
+                .first { s -> s.fontSize.toPx() < 9.dp.toPx() || words.all { measurer.measure(it, s, softWrap = false).size.width <= room.toPx() } }
+        }
+    }
+}
+
 /**
  * One thing in a card: a reminder, an event, an alarm. A screen reader hears the whole row as one
  * sentence; [lead] and [menu] stay controls of their own, and what is in the menu is also among
  * the row's actions.
  *
+ * @param time may be empty, to keep its place in the column.
  * @param timeWidth from [timeColumn]; without it the time goes above the name.
+ * @param done strikes the title through; [detail] says it in words.
  */
 @Composable
 fun ItemRow(
@@ -143,6 +163,7 @@ fun ItemRow(
     detail: (@Composable () -> Unit)? = null,
     trailing: (@Composable () -> Unit)? = null,
     menu: List<MenuItem> = emptyList(),
+    done: Boolean = false,
 ) {
     val look = PlanrTheme.look
     val beside = time != null && timeWidth != null
@@ -155,7 +176,7 @@ fun ItemRow(
             .padding(start = if (lead != null && !beside) 8.dp else 16.dp, end = if (menu.isEmpty()) 14.dp else 4.dp, top = 4.dp, bottom = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (beside) Text(time!!, Modifier.width(timeWidth!!), style = look.type.time, color = look.muted)
+        if (beside) Box(Modifier.width(timeWidth!!)) { if (time!!.isNotEmpty()) Text(time, style = look.type.time, color = look.muted) }
         GivingRow(
             Modifier.weight(1f).padding(start = if (beside) 4.dp else 0.dp),
             lead = lead?.let { { Box(Modifier.width(48.dp), contentAlignment = Alignment.Center) { it() } } },
@@ -164,7 +185,10 @@ fun ItemRow(
         ) {
             Column(Modifier.padding(vertical = 4.dp)) {
                 if (time != null && !beside) Text(time, style = look.type.time, color = look.muted)
-                Text(title, style = look.type.item, color = look.text)
+                Text(
+                    title, style = look.type.item, color = if (done) look.muted else look.text,
+                    textDecoration = if (done) TextDecoration.LineThrough else null,
+                )
                 detail?.invoke()
             }
         }

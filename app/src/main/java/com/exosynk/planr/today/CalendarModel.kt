@@ -18,14 +18,6 @@ import java.time.ZoneId
 /** A reminder on one calendar day (repeating reminders appear on every day they recur). */
 data class ReminderOccurrence(val reminder: Reminder, val at: LocalDateTime, val isNext: Boolean)
 
-data class DayAgenda(
-    val alarms: List<Pair<Alarm, LocalTime>> = emptyList(),
-    val reminders: List<ReminderOccurrence> = emptyList(),
-    val notes: List<Note> = emptyList(),
-) {
-    val isEmpty get() = alarms.isEmpty() && reminders.isEmpty() && notes.isEmpty()
-}
-
 /** Pure calendar math (unit-tested): what happens on which day. */
 object CalendarModel {
 

@@ -73,11 +73,15 @@ import com.exosynk.planr.ui.theme.PlanrTheme
 /** Text stops being easy to read when lines get longer than this. */
 val WIDEST_CONTENT = 640.dp
 
-/** What the bars take, plus PLANR's margins, which take up the rest of a wide screen. */
+/**
+ * What the bars take, plus PLANR's margins. They take up the rest of a wide screen, and on a narrow
+ * one leave room for a week of days that are each wide enough to tap.
+ */
 @Composable
 fun PaddingValues.withMargins(): PaddingValues {
     val direction = LocalLayoutDirection.current
-    val side = maxOf(16.dp, (LocalConfiguration.current.screenWidthDp.dp - WIDEST_CONTENT) / 2)
+    val screen = LocalConfiguration.current.screenWidthDp.dp
+    val side = maxOf(((screen - 48.dp * 7) / 2).coerceIn(12.dp, 16.dp), (screen - WIDEST_CONTENT) / 2)
     return PaddingValues(
         calculateStartPadding(direction) + side, calculateTopPadding(),
         calculateEndPadding(direction) + side, calculateBottomPadding() + 24.dp,

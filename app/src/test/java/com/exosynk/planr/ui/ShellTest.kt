@@ -21,6 +21,7 @@ import androidx.test.espresso.Espresso
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.settle
+import com.exosynk.planr.today.dayLabel
 import com.exosynk.planr.ui.components.Snack
 import com.exosynk.planr.ui.onboarding.Onboarding
 import com.exosynk.planr.ui.theme.ClassicLight
@@ -32,6 +33,9 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.time.DayOfWeek
+import java.time.LocalDate
+import java.util.Locale
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = PlanrApp::class)
@@ -121,6 +125,25 @@ class ShellTest {
     }
 
     // ── From outside ────────────────────────────────────────────────────
+
+    @Test fun suggestionsOpenOverToday() = planr(MainActivity.OPEN_AI) {
+        bar(Tab.TODAY).assertIsSelected()
+        title("AI suggestions").assertIsDisplayed()
+        press("Close")
+        title("AI suggestions").assertDoesNotExist()
+        title("Today").assertIsDisplayed()
+    }
+
+    @Test fun todayInTheBarComesBackFromAnotherDay() = planr {
+        val today = LocalDate.now()
+        val other = if (today.dayOfWeek == DayOfWeek.SUNDAY) today.minusDays(1) else today.plusDays(1)
+        val back = hasText("Today") and SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)
+        press(dayLabel(other, today, selected = false, planned = 0, Locale.getDefault()))
+        phone.onNode(back).assertIsDisplayed()
+        bar(Tab.TODAY).performClick()
+        phone.waitForIdle()
+        phone.onNode(back).assertDoesNotExist()
+    }
 
     @Test fun aWidgetOpensItsForm() {
         val tap = Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_NEW_REMINDER)

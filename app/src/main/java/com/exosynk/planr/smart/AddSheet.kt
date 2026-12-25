@@ -10,7 +10,6 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -35,10 +34,10 @@ import com.exosynk.planr.ui.components.PlanrField
 import com.exosynk.planr.ui.components.PlanrSheet
 import com.exosynk.planr.ui.components.RowLine
 import com.exosynk.planr.ui.components.SectionHead
+import com.exosynk.planr.ui.components.rememberNow
 import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.Hue
 import com.exosynk.planr.ui.theme.PlanrTheme
-import kotlinx.coroutines.delay
 import java.time.LocalDate
 import java.time.LocalDateTime
 
@@ -61,8 +60,7 @@ fun AddSheet(day: LocalDate?, initialText: String, onDismiss: () -> Unit, onAdde
 fun AddForm(day: LocalDate?, initialText: String, onAdd: (SmartResult, ReminderContact?) -> Unit, onOpen: ((String) -> Unit)?) {
     val look = PlanrTheme.look
     val t = TimeText.of(LocalContext.current)
-    var now by remember { mutableStateOf(LocalDateTime.now()) }
-    LaunchedEffect(Unit) { while (true) { delay(20_000); now = LocalDateTime.now() } }
+    val now = rememberNow()
     var text by rememberSaveable { mutableStateOf(initialText.trim().take(LONGEST)) }
     val read = remember(text, now, day) { SmartAdd.read(text, now, day) }
     // Another name is another person: nobody stays linked to it.

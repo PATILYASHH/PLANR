@@ -12,6 +12,7 @@ import org.junit.Assert.assertEquals
 /**
  * What PLANR promises for every screen: each control has a name and is at least 48 dp each way,
  * none is pushed off the side of the screen, and no words are cut off or broken in the middle.
+ * Only the days of a calendar may be narrower, on screens too narrow for seven times 48 dp.
  */
 fun SemanticsNodeInteractionsProvider.assertAccessible() {
     // Merged is how a screen reader meets controls; each piece of text is only in the other one.
@@ -42,10 +43,11 @@ private fun SemanticsNode.problems(): List<String> {
     val height = size.height / density
     val screen = generateSequence(this) { it.parent }.last().size.width
     val left = positionInRoot.x
+    val narrowest = if (name.endsWith(" planned")) minOf(48f, (screen / density - 24) / 7) else 48f
     val scrollsSideways = generateSequence(this) { it.parent }.any { it.config.contains(SemanticsProperties.HorizontalScrollAxisRange) }
     return listOfNotNull(
         "a control without a name at $boundsInRoot".takeIf { name.isEmpty() },
-        "\"$name\" is only %.0f by %.0f dp".format(width, height).takeIf { width < 47.5f || height < 47.5f },
+        "\"$name\" is only %.0f by %.0f dp".format(width, height).takeIf { width < narrowest - .5f || height < 47.5f },
         "\"$name\" reaches past the side of the screen".takeIf { !scrollsSideways && (left < -1 || left + size.width > screen + 1) },
     )
 }

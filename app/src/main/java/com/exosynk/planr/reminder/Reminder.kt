@@ -16,13 +16,14 @@ data class ReminderCategory(
     val color: Int,
 )
 
-enum class Repeat(val title: String) {
-    NONE("Doesn't repeat"),
-    DAILY("Every day"),
-    WEEKDAYS("Weekdays"),
-    WEEKLY("Every week"),
-    MONTHLY("Every month"),
-    YEARLY("Every year"),
+/** @param often how it reads after a time: "18:00, weekly". */
+enum class Repeat(val title: String, val often: String) {
+    NONE("Doesn't repeat", ""),
+    DAILY("Every day", "daily"),
+    WEEKDAYS("Weekdays", "on weekdays"),
+    WEEKLY("Every week", "weekly"),
+    MONTHLY("Every month", "monthly"),
+    YEARLY("Every year", "yearly"),
 }
 
 enum class ContactAction(val verb: String) {

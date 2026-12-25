@@ -11,6 +11,7 @@ import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.alarm.AlarmService
 import com.exosynk.planr.engine.Notifier
+import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.ui.widget.PlanrWidget
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
@@ -31,7 +32,7 @@ object Reminders {
 
     /**
      * Completing a repeating reminder moves it to its next date instead (like Samsung
-     * Reminder); a one-off one goes to Completed. Both earn XP.
+     * Reminder); a one-off one goes to Completed.
      */
     suspend fun complete(context: Context, id: Long) {
         val r = app.db.reminderDao().get(id) ?: return
@@ -68,9 +69,20 @@ object Reminders {
         }
     }
 
+    /** Saves [r] as [moved], which is for today, and offers Undo. */
+    suspend fun doTodayWithUndo(context: Context, r: Reminder, moved: Reminder) {
+        save(context, moved)
+        val app = context.applicationContext
+        val at = if (moved.allDay) "" else " at ${TimeText.of(context).time(ReminderTime.toLocal(moved.dueAt!!).toLocalTime())}"
+        com.exosynk.planr.ui.components.Snack.show("Moved to today$at: ${r.title}", "Undo") {
+            PlanrApp.instance.appScope.launch { save(app, r) }
+        }
+    }
+
     suspend fun reopen(context: Context, r: Reminder) {
         app.db.reminderDao().upsert(r.copy(completed = false, completedAt = null))
         schedule(context, r.id)
+        PlanrWidget.refresh(context)
     }
 
     suspend fun snooze(context: Context, id: Long, minutes: Int = SNOOZE_MINUTES) {

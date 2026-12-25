@@ -58,6 +58,7 @@ class TimeTextTest {
     @Test fun insideASentenceOnlyNamesOfDaysAreCapitalised() {
         assertEquals("tomorrow at 18:00", t.at(today.plusDays(1).atTime(18, 0), false, now, inSentence = true))
         assertEquals("Monday at 07:00", t.at(today.plusDays(3).atTime(7, 0), false, now, inSentence = true))
+        assertEquals("tomorrow", t.day(today.plusDays(1), today, inSentence = true))
         assertEquals("every day", t.days(EVERY_DAY, inSentence = true))
         assertEquals("Mon to Fri", t.days(0b0011111, inSentence = true))
     }
