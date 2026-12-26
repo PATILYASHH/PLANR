@@ -494,7 +494,8 @@ html:not(.js) .now { display: none; }
 .size-words .slider { max-width: 460px; }
 .size-card { --s: 1; padding-block: 6px; align-self: start; overflow: hidden; }
 .size-card .row { min-height: 64px; padding-right: 16px; flex-wrap: wrap; row-gap: 0; }
-.size-card .row > .when { font-size: calc(.94rem * var(--s)); width: auto; min-width: 4.6em; }
+.size-card .row > .when { font-size: calc(.94rem * var(--s)); width: auto; min-width: 5.3em; }
+.h24 .size-card .row > .when { min-width: 4.6em; }
 .size-card .name { font-size: calc(1rem * var(--s)); }
 .size-card .detail { font-size: calc(.88rem * var(--s)); }
 .size-card .row > .body { flex: 1 1 min(100% - 60px, calc(9.5rem * var(--s))); }
