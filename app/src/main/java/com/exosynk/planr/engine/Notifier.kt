@@ -70,11 +70,12 @@ object Notifier {
 
     /** True if PLANR may post notifications (runtime permission on Android 13+, app setting below). */
     fun canPost(context: Context): Boolean {
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+        return isAllowed(context) && NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
+
+    /** Android's question about notifications was answered with yes, or this Android has none. */
+    fun isAllowed(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     fun alarmSnoozed(context: Context, alarmId: Long, label: String, untilMs: Long) {
         val time = TimeText.of(context).time(ReminderTime.toLocal(untilMs).toLocalTime())

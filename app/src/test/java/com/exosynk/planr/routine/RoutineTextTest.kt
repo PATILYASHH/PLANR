@@ -3,6 +3,7 @@ package com.exosynk.planr.routine
 import com.exosynk.planr.time.TimeText
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import java.time.LocalDateTime
 import java.util.Locale
 
 class RoutineTextTest {
@@ -198,5 +199,17 @@ class RoutineTextTest {
             "Show today's plan, then open Music, sound on",
             does(Action.TodayBrief, Action.OpenApp("com.music"), Action.Ringer(RingerMode.SOUND)),
         )
+    }
+
+    // ── While it runs ───────────────────────────────────────────────────
+
+    @Test fun sinceWhen() {
+        val now = LocalDateTime.of(2026, 11, 11, 21, 0) // A Wednesday.
+        fun since(at: LocalDateTime, is24Hour: Boolean = true) = RoutineText.since(at, now, TimeText(is24Hour, Locale.UK))
+        assertEquals("Running since 18:12", since(now.withHour(18).withMinute(12)))
+        assertEquals("Running since 6:12 pm", since(now.withHour(18).withMinute(12), is24Hour = false))
+        assertEquals("Running since yesterday at 23:00", since(now.minusDays(1).withHour(23)))
+        assertEquals("Running since Monday at 18:12", since(now.minusDays(2).withHour(18).withMinute(12)))
+        assertEquals("Running since 31 October at 18:12", since(LocalDateTime.of(2026, 10, 31, 18, 12)))
     }
 }

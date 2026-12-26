@@ -53,11 +53,11 @@ object WifiJoin {
         c.getSystemService(AppOpsManager::class.java)?.checkOpNoThrow("android:change_wifi_state", Process.myUid(), c.packageName) in
             setOf(AppOpsManager.MODE_IGNORED, AppOpsManager.MODE_ERRORED)
 
-    fun hasPassword(c: Context, name: String): Boolean = password(c, name) != null
+    /** Whether its password was typed on this phone, or that it has none. */
+    fun knows(c: Context, name: String): Boolean = passwords(c).contains(name)
 
-    /** Null or nothing: the network has none. */
-    fun setPassword(c: Context, name: String, password: String?) =
-        passwords(c).edit { if (password.isNullOrEmpty()) remove(name) else putString(name, password) }
+    /** Nothing: the network has none. */
+    fun setPassword(c: Context, name: String, password: String) = passwords(c).edit { putString(name, password) }
 
     /** What is wrong with what was typed, in words. Null when it can be a network. */
     fun wrong(name: String, password: String): String? = when {
@@ -83,7 +83,7 @@ object WifiJoin {
     /** For Android two with different passwords are equal. */
     private fun same(a: WifiNetworkSuggestion, b: WifiNetworkSuggestion) = a == b && a.passphrase == b.passphrase
 
-    private fun password(c: Context, name: String): String? = passwords(c).getString(name, null)
+    private fun password(c: Context, name: String): String? = passwords(c).getString(name, null)?.ifEmpty { null }
 
     private fun passwords(c: Context) = c.getSharedPreferences(PASSWORDS, Context.MODE_PRIVATE)
 

@@ -226,6 +226,8 @@ class FakeConectr : FakeProvider() {
         }
         "aiSnapshot", "aiSync" -> Bundle().apply { putBoolean("ok", true) }
         "dues" -> if (refuses) throw SecurityException("Who are you?") else Bundle().apply { putString("json", dues) }
+        "places" -> if (!carriesPlaces) null else Bundle().apply { asked++; putString("json", places); putString("watch", watched.lastOrNull()) }
+        "watch" -> if (!carriesPlaces) null else Bundle().apply { watched += arg!!; putBoolean("ok", true) }
         else -> null
     }
 
@@ -239,6 +241,16 @@ class FakeConectr : FakeProvider() {
         /** It doesn't take this for the real PLANR. */
         var refuses = false
 
+        /** False: one from before it carried places. */
+        var carriesPlaces = true
+
+        /** What ExoMaps sent for PLANR, or null while it doesn't. */
+        var places: String? = null
+
+        /** What PLANR asked it to have watched, one after the other, and how often PLANR asked for news. */
+        val watched = mutableListOf<String>()
+        var asked = 0
+
         fun suggestion(id: String, action: String, payload: JSONObject, summary: String = "Something") =
             JSONObject().put("id", id).put("action", action).put("payload", payload).put("summary", summary)
 
@@ -246,6 +258,10 @@ class FakeConectr : FakeProvider() {
         fun installApp(app: Application, talks: Boolean = true) {
             dues = null
             refuses = false
+            carriesPlaces = true
+            places = null
+            watched.clear()
+            asked = 0
             val provider = ProviderInfo().apply { authority = Conectr.AUTHORITY; packageName = Conectr.PACKAGE; name = "PlanrProvider"; exported = true }
             shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = Conectr.PACKAGE; if (talks) providers = arrayOf(provider) })
             if (talks) Robolectric.buildContentProvider(FakeConectr::class.java).create(Conectr.AUTHORITY)

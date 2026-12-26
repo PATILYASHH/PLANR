@@ -62,6 +62,8 @@
         </intent>
         <!-- CONECTR: passes XPENC's dues to PLANR, app to app on the phone -->
         <package android:name="com.yash.xpenc.conectr" />
+        <!-- ExoMaps: notices when you arrive or leave. PLANR only opens it, and hears of places through CONECTR -->
+        <package android:name="com.exosynk.exomaps" />
         <!-- Read-aloud alarms -->
         <intent>
             <action android:name="android.intent.action.TTS_SERVICE" />
@@ -160,6 +162,12 @@
         <receiver
             android:name=".routine.RoutineReceiver"
             android:exported="false" />
+        <!-- CONECTR knocks here when it has news. It answers CONECTR alone and takes nothing in: PLANR wakes up
+             and reads the news from CONECTR itself. -->
+        <provider
+            android:name=".engine.WakeProvider"
+            android:authorities="${applicationId}.wake"
+            android:exported="true" />
         <!-- Routines with a Bluetooth device. PLANR switches it on only while there is one, so that watches and
              headphones don't wake it for nothing. Exported because Android's Bluetooth is an app of its own;
              only Android can send these two. -->

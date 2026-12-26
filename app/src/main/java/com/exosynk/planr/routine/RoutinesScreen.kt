@@ -182,13 +182,10 @@ internal fun rememberLabels(alarms: List<Alarm>?, groups: List<AlarmGroup>): Rou
             t, app = PlanrApp.instance.apps::labelOf,
             alarm = { id -> if (alarms == null) "" else alarms.firstOrNull { it.id == id }?.said(t) },
             group = { id -> groups.firstOrNull { it.id == id }?.name },
-            bySelf = { it != Action.Wifi(true) && it != Action.Wifi(false) && it != Action.Bluetooth(true) && it != Action.Bluetooth(false) },
+            bySelf = { Steps.isBySelf(PlanrApp.instance, it) },
         )
     }
 }
-
-/** Android lets an app silence the phone only once that is allowed in its settings. */
-internal val Action.needsSilence: Boolean get() = this is Action.Dnd || this == Action.Ringer(RingerMode.SILENT)
 
 /** Whether PLANR may silence the phone. Looks again on the way back from the phone's settings. */
 @Composable

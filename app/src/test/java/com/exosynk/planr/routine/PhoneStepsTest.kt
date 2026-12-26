@@ -288,7 +288,7 @@ class PhoneStepsTest {
         assertEquals(emptyList<Any>(), asked())
         time(23)
         assertEquals(emptyList<Any>(), FakeWifi.given)
-        assertTrue("for the next time", WifiJoin.hasPassword(app, "Office"))
+        assertTrue("for the next time", WifiJoin.knows(app, "Office"))
     }
 
     @Test fun joiningToStay() = runBlocking {
@@ -311,7 +311,7 @@ class PhoneStepsTest {
         evening(Action.JoinWifi("Office", leave = false))
         Routines.delete(app, 5)
         assertEquals(emptyList<Any>(), FakeWifi.given)
-        assertFalse(WifiJoin.hasPassword(app, "Office"))
+        assertFalse(WifiJoin.knows(app, "Office"))
     }
 
     // ── The screen ──────────────────────────────────────────────────────────

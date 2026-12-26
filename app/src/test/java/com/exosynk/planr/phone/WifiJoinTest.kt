@@ -65,8 +65,8 @@ class WifiJoinTest {
         listOf("Office", "Home").forEach { WifiJoin.setPassword(app, it, "a long password"); WifiJoin.join(app, it) }
         WifiJoin.tidy(app, wanted = setOf("Home"))
         assertEquals(setOf("Home"), FakeWifi.given.map { it.ssid }.toSet())
-        assertFalse(WifiJoin.hasPassword(app, "Office"))
-        assertTrue(WifiJoin.hasPassword(app, "Home"))
+        assertFalse(WifiJoin.knows(app, "Office"))
+        assertTrue(WifiJoin.knows(app, "Home"))
     }
 
     @Test fun whatIsWrongWithWhatWasTyped() {

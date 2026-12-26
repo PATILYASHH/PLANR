@@ -4,6 +4,7 @@ import com.exosynk.planr.phone.Radio
 import com.exosynk.planr.time.EVERY_DAY
 import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.ui.theme.Glyph
+import java.time.LocalDateTime
 
 /**
  * The names of what a routine is about, so that it says "Music" rather than a package name. Null for what is deleted.
@@ -140,6 +141,17 @@ object RoutineText {
     }
 
     fun distance(metres: Int): String = if (metres % 1000 == 0) "${metres / 1000} km" else "$metres m"
+
+    /** How long it has been running: "Running since 18:12", "Running since Monday at 18:12". */
+    fun since(at: LocalDateTime, now: LocalDateTime, t: TimeText): String {
+        val today = now.toLocalDate()
+        val day = at.toLocalDate()
+        return "Running since " + when (day) {
+            today -> ""
+            today.minusDays(1) -> "yesterday at "
+            else -> t.past(day, today) + " at "
+        } + t.time(at.toLocalTime())
+    }
 
     // ── Then ────────────────────────────────────────────────────────────
 

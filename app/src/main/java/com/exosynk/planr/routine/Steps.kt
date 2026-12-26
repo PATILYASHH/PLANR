@@ -2,6 +2,7 @@ package com.exosynk.planr.routine
 
 import android.app.ActivityManager
 import android.app.NotificationManager
+import android.content.Context
 import android.content.Intent
 import android.media.AudioManager
 import android.provider.Settings
@@ -151,6 +152,14 @@ class Steps(private val app: PlanrApp, private val r: Routine, private val byHan
         ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
 
     companion object {
+        /** Whether this phone lets PLANR do [a] without a tap. */
+        fun isBySelf(c: Context, a: Action): Boolean = when (a) {
+            is Action.Wifi -> a.bySelf && Radios.canBySelf(c, Radio.WIFI)
+            is Action.Bluetooth -> a.bySelf && Radios.canBySelf(c, Radio.BLUETOOTH)
+            is Action.OpenApp -> Settings.canDrawOverlays(c)
+            else -> true
+        }
+
         private const val WIFI = "wifi"
         private const val JOINED = "joined"
         private const val BLUETOOTH = "bluetooth"

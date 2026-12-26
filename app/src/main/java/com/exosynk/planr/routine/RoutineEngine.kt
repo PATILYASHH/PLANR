@@ -10,6 +10,7 @@ import android.net.Uri
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.alarm.AlarmTime
+import com.exosynk.planr.connect.PlaceNews
 import com.exosynk.planr.engine.Notifier
 import com.exosynk.planr.phone.Radio
 import com.exosynk.planr.phone.Radios
@@ -94,6 +95,7 @@ object RoutineEngine {
             is RoutineEvent.Stop, RoutineEvent.Evaluate -> Unit
         }
         Waking.sync(app, routines, now)
+        PlaceNews.watch(app, routines)
     }
 
     /** Ends what shouldn't run any more, then starts what should. Returns the ones that just started. */
@@ -248,6 +250,7 @@ object RoutineScheduler {
 class RoutineReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action == ACTION_LOOK) return stayAwake { RoutineEngine.handleNow(RoutineEvent.Evaluate) }
+        if (intent.action == ACTION_NEWS) return stayAwake { PlaceNews.refresh(context); RoutineEngine.handleNow(RoutineEvent.Evaluate) }
         val id = intent.getLongExtra(EXTRA_ID, -1)
         if (id < 0) return
         when (intent.action) {
@@ -269,6 +272,8 @@ class RoutineReceiver : BroadcastReceiver() {
         const val ACTION_RUN = "com.exosynk.planr.routine.RUN"
         const val ACTION_TAPPED = "com.exosynk.planr.routine.TAPPED"
         const val ACTION_LOOK = "com.exosynk.planr.routine.LOOK"
+        /** CONECTR has news about places. */
+        const val ACTION_NEWS = "com.exosynk.planr.routine.NEWS"
         const val EXTRA_ID = "id"
         /** When it was meant to come, in milliseconds. */
         const val EXTRA_AT = "at"
