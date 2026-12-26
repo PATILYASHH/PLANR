@@ -1,6 +1,7 @@
 package com.exosynk.planr.connect
 
 import android.content.Context
+import android.content.SharedPreferences
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Handler
@@ -23,6 +24,7 @@ import org.json.JSONObject
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeParseException
+import java.util.UUID
 
 /**
  * "Share with AI through CONECTR": AI apps the user connects to CONECTR
@@ -58,15 +60,20 @@ object PlanrAi {
     private val _on = MutableStateFlow<Boolean?>(null)
 
     fun isOn(context: Context): Boolean =
-        _on.value ?: context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getBoolean("on", false).also { _on.value = it }
+        _on.value ?: prefs(context).getBoolean("on", false).also { _on.value = it }
 
     val on: StateFlow<Boolean?> get() = _on
 
     /** Turns sharing on or off. Off tells CONECTR to delete what AI apps could read. */
     suspend fun setOn(context: Context, on: Boolean) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit(commit = true) { putBoolean("on", on) }
+        val prefs = prefs(context)
+        prefs.edit(commit = true) {
+            putBoolean("on", on)
+            // Who shared with PLANR 0.9 was never asked about the alarms, so turning it off and on again doesn't add them.
+            if (!prefs.contains(ALARMS)) putBoolean(ALARMS, on)
+        }
         _on.value = on
+        _choices.value = read(prefs)
         if (on) {
             watch(context)
             publish(context)
@@ -75,6 +82,54 @@ object PlanrAi {
             Conectr.sendAiSnapshot(context, null)
             _suggestions.value = emptyList()
         }
+    }
+
+    // ── What they may do and see ────────────────────────────────────────────
+
+    private const val WITHOUT = "without"
+    private const val REMINDERS = "seesReminders"
+    private const val ALARMS = "seesAlarms"
+    private const val NAMES = "seesNames"
+    private const val SALT = "salt"
+
+    private val _choices = MutableStateFlow<AiChoices?>(null)
+
+    /** Null until they are first asked for. */
+    val choices: StateFlow<AiChoices?> get() = _choices
+
+    fun choices(context: Context): AiChoices = _choices.value ?: read(prefs(context)).also { _choices.value = it }
+
+    /** Keeps what was chosen, and shares more or less at once. */
+    suspend fun choose(context: Context, c: AiChoices) {
+        prefs(context).edit(commit = true) {
+            putStringSet(WITHOUT, c.without.map { it.name }.toSet())
+            putBoolean(REMINDERS, c.reminders).putBoolean(ALARMS, c.alarms).putBoolean(NAMES, c.names)
+        }
+        _choices.value = c
+        publish(context)
+    }
+
+    private fun read(prefs: SharedPreferences) = AiChoices().let { first ->
+        AiChoices(
+            without = prefs.getStringSet(WITHOUT, null).orEmpty().mapNotNull { name -> AiKind.entries.firstOrNull { it.name == name } }.toSet(),
+            reminders = prefs.getBoolean(REMINDERS, first.reminders),
+            alarms = prefs.getBoolean(ALARMS, first.alarms),
+            names = prefs.getBoolean(NAMES, first.names),
+        )
+    }
+
+    /** What this phone's [AiWorld.sign]s are made with. */
+    internal fun salt(context: Context): String = prefs(context).run {
+        getString(SALT, null) ?: UUID.randomUUID().toString().also { edit(commit = true) { putString(SALT, it) } }
+    }
+
+    private fun prefs(context: Context) = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** For tests: as after a start of PLANR. */
+    internal fun forget() {
+        _on.value = null
+        _choices.value = null
+        observer = null
     }
 
     // ── The snapshot ────────────────────────────────────────────────────────
@@ -192,7 +247,7 @@ object PlanrAi {
     // ── Answers ─────────────────────────────────────────────────────────────
 
     private fun answers(context: Context): AiAnswers {
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+        val prefs = prefs(context)
         return AiAnswers(
             read = { prefs.getString("answers", null) },
             write = { prefs.edit(commit = true) { putString("answers", it) } },

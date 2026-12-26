@@ -222,9 +222,11 @@ class FakeConectr : FakeProvider() {
         "aiRequests" -> Bundle().apply { putString("json", JSONObject().put("signedIn", true).put("requests", JSONArray(waiting)).toString()) }
         "aiAnswer" -> {
             answers += arg!! to extras!!.getString("status")!!
+            extras.getString("result")?.let { results[arg] = JSONObject(it) }
             Bundle().apply { putBoolean("ok", true) }
         }
-        "aiSnapshot", "aiSync" -> Bundle().apply { putBoolean("ok", true) }
+        "aiSnapshot" -> Bundle().apply { snapshots += arg; putBoolean("ok", true) }
+        "aiSync" -> Bundle().apply { putBoolean("ok", true) }
         "dues" -> if (refuses) throw SecurityException("Who are you?") else Bundle().apply { putString("json", dues) }
         "places" -> if (refuses) throw SecurityException("Who are you?") else if (!carriesPlaces) null else Bundle().apply { asked++; putString("json", places); putString("watch", watched.lastOrNull()) }
         "watch" -> if (!carriesPlaces) null else Bundle().apply { watched += arg!!; putBoolean("ok", true) }
@@ -234,6 +236,12 @@ class FakeConectr : FakeProvider() {
     companion object {
         private var waiting = emptyList<JSONObject>()
         val answers = mutableListOf<Pair<String, String>>()
+
+        /** What came with an answer, for the AI app. */
+        val results = mutableMapOf<String, JSONObject>()
+
+        /** What PLANR shared, one after the other. Null: it stopped sharing. */
+        val snapshots = mutableListOf<String?>()
 
         /** What XPENC sent for PLANR, or null while it doesn't. */
         var dues: String? = null
@@ -262,6 +270,9 @@ class FakeConectr : FakeProvider() {
             places = null
             watched.clear()
             asked = 0
+            answers.clear()
+            results.clear()
+            snapshots.clear()
             val provider = ProviderInfo().apply { authority = Conectr.AUTHORITY; packageName = Conectr.PACKAGE; name = "PlanrProvider"; exported = true }
             shadowOf(app.packageManager).installPackage(PackageInfo().apply { packageName = Conectr.PACKAGE; if (talks) providers = arrayOf(provider) })
             if (talks) Robolectric.buildContentProvider(FakeConectr::class.java).create(Conectr.AUTHORITY)
@@ -270,13 +281,12 @@ class FakeConectr : FakeProvider() {
         /** With "Share with AI" turned on in PLANR. */
         fun install(app: Application, vararg suggestions: JSONObject) {
             waiting = suggestions.toList()
-            answers.clear()
             installApp(app)
             runBlocking { PlanrAi.setOn(app, true); PlanrAi.refresh(app) }
         }
 
         /** What PLANR remembers of it outlives a test. */
-        fun remove(app: Application) = runBlocking { PlanrAi.setOn(app, false); XpencDues.clear(app) }
+        fun remove(app: Application) = runBlocking { PlanrAi.setOn(app, false); PlanrAi.forget(); XpencDues.clear(app) }
     }
 }
 
