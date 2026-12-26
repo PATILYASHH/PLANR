@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
     paths: ["website/**", ".github/workflows/pages.yml"]
+  # A release puts its version, size and download link on the page.
+  workflow_run:
+    workflows: ["Release APK"]
+    types: [completed]
   workflow_dispatch:
 
 permissions:
@@ -17,12 +21,33 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+
+      - name: Put the latest release on the page
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          RELEASE="$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq '
+            (.tag_name | ltrimstr("v")) as $version
+            | .assets[] | select(.name == "PLANR-\($version).apk")
+            | "\($version) \((.size / 100000 | round) / 10)"')" || RELEASE=""
+          read -r VERSION MB <<< "$RELEASE"
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::warning::Couldn't read the latest release. The page keeps the version it was written with."; exit 0
+          fi
+          sed -Ei \
+            -e "s#releases/download/v[0-9.]+/PLANR-[0-9.]+\.apk#releases/download/v$VERSION/PLANR-$VERSION.apk#g" \
+            -e "s#(\"softwareVersion\": \")[0-9.]+#\1$VERSION#" \
+            -e "s#(Download PLANR )[0-9.]+#\1$VERSION#g" \
+            -e "s#[0-9.]+ MB#$MB MB#g" website/index.html
+          echo "The page offers PLANR $VERSION, $MB MB."
+
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
