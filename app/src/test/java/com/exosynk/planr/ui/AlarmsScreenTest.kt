@@ -279,7 +279,7 @@ class AlarmsScreenTest {
         screen {
             menu("Weekend, 09:00", "Move to a group")
             phone.press("Workdays")
-            phone.waitTill { saved("Weekend").groupId == workdays }
+            phone.waitTill { saved("Weekend").groupId == workdays && phone.gone("Other alarms") }
             assertEquals("Moved to Workdays: Weekend, 09:00", nextMessage().text)
             menu("Weekend, 09:00", "Move to a group")
             phone.press("No group")

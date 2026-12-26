@@ -200,6 +200,7 @@ fun PlanrNavBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit, modifier: Mod
         BoxWithConstraints(modifier.fillMaxWidth()) {
             val screen = maxWidth
             val (left, right) = Tab.entries.take(2) to Tab.entries.drop(2)
+            if (look.barFloats && below > 0.dp) FadeAbove(below, Modifier.align(Alignment.BottomCenter))
             when {
                 look.glass -> Row(
                     Modifier.align(Alignment.BottomCenter).widthIn(max = 560.dp).padding(start = 12.dp, end = 12.dp, bottom = maxOf(below + 6.dp, 20.dp)),
@@ -238,6 +239,15 @@ fun PlanrNavBar(tab: Tab, onTab: (Tab) -> Unit, onAdd: () -> Unit, modifier: Mod
             }
         }
     }
+}
+
+/** A list goes on below a bar that floats. It fades out there, before it gets mixed up with the phone's own [buttons]. */
+@Composable
+private fun FadeAbove(buttons: Dp, modifier: Modifier) {
+    val page = PlanrTheme.look.bg
+    val fade = 28.dp
+    val high = buttons + fade
+    Box(modifier.fillMaxWidth().height(high).background(Brush.verticalGradient(0f to page.copy(alpha = 0f), fade / high to page.copy(alpha = .9f), 1f to page)))
 }
 
 /** The names' style, smaller where one of [groups] would not fit into [room] on this phone. */

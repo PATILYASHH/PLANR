@@ -5,6 +5,7 @@ import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.luminance
 import com.exosynk.planr.data.ThemeMode
 import com.exosynk.planr.data.ThemeStyle
+import com.exosynk.planr.ui.contrast
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -12,11 +13,6 @@ import org.junit.Test
 
 /** Every pair of colours that carries meaning can be told apart, in all five looks (WCAG 2.2, level AA). */
 class LookTest {
-
-    private fun contrast(a: Color, b: Color): Float {
-        val (dark, light) = listOf(a.luminance(), b.luminance()).sorted()
-        return (light + 0.05f) / (dark + 0.05f)
-    }
 
     /** What the eye sees where [this] lies on the page. */
     private fun Color.on(page: Color) = compositeOver(page)

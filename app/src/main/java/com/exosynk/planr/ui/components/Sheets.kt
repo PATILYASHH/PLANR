@@ -48,6 +48,7 @@ import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.Hue
 import com.exosynk.planr.ui.theme.NoteTint
@@ -81,6 +82,7 @@ fun PlanrSheet(title: String, onDismiss: () -> Unit, content: @Composable Column
         dragHandle = null,
         contentWindowInsets = { WindowInsets(0) },
     ) {
+        BarsInLook()
         if (look.glass) SoftenBehind()
         CompositionLocalProvider(LocalOnSheet provides true) {
             Column(
@@ -116,6 +118,19 @@ private fun Modifier.sheetSurface(): Modifier {
                 look.sheetEdge, Offset(line / 2, line / 2), Size(size.width - line, size.height + 2 * round),
                 CornerRadius(round - line / 2), Stroke(line),
             )
+        }
+    }
+}
+
+/** A sheet is a window of its own, and Compose colours the phone's bars on it for the phone's theme instead of PLANR's. */
+@Composable
+private fun BarsInLook() {
+    val window = (LocalView.current.parent as? DialogWindowProvider)?.window ?: return
+    val light = !PlanrTheme.look.dark
+    SideEffect {
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
         }
     }
 }

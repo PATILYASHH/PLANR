@@ -218,9 +218,10 @@ class RemindersScreenTest {
         screen(ALL_OF_IT) {
             phone.waitTillShown("Send invoice")
             menu("Send invoice", "Mark as done")
-            phone.waitTill { saved("Send invoice").completed }
+            phone.waitTill { saved("Send invoice").completed && phone.gone("Send invoice") }
             undo("Done: Send invoice")
-            phone.waitTill { !saved("Send invoice").completed }
+            phone.waitTillShown("Send invoice")
+            assertFalse(saved("Send invoice").completed)
 
             menu("Send invoice", "Delete")
             phone.waitTill { phone.gone("Send invoice") }

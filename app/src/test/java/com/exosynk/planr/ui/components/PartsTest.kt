@@ -1,7 +1,9 @@
 package com.exosynk.planr.ui.components
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -11,6 +13,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -32,21 +35,27 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
+import androidx.core.view.WindowCompat
 import com.exosynk.planr.ui.Tab
 import com.exosynk.planr.ui.assertAccessible
+import com.exosynk.planr.ui.contrast
 import com.exosynk.planr.ui.forEachLook
+import com.exosynk.planr.ui.picture
 import com.exosynk.planr.ui.shot
 import com.exosynk.planr.ui.show
 import com.exosynk.planr.ui.spokenName
 import com.exosynk.planr.ui.theme.ClassicLight
 import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.Hue
+import com.exosynk.planr.ui.theme.LOOKS
+import com.exosynk.planr.ui.withButtons
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.shadows.ShadowDialog
 
 /** The parts every screen is made of. */
 @RunWith(RobolectricTestRunner::class)
@@ -243,6 +252,32 @@ class PartsTest {
         phone.onNodeWithText("Notes").performClick()
         phone.onNodeWithContentDescription("Add to your day").performClick()
         assertEquals(listOf("Notes", "add"), pressed)
+    }
+
+    /** Where the bar floats, what is scrolled past goes on below it, as far as the phone's own buttons. */
+    @Test fun thePhonesButtonsStayReadable() = LOOKS.forEach { look ->
+        phone.show(look, content = {
+            Box(Modifier.fillMaxSize().background(look.text)) { PlanrNavBar(Tab.TODAY, {}, {}, Modifier.align(Alignment.BottomCenter)) }
+        }) {
+            phone.withButtons(48)
+            val screen = picture()
+            val high = 48 * screen.width / 360
+            val button = if (look.dark) Color.White else Color.Black
+            for (y in screen.height - high until screen.height) for (x in 0 until screen.width step 40) {
+                val behind = Color(screen.getPixel(x, y))
+                assertTrue("a button on $behind at $x, $y", contrast(button, behind) >= 4.5f)
+            }
+        }
+    }
+
+    /** A sheet is a window of its own, which the phone would colour for its own theme. */
+    @Test fun thePhonesBarsFollowTheLookOnASheetToo() = LOOKS.forEach { look ->
+        phone.show(look, content = { PlanrSheet("Repeat", {}) { } }) {
+            val window = ShadowDialog.getLatestDialog().window!!
+            val bars = WindowCompat.getInsetsController(window, window.decorView)
+            assertEquals("the clock is dark", !look.dark, bars.isAppearanceLightStatusBars)
+            assertEquals("the buttons are dark", !look.dark, bars.isAppearanceLightNavigationBars)
+        }
     }
 
     @Test fun choosingFromASheetReportsTheChoice() = phone.forEachLook(

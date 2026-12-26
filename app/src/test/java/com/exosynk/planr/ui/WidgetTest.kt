@@ -116,11 +116,6 @@ class WidgetTest {
     private fun View.drawnOn(wallpaper: Color): Bitmap =
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { it.eraseColor(wallpaper.toArgb()); draw(Canvas(it)) }
 
-    private fun contrast(a: Color, b: Color): Float {
-        val (dark, light) = listOf(a.luminance(), b.luminance()).sorted()
-        return (light + .05f) / (dark + .05f)
-    }
-
     // ── What they say ───────────────────────────────────────────────────
 
     @Test fun theSmallOneSaysWhatIsNext() {

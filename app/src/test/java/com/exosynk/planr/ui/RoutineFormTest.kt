@@ -71,7 +71,8 @@ class RoutineFormTest {
         forgetMessages()
     }
 
-    private fun all() = runBlocking { app.db.routineDao().getAll() }
+    /** Without when they last ran: between 23:00 and 07:00 "Bedtime" starts as soon as it is saved. */
+    private fun all() = runBlocking { app.db.routineDao().getAll() }.map { it.copy(lastRunAt = 0) }
     private fun save(r: Routine) = runBlocking { app.db.routineDao().upsert(r) }
     private fun group(name: String) = runBlocking { app.db.alarmGroupDao().upsert(AlarmGroup(name = name)) }
     private fun alarm(name: String) = runBlocking { app.db.alarmDao().upsert(Alarm(label = name, hour = 7)) }
