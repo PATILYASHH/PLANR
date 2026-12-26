@@ -226,7 +226,7 @@ class FakeConectr : FakeProvider() {
         }
         "aiSnapshot", "aiSync" -> Bundle().apply { putBoolean("ok", true) }
         "dues" -> if (refuses) throw SecurityException("Who are you?") else Bundle().apply { putString("json", dues) }
-        "places" -> if (!carriesPlaces) null else Bundle().apply { asked++; putString("json", places); putString("watch", watched.lastOrNull()) }
+        "places" -> if (refuses) throw SecurityException("Who are you?") else if (!carriesPlaces) null else Bundle().apply { asked++; putString("json", places); putString("watch", watched.lastOrNull()) }
         "watch" -> if (!carriesPlaces) null else Bundle().apply { watched += arg!!; putBoolean("ok", true) }
         else -> null
     }

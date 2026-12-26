@@ -56,6 +56,19 @@ internal fun rememberPaired(again: Any? = null): List<PairedDevices.Paired> {
     return produceState(emptyList<PairedDevices.Paired>(), rememberVisit(), again) { value = withContext(Dispatchers.IO) { PairedDevices.all(app) } }.value
 }
 
+/** The places in ExoMaps, as far as CONECTR passed them on. [missing] is the next thing to set up before it does. */
+internal class KnownPlaces(val missing: PlaceNews.Missing?, val exoMaps: Boolean, val all: List<PlaceNews.Place>)
+
+/** What was known last, until CONECTR has answered. */
+@Composable
+internal fun rememberPlaces(): KnownPlaces {
+    val app = PlanrApp.instance
+    fun known() = KnownPlaces(PlaceNews.missing(app), PlaceNews.hasExoMaps(app), PlaceNews.places(app))
+    return produceState(remember { known() }, rememberVisit()) {
+        value = withContext(Dispatchers.IO) { PlaceNews.refresh(app); known() }
+    }.value
+}
+
 /** Another number each time PLANR is back in front. */
 @Composable
 private fun rememberVisit(): Int {

@@ -235,6 +235,16 @@ class ShellTest {
         assertEquals(listOf("Party" to "Bring a cake"), runBlocking { app.db.noteDao().getAll() }.map { it.title to it.body })
     }
 
+    @Test fun whatARoutineNeedsForAPlaceHasItsOwnPage() {
+        runBlocking { app.db.routineDao().upsert(Routine.of("At work", Trigger.Place("p2", "Work"), listOf(Action.Dnd(false)))) }
+        planr("routines") {
+            phone.press("Set up: At work")
+            title("Set up places").assertIsDisplayed()
+            phone.press("Back")
+            phone.waitTillShown("At work")
+        }
+    }
+
     @Test fun routinesHaveTheirPlaceBesideAlarms() = planr("routines") {
         title("Alarms").assertIsDisplayed()
         phone.onNodeWithText("Routines").assertIsSelected()

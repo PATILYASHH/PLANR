@@ -108,6 +108,11 @@ fun PlanrPage(
     content: @Composable ColumnScope.() -> Unit,
 ) = Page(title, { PageTop(title, onBack, it) }, modifier, below, read, content)
 
+/** A part of a form that has a page of its own: see [PartTop]. */
+@Composable
+fun PartPage(title: String, onLeave: () -> Unit, modifier: Modifier = Modifier, first: Boolean = false, content: @Composable ColumnScope.() -> Unit) =
+    Page(title, { PartTop(title, onLeave, it, first) }, modifier, content = content)
+
 /** @param title is read out when the page opens. */
 @Composable
 private fun Page(

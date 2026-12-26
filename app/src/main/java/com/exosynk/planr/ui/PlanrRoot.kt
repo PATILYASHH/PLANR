@@ -65,6 +65,7 @@ import com.exosynk.planr.notes.NotesScreen
 import com.exosynk.planr.reminder.ReminderEditor
 import com.exosynk.planr.reminder.ReminderTime
 import com.exosynk.planr.reminder.RemindersScreen
+import com.exosynk.planr.routine.PlacesPage
 import com.exosynk.planr.routine.RoutineEditor
 import com.exosynk.planr.routine.RoutinesScreen
 import com.exosynk.planr.smart.AddSheet
@@ -273,6 +274,7 @@ private fun Page(name: String, open: (String) -> Unit, leave: () -> Unit, modifi
         "reminder" -> ReminderEditor(modifier, id, parts.getOrNull(2)?.toLongOrNull(), { open("note:$it") }, leave)
         "note" -> NoteEditor(modifier, id, { open("reminder:0:$it") }, { open("reminder:$it") }, leave)
         "routine" -> RoutineEditor(modifier, id, leave)
+        "places" -> PlacesPage(modifier, leave)
     }
 }
 

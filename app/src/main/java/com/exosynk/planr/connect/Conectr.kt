@@ -181,8 +181,12 @@ object Conectr {
 
     /** Opens CONECTR, or its download page when it isn't installed. */
     fun open(context: Context) {
-        val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE)
-            ?: Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES))
+        val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE) ?: return download(context)
         runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    /** Its download page, for whoever has none or an old one. */
+    fun download(context: Context) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }
