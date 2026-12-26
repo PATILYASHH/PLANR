@@ -23,7 +23,10 @@ class WifiJoinTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val wifi = app.getSystemService(WifiManager::class.java)
 
-    @Before fun nothingSuggestedYet() = FakeWifi.given.clear()
+    @Before fun nothingSuggestedYet() {
+        FakeWifi.given.clear()
+        FakeWifi.ever.clear()
+    }
 
     private fun suggested() = FakeWifi.given.map { Triple(it.ssid, it.passphrase, it.isEnhancedOpen) }
 
@@ -67,6 +70,24 @@ class WifiJoinTest {
         assertEquals(setOf("Home"), FakeWifi.given.map { it.ssid }.toSet())
         assertFalse(WifiJoin.knows(app, "Office"))
         assertTrue(WifiJoin.knows(app, "Home"))
+    }
+
+    /** Android asks at the first suggestion, and takes it for good. So this one is taken back at once. */
+    @Test fun androidsQuestionComesEarlyAndOnce() {
+        WifiJoin.setPassword(app, "Office", "correct horse")
+        WifiJoin.askAndroid(app, "Office")
+        assertEquals(listOf("Office") to emptyList<Any>(), FakeWifi.ever.toList() to suggested())
+        WifiJoin.askAndroid(app, "Office")
+        assertEquals(1, FakeWifi.ever.size)
+        assertFalse("nothing but passwords is there", WifiJoin.knows(app, "asked"))
+    }
+
+    /** A routine joined it, so Android has asked already. */
+    @Test fun whatIsSuggestedAlreadyStays() {
+        WifiJoin.join(app, "Library")
+        val before = suggested()
+        WifiJoin.askAndroid(app, "Library")
+        assertEquals(before, suggested())
     }
 
     @Test fun whatIsWrongWithWhatWasTyped() {

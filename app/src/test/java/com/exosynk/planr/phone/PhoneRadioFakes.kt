@@ -126,6 +126,7 @@ class FakeWifi : ShadowWifiManager() {
     @Implementation public override fun addNetworkSuggestions(suggestions: List<WifiNetworkSuggestion>): Int {
         if (suggestions.any { it in given }) return WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE
         given += suggestions
+        ever += suggestions.mapNotNull { it.ssid }
         return WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS
     }
 
@@ -140,5 +141,8 @@ class FakeWifi : ShadowWifiManager() {
 
     companion object {
         val given = mutableListOf<WifiNetworkSuggestion>()
+
+        /** The names of all it was ever told, also what was taken back. */
+        val ever = mutableListOf<String>()
     }
 }

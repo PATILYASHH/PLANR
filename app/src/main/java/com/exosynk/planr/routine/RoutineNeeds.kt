@@ -41,16 +41,22 @@ class RoutineNeeds(private val c: Context) {
     private val screen by lazy { Screen.allowed(c) }
     private val notifications by lazy { Notifier.canPost(c) }
     private val setUp by lazy { PlaceNews.missing(c) }
+    private val heard by lazy { PlaceNews.isFresh(c) }
     private val places by lazy { PlaceNews.places(c).map { it.id }.toSet() }
     /** Null while nobody can tell. */
     private val paired by lazy { if (devices && Radios.isOn(c, Radio.BLUETOOTH) == true) PairedDevices.all(c).map { it.address }.toSet() else null }
 
-    /** What keeps [r] from starting comes first, then what its steps miss. [typed]: networks whose password is in the form and not saved yet. */
-    fun of(r: Routine, typed: Set<String> = emptySet()): List<RoutineNeed> {
+    /**
+     * What keeps [r] from starting comes first, then what its steps miss.
+     *
+     * @param typed networks whose password is in the form and not saved yet.
+     * @param saved the conditions that ExoMaps can have heard of: those in a form are not saved yet.
+     */
+    fun of(r: Routine, typed: Set<String> = emptySet(), saved: List<Trigger> = r.parsedTrigger.conditions): List<RoutineNeed> {
         val conditions = r.parsedTrigger.conditions
         val steps = r.parsedActions
         return buildList {
-            conditions.withIndex().filter { it.value is Trigger.Place || it.value is Trigger.Wifi }.let { if (it.isNotEmpty()) addAll(places(it)) }
+            conditions.withIndex().filter { it.value is Trigger.Place || it.value is Trigger.Wifi }.let { if (it.isNotEmpty()) addAll(places(it, saved)) }
             if (!silence && steps.any(Action::needsSilence)) {
                 add(allow("Do Not Disturb", "PLANR can turn it on or off, and the sound off, once you allow it.", Fix.Page(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))))
             }
@@ -78,7 +84,9 @@ class RoutineNeeds(private val c: Context) {
         }
     }
 
-    private fun places(asked: List<IndexedValue<Trigger>>): List<RoutineNeed> {
+    private fun places(asked: List<IndexedValue<Trigger>>, saved: List<Trigger>): List<RoutineNeed> {
+        // Which apps are there is plain to see. The rest only CONECTR can tell, and nobody is worried with yesterday's news.
+        if (!heard && setUp != PlaceNews.Missing.CONECTR && setUp != PlaceNews.Missing.EXOMAPS) return emptyList()
         fun setUp(short: String) = listOf(RoutineNeed("Places", "ExoMaps notices where you are, and CONECTR tells PLANR. You set them up once.", short, Fix.Places))
         when (setUp) {
             PlaceNews.Missing.CONECTR -> return setUp("Needs CONECTR first")
@@ -93,7 +101,7 @@ class RoutineNeeds(private val c: Context) {
             val name = (t as Trigger.Place).name
             RoutineNeed(name, "It isn't in ExoMaps any more. Choose another place.", "$name isn't in ExoMaps any more", Fix.Condition(i))
         }
-        val waits = there.any { (_, t) -> !t.isOpen && !PlaceNews.isWatched(c, t) }
+        val waits = there.any { (_, t) -> t in saved && !t.isOpen && !PlaceNews.isWatched(c, t) }
         val open = PlaceNews.openExoMaps(c)
         return lost + if (!waits) emptyList() else listOf(
             RoutineNeed("ExoMaps", "It isn't looking out for this yet. Open it once, and it goes on by itself.", "Open ExoMaps once", if (open == null) Fix.Places else Fix.Page(open)),

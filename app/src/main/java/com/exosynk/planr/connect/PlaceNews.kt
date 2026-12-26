@@ -54,6 +54,9 @@ object PlaceNews {
         else -> true
     }
 
+    /** Whether CONECTR was asked just now. What it said before that may not be true any more. */
+    fun isFresh(c: Context): Boolean = System.currentTimeMillis() - prefs(c).getLong(READ, 0) in 0..ASK_AFTER
+
     /** Asks CONECTR for the last word. Blocking, off the main thread. */
     @Synchronized
     fun refresh(c: Context) {
@@ -90,12 +93,11 @@ object PlaceNews {
     }
 
     private fun news(c: Context): News? {
-        val now = System.currentTimeMillis()
         // It is told of what changes. Asking now and then is for when that got lost.
-        if (now - prefs(c).getLong(READ, 0) !in 0..ASK_AFTER) refresh(c)
+        if (!isFresh(c)) refresh(c)
         val news = last(c)?.optJSONObject("news") ?: return null
         // ExoMaps looks at least once an hour. If it doesn't, a routine must not run on for ever.
-        if (now - news.optLong("at") !in -SLACK..GOOD_FOR) return null
+        if (System.currentTimeMillis() - news.optLong("at") !in -SLACK..GOOD_FOR) return null
         return News(
             news.optJSONArray("places").objects().associate { (it.optString("id") to it.optInt("metres")) to it.opt("there") as? Boolean },
             news.optJSONArray("wifi").objects().associate { it.optString("name") to it.opt("on") as? Boolean },

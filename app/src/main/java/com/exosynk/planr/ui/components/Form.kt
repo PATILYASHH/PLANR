@@ -1,10 +1,12 @@
 package com.exosynk.planr.ui.components
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
@@ -30,6 +32,8 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.paneTitle
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.em
+import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.PlanrTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
@@ -108,10 +112,12 @@ fun PlanrPage(
     content: @Composable ColumnScope.() -> Unit,
 ) = Page(title, { PageTop(title, onBack, it) }, modifier, below, read, content)
 
-/** A part of a form that has a page of its own: see [PartTop]. */
+/** A part of a form that has a page of its own: see [PartTop]. Android's own Back leaves only this part. */
 @Composable
-fun PartPage(title: String, onLeave: () -> Unit, modifier: Modifier = Modifier, first: Boolean = false, content: @Composable ColumnScope.() -> Unit) =
+fun PartPage(title: String, onLeave: () -> Unit, modifier: Modifier = Modifier, first: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
+    BackHandler(onBack = onLeave)
     Page(title, { PartTop(title, onLeave, it, first) }, modifier, content = content)
+}
 
 /** @param title is read out when the page opens. */
 @Composable
@@ -149,6 +155,17 @@ private fun Page(
 fun FormNote(text: String, warn: Boolean = false) {
     val look = PlanrTheme.look
     Text(text, Modifier.padding(horizontal = 4.dp, vertical = 8.dp), style = look.type.body, color = if (warn) look.danger else look.muted)
+}
+
+/** The same more quietly, with a picture beside it. */
+@Composable
+fun PicNote(icon: Glyph, text: String, modifier: Modifier = Modifier) {
+    val look = PlanrTheme.look
+    val style = look.type.detail.copy(lineHeight = 1.4.em)
+    Row(modifier.fillMaxWidth().padding(start = 4.dp, end = 4.dp, top = 10.dp), Arrangement.spacedBy(10.dp)) {
+        Pic(icon, besideLine(style), size = 20.dp, tint = look.muted, line = true)
+        Text(text, Modifier.weight(1f).alignByBaseline(), style = style, color = look.muted)
+    }
 }
 
 /**

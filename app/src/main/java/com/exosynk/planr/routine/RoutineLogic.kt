@@ -57,6 +57,10 @@ object RoutineLogic {
         else -> null
     }
 
+    /** Why the conditions of [t] can never be true together. Null if they can. */
+    fun clash(t: Trigger): String? =
+        if (t.needsAll && t.conditions.count { !it.lasts } > 1) "Two moments can't happen together. Choose Any of these, or give the time an end." else null
+
     /** What has to be done before [r] can be saved. Null when nothing is missing. */
     fun missing(r: Routine): String? {
         val t = r.parsedTrigger
@@ -67,7 +71,7 @@ object RoutineLogic {
             t.conditions.any { it is Trigger.Place && it.id.isEmpty() } -> "Choose the place."
             t.conditions.any { it is Trigger.Bluetooth && it.address.isEmpty() } -> "Choose the device."
             t.conditions.any { it is Trigger.Wifi && it.name.isEmpty() } -> "Choose the network."
-            t.needsAll && t.conditions.count { !it.lasts } > 1 -> "Two moments can't happen together. Choose Any of these, or give the time an end."
+            clash(t) != null -> clash(t)
             steps.isEmpty() -> "Add a step: what should happen?"
             steps.any { it is Action.ConnectDevice && it.address.isEmpty() } -> "Choose the device."
             steps.any { it is Action.JoinWifi && it.name.isEmpty() } -> "Choose the network."

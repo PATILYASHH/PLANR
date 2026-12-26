@@ -140,15 +140,15 @@ object RoutineEngine {
         val running = Running(app)
         var before = running.before(r.id) ?: return
         Radio.entries.forEach { Notifier.noTap(app, r.id, it) }
-        if (r.undoOnEnd) {
-            running.laterThan(r.id).forEach { later ->
-                val theirs = running.before(later) ?: return@forEach
-                before = Steps.handOver(before, theirs)
-                running.put(later, theirs)
-                running.put(r.id, before)
-            }
-            Steps(app, r, byHand).putBack(before)
+        // Whether it leaves a network is a choice of its own, in the step that joins it.
+        if (!r.undoOnEnd) before = Steps.onlyNetworks(before)
+        running.laterThan(r.id).forEach { later ->
+            val theirs = running.before(later) ?: return@forEach
+            before = Steps.handOver(before, theirs)
+            running.put(later, theirs)
+            running.put(r.id, before)
         }
+        Steps(app, r, byHand).putBack(before)
         // Forgotten only once it's undone: if PLANR is stopped in between, the next look tries again.
         running.forget(r.id)
     }

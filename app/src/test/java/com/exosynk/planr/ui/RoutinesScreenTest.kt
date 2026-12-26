@@ -13,6 +13,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -55,6 +58,7 @@ import com.exosynk.planr.use24Hours
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -191,6 +195,25 @@ class RoutinesScreenTest {
             running.forget(id)
             phone.waitTill { "Bedtime" in phone.spoken() && phone.gone("Stop: Bedtime") }
             phone.find("Run now: Bedtime")
+        }
+    }
+
+    /** A card that grows a moment later would push away what someone had looked at before. */
+    @Test fun aCardIsCompleteFromTheStart() {
+        shadowOf(notifications).setNotificationPolicyAccessGranted(false)
+        running.start(save(bedtime))
+        var open by mutableStateOf(false)
+        phone.show(ClassicLight, content = { if (open) Screen() }) {
+            phone.mainClock.autoAdvance = false
+            open = true
+            for (frame in 1..1_000) {
+                if (!phone.gone("Edit: Bedtime")) break
+                Thread.sleep(2)
+                phone.mainClock.advanceTimeByFrame()
+            }
+            assertFalse("that something is missing", phone.gone("Fix: Bedtime"))
+            assertFalse("that it runs", phone.gone("Stop: Bedtime"))
+            phone.mainClock.autoAdvance = true
         }
     }
 

@@ -51,7 +51,7 @@ class OneTapActivity : ComponentActivity() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
         /** Android's own switches, the smallest first. Not every phone has all of them. */
-        private fun switches(radio: Radio, on: Boolean): List<Intent> = when {
+        internal fun switches(radio: Radio, on: Boolean): List<Intent> = when {
             radio == Radio.WIFI -> listOf(Settings.Panel.ACTION_WIFI, Settings.ACTION_WIFI_SETTINGS)
             on -> listOf(BluetoothAdapter.ACTION_REQUEST_ENABLE, Settings.ACTION_BLUETOOTH_SETTINGS)
             // Android has this question too, only not in its documentation.

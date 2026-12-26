@@ -194,6 +194,9 @@ class Steps(private val app: PlanrApp, private val r: Routine, private val byHan
             return left
         }
 
+        /** What [before] knows about networks that were joined. */
+        fun onlyNetworks(before: JSONObject): JSONObject = JSONObject().apply { before.optJSONObject(JOINED)?.let { put(JOINED, it) } }
+
         private fun JSONObject.first(key: String, value: Any) {
             if (!has(key)) put(key, value)
         }

@@ -161,6 +161,38 @@ class RoutineNeedsTest {
         assertEquals("Gym isn't in ExoMaps any more", short(Trigger.Place("p7", "Gym")).single())
     }
 
+    /** In a form: ExoMaps can only look out for what it was asked, and that is what is saved. */
+    @Test fun whatIsNotSavedYetIsNotMissingYet() {
+        allow(true)
+        FakeConectr.installApp(app)
+        app.hasExoMaps()
+        FakeConectr.places = news()
+        PlaceNews.refresh(app)
+        fun needs(saved: List<Trigger>) = RoutineNeeds(app).of(Routine.of("Home", Trigger.Several(true, listOf(home, Trigger.Wifi("Office"))), emptyList()), saved = saved).map { it.short }
+        assertEquals(emptyList<String>(), needs(saved = emptyList()))
+        assertEquals("another place", emptyList<String>(), needs(saved = listOf(home.copy(id = "p2", name = "Work"))))
+        assertEquals("farther away", emptyList<String>(), needs(saved = listOf(home.copy(metres = 300))))
+        assertEquals(listOf("Open ExoMaps once"), needs(saved = listOf(home)))
+        assertEquals(listOf("Open ExoMaps once"), needs(saved = listOf(Trigger.Wifi("Office"))))
+    }
+
+    /** What PLANR heard last may be from yesterday. Until it asks again, nobody has to put anything right. */
+    @Test fun oldNewsIsNoReasonToWorry() {
+        allow(true)
+        assertEquals("an app that isn't there needs no asking", "Needs CONECTR first", short(home).single())
+        FakeConectr.installApp(app)
+        assertEquals("Needs ExoMaps first", short(home).single())
+        app.hasExoMaps()
+        assertEquals("never asked so far", emptyList<String>(), short(home))
+        FakeConectr.places = news()
+        PlaceNews.refresh(app)
+        assertEquals("Open ExoMaps once", short(home).single())
+        PlaceNews.makeOld(app)
+        val before = FakeConectr.asked
+        assertEquals(emptyList<String>(), short(home))
+        assertEquals("CONECTR may take its time", before, FakeConectr.asked)
+    }
+
     // ── Putting it right ────────────────────────────────────────────────
 
     @Test fun whereEachIsPutRight() {

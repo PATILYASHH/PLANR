@@ -2,13 +2,7 @@ package com.exosynk.planr.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.AnimatedContentTransitionScope
-import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
-import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.BringIntoViewSpec
@@ -87,7 +81,6 @@ import com.exosynk.planr.ui.settings.BackupPage
 import com.exosynk.planr.ui.settings.ConnectedAppsPage
 import com.exosynk.planr.ui.settings.NotificationsPage
 import com.exosynk.planr.ui.settings.SettingsScreen
-import com.exosynk.planr.ui.theme.Look
 import com.exosynk.planr.ui.theme.PlanrTheme
 import com.exosynk.planr.ui.theme.moves
 import kotlinx.coroutines.launch
@@ -114,14 +107,8 @@ fun PlanrRoot(asked: Destination?, onThere: () -> Unit = {}) {
     val pages = rememberSaveable(saver = Pages.Saver) { Pages() }
     val kept = rememberSaveableStateHolder()
 
-    fun change(how: Pages.() -> Unit) {
-        val before = pages.all
-        pages.how()
-        // What was typed into a page that was left is not needed any more.
-        (before - pages.all.toSet()).forEach { kept.removeState(it.visit) }
-    }
-    val open: (String) -> Unit = { name -> change { open(name) } }
-    val leave: () -> Unit = { change { leave() } }
+    val open: (String) -> Unit = { name -> kept.change(pages) { open(name) } }
+    val leave: () -> Unit = { kept.change(pages) { leave() } }
 
     LaunchedEffect(asked) {
         val to = asked ?: return@LaunchedEffect
@@ -130,7 +117,7 @@ fun PlanrRoot(asked: Destination?, onThere: () -> Unit = {}) {
         tabName = to.tab.name
         routines = to.routines
         if (to.tab == Tab.TODAY) pickedDay = null
-        change { openFromOutside(to.page) }
+        kept.change(pages) { openFromOutside(to.page) }
         onThere()
     }
 
@@ -251,14 +238,6 @@ private fun Tabs(
     }
 }
 
-/** A page comes in from the side it was opened towards, and goes back the same way. */
-private fun AnimatedContentTransitionScope<OpenPage?>.turn(look: Look): ContentTransform {
-    val deeper = (targetState?.visit ?: 0) > (initialState?.visit ?: 0)
-    val way = if (deeper) SlideDirection.Start else SlideDirection.End
-    return slideIntoContainer(way, look.moves()) { it / 8 } + fadeIn(look.moves()) togetherWith
-        slideOutOfContainer(way, look.moves()) { it / 8 } + fadeOut(look.moves())
-}
-
 @Composable
 private fun Page(name: String, open: (String) -> Unit, leave: () -> Unit, modifier: Modifier) {
     val parts = name.split(':')
@@ -273,7 +252,7 @@ private fun Page(name: String, open: (String) -> Unit, leave: () -> Unit, modifi
         "alarm" -> AlarmEditor(modifier, id, leave)
         "reminder" -> ReminderEditor(modifier, id, parts.getOrNull(2)?.toLongOrNull(), { open("note:$it") }, leave)
         "note" -> NoteEditor(modifier, id, { open("reminder:0:$it") }, { open("reminder:$it") }, leave)
-        "routine" -> RoutineEditor(modifier, id, leave)
+        "routine" -> RoutineEditor(modifier, id, open, leave)
         "places" -> PlacesPage(modifier, leave)
     }
 }

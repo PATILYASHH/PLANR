@@ -22,6 +22,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.exosynk.planr.ui.theme.Glyph
@@ -101,11 +102,13 @@ fun <T> CardRows(items: List<T>, id: (T) -> Any, first: Int = 30, row: @Composab
 
 /** In place of a list that has nothing in it: what belongs there, and how to begin. */
 @Composable
-fun EmptyCard(title: String, hint: String? = null, action: String? = null, onAction: () -> Unit = {}) {
+fun EmptyCard(title: String, hint: String? = null, action: String? = null, icon: Glyph = Glyph.ADD, onAction: () -> Unit = {}) {
     val look = PlanrTheme.look
     PlanrCard(padding = PaddingValues(16.dp)) {
-        Text(title, style = look.type.value, color = look.text)
-        if (hint != null) Text(hint, Modifier.padding(top = 2.dp), style = look.type.detail, color = look.muted)
-        if (action != null) PlanrButton(action, onAction, Modifier.padding(top = 12.dp), kind = ButtonKind.TONAL, icon = Glyph.ADD)
+        Column(Modifier.semantics(mergeDescendants = true) { }) {
+            Text(title, style = look.type.value, color = look.text)
+            if (hint != null) Text(hint, Modifier.padding(top = 2.dp), style = look.type.detail, color = look.muted)
+        }
+        if (action != null) PlanrButton(action, onAction, Modifier.padding(top = 12.dp), kind = ButtonKind.TONAL, icon = icon)
     }
 }

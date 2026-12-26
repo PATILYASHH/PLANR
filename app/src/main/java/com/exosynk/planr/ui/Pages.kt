@@ -1,8 +1,17 @@
 package com.exosynk.planr.ui
 
+import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedContentTransitionScope.SlideDirection
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.saveable.SaveableStateHolder
 import androidx.compose.runtime.saveable.Saver
+import com.exosynk.planr.ui.theme.Look
+import com.exosynk.planr.ui.theme.moves
 
 /**
  * A page that is open on top of the tabs.
@@ -36,6 +45,8 @@ class Pages private constructor(open: List<OpenPage>, unsaved: List<OpenPage>) {
         open.removeLastOrNull()
     }
 
+    fun leaveAll() = open.clear()
+
     /** [page] is a form, and leaving it now would lose something. */
     fun mark(page: OpenPage, isUnsaved: Boolean) {
         if (isUnsaved) unsaved.add(page) else unsaved.remove(page)
@@ -60,15 +71,33 @@ class Pages private constructor(open: List<OpenPage>, unsaved: List<OpenPage>) {
         private fun isNewForm(name: String) = name.split(':').let { it[0] in FORMS && (it.getOrNull(1)?.toLongOrNull() ?: 0) <= 0 }
 
         /** [saved] may come from another version of PLANR: right after an update, Android hands over what the old one kept. */
-        fun restore(saved: Any?): Pages {
+        fun restore(saved: Any?, known: Set<String> = KNOWN): Pages {
             val kept = (saved as? List<*>).orEmpty().mapNotNull { entry ->
                 val (visit, name) = (entry as? String)?.removeSuffix(UNSAVED)?.split(' ', limit = 2)?.takeIf { it.size == 2 } ?: return@mapNotNull null
-                val page = visit.toIntOrNull()?.takeIf { name.substringBefore(':') in KNOWN }?.let { OpenPage(name, it) }
+                val page = visit.toIntOrNull()?.takeIf { name.substringBefore(':') in known }?.let { OpenPage(name, it) }
                 page?.to(entry.endsWith(UNSAVED))
             }
             return Pages(kept.map { it.first }, kept.filter { it.second }.map { it.first })
         }
 
-        val Saver: Saver<Pages, Any> = Saver(save = { it.save() }, restore = { restore(it) })
+        val Saver: Saver<Pages, Any> = saver(KNOWN)
+
+        /** For other pages than those on top of the tabs: the ones that are [known]. */
+        fun saver(known: Set<String>): Saver<Pages, Any> = Saver(save = { it.save() }, restore = { restore(it, known) })
     }
+}
+
+/** Changes which [pages] are open. What was typed into one that was left is not needed any more. */
+internal fun SaveableStateHolder.change(pages: Pages, how: Pages.() -> Unit) {
+    val before = pages.all
+    pages.how()
+    (before - pages.all.toSet()).forEach { removeState(it.visit) }
+}
+
+/** A page comes in from the side it was opened towards, and goes back the same way. */
+internal fun AnimatedContentTransitionScope<OpenPage?>.turn(look: Look): ContentTransform {
+    val deeper = (targetState?.visit ?: 0) > (initialState?.visit ?: 0)
+    val way = if (deeper) SlideDirection.Start else SlideDirection.End
+    return slideIntoContainer(way, look.moves()) { it / 8 } + fadeIn(look.moves()) togetherWith
+        slideOutOfContainer(way, look.moves()) { it / 8 } + fadeOut(look.moves())
 }

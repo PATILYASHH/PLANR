@@ -1,8 +1,5 @@
 package com.exosynk.planr.routine
 
-import android.app.NotificationManager
-import android.content.Intent
-import android.provider.Settings
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,10 +19,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -36,11 +30,9 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.max
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.alarm.AlarmGroup
-import com.exosynk.planr.alarm.AlarmNeed
 import com.exosynk.planr.alarm.AlarmTime
 import com.exosynk.planr.alarm.said
 import com.exosynk.planr.phone.PairedDevices
@@ -60,7 +52,6 @@ import com.exosynk.planr.ui.components.SectionHead
 import com.exosynk.planr.ui.components.Snack
 import com.exosynk.planr.ui.components.besideLine
 import com.exosynk.planr.ui.components.onceRead
-import com.exosynk.planr.ui.components.openSettings
 import com.exosynk.planr.ui.components.rememberNow
 import com.exosynk.planr.ui.components.withMargins
 import com.exosynk.planr.ui.theme.Glyph
@@ -69,7 +60,7 @@ import java.time.LocalDateTime
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
-private class Saved(val routines: List<Routine>, val alarms: List<Alarm>, val groups: List<AlarmGroup>)
+private class Saved(val routines: List<Routine>, val alarms: List<Alarm>, val groups: List<AlarmGroup>, val running: Map<Long, Long>)
 
 /** Every routine as a card that says when it starts and what it does, and whether it runs or misses something. */
 @Composable
@@ -77,20 +68,19 @@ fun RoutinesScreen(room: PaddingValues, top: @Composable () -> Unit, open: (Stri
     val app = PlanrApp.instance
     // Null until it is read: an empty list would flash by first.
     val saved = remember {
-        combine(app.db.routineDao().observeAll(), app.db.alarmDao().observeAll(), app.db.alarmGroupDao().observeAll(), ::Saved)
+        combine(app.db.routineDao().observeAll(), app.db.alarmDao().observeAll(), app.db.alarmGroupDao().observeAll(), RoutineEngine.running(app), ::Saved)
     }.collectAsState(null).value
-    val running by remember { RoutineEngine.running(app) }.collectAsState(emptyMap())
     val labels = rememberLabels(saved?.alarms, saved?.groups.orEmpty())
-    val routines = saved?.routines.orEmpty()
     // One that is off does nothing, so it misses nothing either.
-    val needs = rememberNeeds(routines.filter { it.enabled || it.isByHand })
-    val fix = rememberFix(needs.look, open)
+    val needs = rememberNeeds(saved?.routines?.filter { it.enabled || it.isByHand })
+    val fix = rememberFix({ needs?.look?.invoke() }, open)
     val devices = rememberPaired(needs)
     val now = rememberNow()
 
-    LazyColumn(Modifier.fillMaxSize(), onceRead(saved != null) { rememberLazyListState() }, contentPadding = room.withMargins()) {
+    LazyColumn(Modifier.fillMaxSize(), onceRead(saved != null && needs != null) { rememberLazyListState() }, contentPadding = room.withMargins()) {
         item("top") { top() }
-        if (saved == null) return@LazyColumn
+        if (saved == null || needs == null) return@LazyColumn
+        val routines = saved.routines
         if (routines.isEmpty()) {
             item("nothing") {
                 Box(Modifier.padding(top = 14.dp)) {
@@ -103,7 +93,7 @@ fun RoutinesScreen(room: PaddingValues, top: @Composable () -> Unit, open: (Stri
             }
         }
         items(routines, { it.id }) { r ->
-            RoutineCard(r, running[r.id], needs[r.id].firstOrNull(), labels, { address -> devices.firstOrNull { it.address == address }?.kind }, now, open) { need ->
+            RoutineCard(r, saved.running[r.id], needs[r.id].firstOrNull(), labels, { address -> devices.firstOrNull { it.address == address }?.kind }, now, open) { need ->
                 fix(need) { open("routine:${r.id}") }
             }
         }
@@ -195,8 +185,6 @@ private fun Line(label: String, text: String) {
 
 private val Routine.isByHand: Boolean get() = parsedTrigger == Trigger.Manual
 
-// ── What the form needs too ─────────────────────────────────────────────
-
 /** @param alarms null while they are read, so that none of them is taken for deleted. */
 @Composable
 internal fun rememberLabels(alarms: List<Alarm>?, groups: List<AlarmGroup>): RoutineLabels {
@@ -209,26 +197,4 @@ internal fun rememberLabels(alarms: List<Alarm>?, groups: List<AlarmGroup>): Rou
             bySelf = { Steps.isBySelf(PlanrApp.instance, it) },
         )
     }
-}
-
-/** Whether PLANR may silence the phone. Looks again on the way back from the phone's settings. */
-@Composable
-internal fun rememberSilence(): AlarmNeed {
-    val context = LocalContext.current
-    fun look() = context.getSystemService(NotificationManager::class.java)?.isNotificationPolicyAccessGranted == true
-    var ok by remember { mutableStateOf(look()) }
-    LifecycleResumeEffect(Unit) {
-        ok = look()
-        onPauseOrDispose { }
-    }
-    return AlarmNeed(
-        "Do Not Disturb", "PLANR can turn it on or off, and the sound off, once you allow it.", ok,
-        Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS),
-    )
-}
-
-@Composable
-internal fun rememberOpen(): (AlarmNeed) -> Unit {
-    val context = LocalContext.current
-    return { need -> need.fix?.let { context.openSettings(it) } }
 }

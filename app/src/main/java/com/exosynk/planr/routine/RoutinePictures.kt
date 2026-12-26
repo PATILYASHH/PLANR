@@ -4,6 +4,35 @@ import com.exosynk.planr.phone.PairedDevices.Kind
 import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.Hue
 
+/** The kinds of conditions, and what each is [about]. */
+internal enum class ConditionKind(val about: String, val title: String, val icon: Glyph, val hue: Hue?) {
+    TIME("Time", "Time and days", Glyph.SCHEDULE, Hue.BLUE),
+    ALARM("Time", "You stop an alarm", Glyph.ALARM, Hue.ORANGE),
+    PLACE("Place", "You arrive or leave", Glyph.PLACE, Hue.GREEN),
+    DEVICE("Connections", "Bluetooth device", Glyph.BLUETOOTH, Hue.BLUE),
+    NETWORK("Connections", "Wi-Fi network", Glyph.WIFI, Hue.PURPLE),
+    CHARGER("Phone", "Charging", Glyph.CHARGING, Hue.GREEN),
+    HAND("Phone", "You run it", Glyph.TOUCH, null),
+}
+
+internal val Trigger.kind: ConditionKind
+    get() = when (this) {
+        is Trigger.Time -> ConditionKind.TIME
+        is Trigger.AlarmDismissed -> ConditionKind.ALARM
+        is Trigger.Place -> ConditionKind.PLACE
+        is Trigger.Bluetooth -> ConditionKind.DEVICE
+        is Trigger.Wifi -> ConditionKind.NETWORK
+        is Trigger.Power -> ConditionKind.CHARGER
+        Trigger.Manual, is Trigger.Several -> ConditionKind.HAND
+    }
+
+internal val StepKind.hue: Hue
+    get() = when (this) {
+        StepKind.WIFI, StepKind.JOIN -> Hue.PURPLE
+        StepKind.BLUETOOTH, StepKind.DEVICE -> Hue.BLUE
+        else -> Hue.ORANGE
+    }
+
 /** The picture on a routine's card: what starts it, the first if there are several. [kind] says what a paired device is. */
 internal fun tile(t: Trigger, kind: (address: String) -> Kind?): Pair<Glyph, Hue?> = when (t) {
     Trigger.Manual -> Glyph.ROUTINE to null

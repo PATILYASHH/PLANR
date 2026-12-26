@@ -17,6 +17,8 @@ import java.nio.charset.StandardCharsets
 object WifiJoin {
 
     private const val PASSWORDS = "wifi_passwords"
+    private const val QUESTION = "wifi_question"
+    private const val ASKED = "asked"
 
     /** False when Android doesn't take the suggestion. */
     fun join(c: Context, name: String): Boolean = runCatching {
@@ -27,6 +29,18 @@ object WifiJoin {
         val new = wanted.filter { w -> there.none { same(it, w) } }
         new.isEmpty() || wifi.addNetworkSuggestions(new) == WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS
     }.getOrDefault(false)
+
+    /**
+     * Lets Android's question come now, while the person has just typed [name], and not at the hour
+     * when a routine wants to join it. The question stays, and its answer counts, although the
+     * suggestion is taken back at once.
+     */
+    fun askAndroid(c: Context, name: String) {
+        val question = c.getSharedPreferences(QUESTION, Context.MODE_PRIVATE)
+        if (question.getBoolean(ASKED, false) || isSuggested(c, name) || !join(c, name)) return
+        leave(c, name)
+        question.edit { putBoolean(ASKED, true) }
+    }
 
     /** Whether PLANR told Android to join it. */
     fun isSuggested(c: Context, name: String): Boolean = runCatching { wifi(c)?.networkSuggestions.orEmpty().any { it.ssid == name } }.getOrDefault(false)
@@ -55,6 +69,9 @@ object WifiJoin {
 
     /** Whether its password was typed on this phone, or that it has none. */
     fun knows(c: Context, name: String): Boolean = passwords(c).contains(name)
+
+    /** False for a network that has none. */
+    fun hasPassword(c: Context, name: String): Boolean = password(c, name) != null
 
     /** Nothing: the network has none. */
     fun setPassword(c: Context, name: String, password: String) = passwords(c).edit { putString(name, password) }

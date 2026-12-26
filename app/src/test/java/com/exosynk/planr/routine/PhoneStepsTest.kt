@@ -298,6 +298,27 @@ class PhoneStepsTest {
         assertEquals(setOf("Café"), FakeWifi.given.map { it.ssid }.toSet())
     }
 
+    /** Whether the volume and the like go back is another choice, and isn't even shown where only a network is joined. */
+    @Test fun leavingDoesNotAskWhetherTheRestGoesBack() = runBlocking {
+        wifi.isWifiEnabled = true
+        evening(Action.JoinWifi("Office"), Action.JoinWifi("Café", leave = false), Action.MediaVolume(0), undo = false)
+        assertEquals(setOf("Office", "Café"), FakeWifi.given.map { it.ssid }.toSet())
+        time(23)
+        assertEquals(setOf("Café"), FakeWifi.given.map { it.ssid }.toSet())
+        assertEquals("this stays", 0, volume)
+    }
+
+    /** The one that started later still needs it, and leaves it when it ends. */
+    @Test fun aNetworkThatAnotherOneStillUsesIsNotLeft() = runBlocking {
+        wifi.isWifiEnabled = true
+        evening(Action.JoinWifi("Office"), undo = false)
+        Routines.save(app, Routine.of("Late", Trigger.Time(18 * 60, 60), listOf(Action.JoinWifi("Office")), id = 6))
+        time(23)
+        assertEquals(setOf("Office"), FakeWifi.given.map { it.ssid }.toSet())
+        time(1)
+        assertEquals(emptyList<Any>(), FakeWifi.given)
+    }
+
     @Test fun wifiIsOffSoATapComesFirst() = runBlocking {
         evening(Action.JoinWifi("Office"))
         assertEquals(listOf("Evening at home" to "Tap to turn Wi-Fi on and join Office"), asked())
