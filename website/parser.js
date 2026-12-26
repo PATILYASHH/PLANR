@@ -135,7 +135,8 @@ function toTime(hour, minute, half) {
 /** Short words are a title; anything longer gets its first sentence as one and is kept whole below it. */
 function asNote(words) {
   if (words.length <= 60) return [upper(words), '']
-  return [upper(words.split(/(?<=[.!?])\s+/)[0].slice(0, 60)), words]
+  const [first] = /^.*?[.!?](?=\s)/.exec(words) ?? [words]
+  return [upper(first.slice(0, 60)), words]
 }
 
 /**

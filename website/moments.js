@@ -161,7 +161,7 @@ function shop(root) {
       h('div', { class: `card shop${colour === 'none' ? '' : ' n-' + colour}` },
         h('p', { class: 'name' }, 'Shopping', icon('pin')),
         things.map((c, n) => h('button', { class: 'check', type: 'button', role: 'checkbox', 'aria-checked': String(c[1]), 'data-key': 'thing-' + n, onclick: () => { c[1] = !c[1]; draw() } }, icon(c[1] ? 'box-on' : 'box'), h('span', {}, c[0]))),
-        h('form', { onsubmit: (e) => { e.preventDefault(); const text = field.value.trim(); if (text && things.length < 9) { things.push([text, false]); draw(); say(`${text} added`) } } }, icon('add'), field),
+        h('form', { onsubmit: (e) => { e.preventDefault(); const text = field.value.trim(); if (text && things.length < 30) { things.push([text, false]); draw(); say(`${text} added`) } } }, icon('add'), field),
         h('small', {}, h('b', {}, `${things.filter(([, yes]) => yes).length} of ${things.length} done`))),
       h('div', { class: 'colours', role: 'group', 'aria-label': 'Colour of the note' }, colours.map(([id, name]) => h('button', { class: 'colour', type: 'button', 'aria-pressed': String(id === colour), 'aria-label': name, 'data-key': 'colour-' + id, onclick: () => { colour = id; draw() } }, h('i', { class: id === 'none' ? '' : 'n-' + id }, icon('check'))))))
   }

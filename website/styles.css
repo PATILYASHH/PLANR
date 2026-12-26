@@ -319,7 +319,7 @@ html:not(.js) .plan, html:not(.js) .tries, html:not(.js) .hero-phone figcaption 
 [data-look=noir] .tab[aria-pressed=true] i { background: var(--primary); color: var(--on-primary); }
 [data-look=noir][data-tone=light] .add { border: var(--w-edge) solid var(--edge); }
 [data-look=glass] .bar { margin: 0 12px 18px; }
-[data-look=glass] .bar::before { content: ""; position: absolute; inset: 0 72px 0 0; border-radius: 34px; background: var(--bar); backdrop-filter: blur(14px); border: 1px solid var(--edge); z-index: -1; }
+[data-look=glass] .bar::before { content: ""; position: absolute; inset: 0 72px 0 0; border-radius: 34px; background: var(--bar); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border: 1px solid var(--edge); z-index: -1; }
 [data-look=glass] .bar .add { order: 9; width: 64px; height: 64px; margin: 0 0 0 12px; background: #0a84ff; }
 [data-look=glass] .bar .tab { margin: 4px 0; border-radius: 28px; }
 [data-look=glass] .bar .tab:first-of-type { margin-left: 4px; }

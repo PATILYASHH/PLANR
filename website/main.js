@@ -117,6 +117,11 @@ const field = by('plan-text')
 const read = by('plan-read')
 const add = by('plan-add')
 
+function write(text) {
+  field.value = text
+  readPlan()
+}
+
 function readPlan() {
   const now = new Date()
   const r = parse(field.value, now)
@@ -131,27 +136,27 @@ function addPlan() {
   if (add.disabled) return
   const said = planr.add(r)
   planr.snack(said)
-  field.value = ''
-  readPlan()
+  write('')
 }
 
 /** One plan types itself, to show how it goes. The first touch or key ends that. */
+const FIRST = 'call Maa at 9 pm'
 let opening = !still.matches
 const pause = (ms) => new Promise((ok) => setTimeout(ok, ms))
 async function open() {
-  const text = 'call Maa at 9 pm'
-  if (!opening) { field.value = text; readPlan(); return }
+  if (!opening) return write(FIRST)
   await pause(900)
-  for (let n = 1; n <= text.length && opening; n++) {
-    field.value = text.slice(0, n)
-    readPlan()
-    await pause(text[n - 1] === ' ' ? 120 : 62)
+  for (let n = 1; n <= FIRST.length && opening; n++) {
+    write(FIRST.slice(0, n))
+    await pause(FIRST[n - 1] === ' ' ? 120 : 62)
   }
 }
-function taken() {
+function taken(e) {
   if (!opening) return
   opening = false
   read.setAttribute('role', 'status')
+  // Whoever is quicker than the typing adds the whole plan, not half of it.
+  if (add.contains(e.target)) write(FIRST)
 }
 each('#plan, #tries', (el) => ['pointerdown', 'keydown', 'focusin'].forEach((e) => el.addEventListener(e, taken)))
 
@@ -169,8 +174,7 @@ by('plan').addEventListener('submit', (e) => {
   }
 })
 each('#tries button', (b) => b.addEventListener('click', () => {
-  field.value = b.textContent
-  readPlan()
+  write(b.textContent)
   say(read.textContent)
 }))
 
