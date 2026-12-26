@@ -227,11 +227,14 @@ CONECTR**, which keeps its name.
 
 - **Let AI apps use PLANR**: the switch that is there today.
 - **What they may change:** Reminders, Alarms, Routines, Notes. Each is **Ask me
-  first** until you choose **Without asking**. Deleting always asks.
+  first** until you choose **Without asking**. Deleting always asks. **My call:** so
+  does a suggested routine with a step on a computer, new or changed: it reaches
+  beyond this phone.
 - **What they can see:** Reminders and notes; Alarms and routines; Names of places,
   networks and devices. **My call:** for people who shared before this version,
   Alarms and routines starts off, since they never agreed to it. For new ones it is
-  on. Names are off for everyone.
+  on. Names are off for everyone. They cover NFC tags too, and what a routine opens
+  on a computer.
 - Something done without asking shows a notification that says what changed. Tapping
   it opens the thing.
 

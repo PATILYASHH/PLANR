@@ -48,6 +48,12 @@ class NotifierTest {
 
     private val tomorrow = LocalDate.now().plusDays(1).atTime(18, 0)
 
+    /** A routine with two messages, or two steps on a computer, says both, however quickly it goes. */
+    @Test fun noMessageTakesThePlaceOfAnother() {
+        repeat(40) { Notifier.routine(app, "Message $it", pastDnd = false) }
+        assertEquals((0 until 40).map { "Message $it" }.toSet(), shown.map { it.text }.toSet())
+    }
+
     @Test fun aReminder() {
         val mum = Reminder(title = "Call Mum", notes = "Sunday lunch", dueAt = ReminderTime.toMillis(tomorrow)).withContact(ReminderContact("Mum", "5550100"))
         Notifier.reminder(app, mum, early = false)

@@ -15,6 +15,10 @@ import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.engine.WakeProvider
 import com.exosynk.planr.notes.Note
 import com.exosynk.planr.reminder.Reminder
+import com.exosynk.planr.routine.Action
+import com.exosynk.planr.routine.DeviceCommand
+import com.exosynk.planr.routine.Routine
+import com.exosynk.planr.routine.Trigger
 import com.exosynk.planr.settle
 import com.exosynk.planr.ui.MainActivity
 import com.exosynk.planr.use24Hours
@@ -109,6 +113,29 @@ class AiWithoutAskingTest {
         takeIn()
         assertEquals(1, reminders().size)
         assertEquals(listOf("gone", "dark", "all"), waiting)
+    }
+
+    /** That is beyond this phone: whoever tricks an AI app could have it open any page there. */
+    @Test fun aStepOnAComputerAlwaysAsks() {
+        allow(AiKind.ROUTINES)
+        val mine = runBlocking { app.db.routineDao().upsert(Routine.of("Mine", Trigger.Power(), listOf(Action.OnDevice(DeviceCommand.LOCK)))) }
+        val volume = """{"type":"media_volume","percent":20}"""
+        fun routine(id: String, vararg steps: String, change: Long? = null) = FakeConectr.suggestion(
+            id, if (change == null) "add_routine" else "update_routine",
+            JSONObject().put("id", change).put("name", id).put("conditions", JSONArray("""[{"type":"charger"}]""")).put("steps", JSONArray(steps.joinToString(prefix = "[", postfix = "]"))), id, "Claude",
+        )
+        FakeConectr.brings(
+            routine("quiet", volume),
+            routine("page", volume, """{"type":"on_computer","command":"openUrl","value":"https://a.example"}"""),
+            routine("spaces", """{"type":" on_computer ","command":"lockPc"}"""),
+            routine("still there", volume, """{"type":"on_computer","command":"lockPc"}""", change = mine),
+        )
+        takeIn()
+        assertEquals(listOf("page", "spaces", "still there"), waiting)
+        assertEquals(listOf("quiet" to "applied"), FakeConectr.answers)
+        FakeConectr.brings(routine("gone", volume, change = mine))
+        takeIn()
+        assertEquals("without one it is a routine like any other", listOf("quiet" to "applied", "gone" to "applied"), FakeConectr.answers)
     }
 
     @Test fun oneAfterTheOther() {

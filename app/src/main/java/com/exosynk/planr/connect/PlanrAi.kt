@@ -197,7 +197,7 @@ object PlanrAi {
             return@withLock
         }
         val chosen = inForce(context)
-        val (allowed, asked) = waiting(context).partition { s -> AiAction.of(s.action)?.let { !chosen.asksFirst(it) } == true }
+        val (asked, allowed) = waiting(context).partition(chosen::asksFirst)
         _suggestions.value = asked
         if (allowed.isEmpty()) return@withLock
         allowed.forEach { s ->

@@ -26,6 +26,9 @@ internal class AiFields(private val o: JSONObject) {
     /** Null if there is nothing in it either. */
     fun text(key: String, most: Int): String? = said<String>(key, "text")?.trim()?.cut(most)?.ifEmpty { null }
 
+    /** For what is worth nothing once it is cut, like a link. */
+    fun whole(key: String, most: Int): String? = text(key, most + 1)?.also { if (it.length > most) throw Refused("\"$key\" is too long") }
+
     fun number(key: String): Long? = said<Number>(key, "a number")?.toLong()
 
     fun yes(key: String): Boolean? = said(key, "true or false")

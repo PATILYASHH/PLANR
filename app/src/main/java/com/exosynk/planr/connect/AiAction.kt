@@ -65,4 +65,7 @@ data class AiChoices(val without: Set<AiKind> = emptySet(), val reminders: Boole
 
     /** Deleting always asks, whatever was chosen, and so does the look of the whole app. */
     fun asksFirst(a: AiAction): Boolean = a.deletes || a.kind == null || a.kind !in without
+
+    /** So does what PLANR doesn't know, and a step on a computer: whoever tricks an AI app could have it open any page there. */
+    fun asksFirst(s: PlanrAi.Suggestion): Boolean = AiAction.of(s.action)?.let(::asksFirst) != false || AiRoutine.usesAComputer(s.payload)
 }

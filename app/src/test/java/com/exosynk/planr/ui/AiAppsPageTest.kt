@@ -153,6 +153,17 @@ class AiAppsPageTest {
         }
     }
 
+    /** It reaches beyond this phone, so it is said where the choice is made. */
+    @Test fun aStepOnAComputerStillAsks() {
+        FakeConectr.install(app)
+        screen {
+            press("Routines")
+            hasRow("Without asking, It happens by itself, and a notification tells you. Deleting still asks, and so does a step on your computer.")
+            press("Ask me first", "Notes")
+            hasRow("Without asking, It happens by itself, and a notification tells you. Deleting still asks.")
+        }
+    }
+
     @Test fun theChoiceStays() {
         FakeConectr.install(app)
         screen {
@@ -199,7 +210,7 @@ class AiAppsPageTest {
         FakeConectr.install(app)
         screen {
             phone.find("Alarms and routines").assertIsOn()
-            hasRow("$names, So they can use them in a routine")
+            hasRow("$names, NFC tags too, so they can use them in a routine")
             phone.find(names).assertIsOff()
             assertEquals(listOf(1, 1), listOf("notes", "alarms").map { shared.getJSONArray(it).length() })
             press("Alarms and routines")

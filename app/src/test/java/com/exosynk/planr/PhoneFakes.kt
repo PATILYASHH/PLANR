@@ -37,6 +37,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.exosynk.planr.connect.Conectr
 import com.exosynk.planr.connect.PlanrAi
 import com.exosynk.planr.connect.XpencDues
+import com.exosynk.planr.routine.Orbtr
 import com.exosynk.planr.ui.components.Snack
 import com.exosynk.planr.ui.components.SnackMessage
 import kotlinx.coroutines.Dispatchers
@@ -125,6 +126,24 @@ abstract class FakeProvider : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun delete(uri: Uri, selection: String?, args: Array<String>?) = 0
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<String>?) = 0
+}
+
+/** ORBTR, with the tags in [tags] that tell PLANR. */
+class FakeOrbtr : FakeProvider() {
+    override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor =
+        MatrixCursor(arrayOf("uid", "name", "last_tapped")).apply { tags.forEach { addRow(arrayOf(it.uid, it.name, it.lastTapped?.toString())) } }
+
+    companion object {
+        var tags = listOf<Orbtr.Tag>()
+
+        /** @param allowed what Android asked for on ORBTR's behalf, and got a yes to. */
+        fun install(app: Application, vararg tags: Orbtr.Tag, allowed: List<String> = listOf(Orbtr.READ_TAGS, Orbtr.RUN_ON_DEVICE)) {
+            this.tags = tags.toList()
+            app.hasApp(Orbtr.PACKAGE, "ORBTR")
+            shadowOf(app).grantPermissions(*allowed.toTypedArray())
+            Robolectric.buildContentProvider(FakeOrbtr::class.java).create("com.nfccontrol.nfcc_mobile.tags")
+        }
+    }
 }
 
 /** The phone's calendar, with what is in [events]. */

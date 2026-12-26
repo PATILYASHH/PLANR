@@ -99,10 +99,10 @@ class Steps(private val app: PlanrApp, private val r: Routine, private val byHan
             }
             is Action.OnDevice -> when {
                 // The routine's form says what is missing. Here it only says why nothing happened.
-                !Orbtr.installed(app) -> Notifier.routine(app, "Install ORBTR to ${a.command.title.lowercase()} on your computer.")
-                !Orbtr.allowed(app, Orbtr.RUN_ON_DEVICE) -> Notifier.routine(app, "${r.name}: PLANR may not use ORBTR yet. Open the routine to allow it.")
+                !Orbtr.installed(app) -> Notifier.routine(app, "Install ORBTR to ${a.command.title.lowercase()} on your computer.", pastDnd)
+                !Orbtr.allowed(app, Orbtr.RUN_ON_DEVICE) -> Notifier.routine(app, "${r.name}: PLANR may not use ORBTR yet. Open the routine to allow it.", pastDnd)
                 Settings.canDrawOverlays(app) || isOnScreen() -> app.startActivity(Orbtr.runIntent(a))
-                else -> Notifier.openApp(app, Orbtr.PACKAGE, Orbtr.runIntent(a))
+                else -> Notifier.openApp(app, Orbtr.PACKAGE, Orbtr.runIntent(a), pastDnd)
             }
         }
     }

@@ -84,7 +84,7 @@ fun AiAppsPage(modifier: Modifier, onBack: () -> Unit) = PlanrPage("AI apps", on
         RowLine()
         SwitchRow("Alarms and routines", chosen.alarms, { yes -> choose { copy(alarms = yes) } }, enabled = can)
         RowLine()
-        SwitchRow("Names of places, networks and devices", chosen.names, { yes -> choose { copy(names = yes) } }, detail = "So they can use them in a routine", enabled = can)
+        SwitchRow("Names of places, networks and devices", chosen.names, { yes -> choose { copy(names = yes) } }, detail = "NFC tags too, so they can use them in a routine", enabled = can)
     }
 }
 
@@ -140,7 +140,8 @@ private fun MayChange(chosen: AiChoices, can: Boolean, genuine: Boolean, onChoos
         PlanrSheet(kind.title, { choosing = null }) { close ->
             Column(Modifier.selectableGroup()) {
                 ChoiceRow(ASK, kind !in without, "You accept or reject each suggestion") { close { onChoose(kind, false) } }
-                ChoiceRow(WITHOUT, kind in without, "It happens by itself, and a notification tells you. Deleting still asks.") { close { onChoose(kind, true) } }
+                val still = if (kind == AiKind.ROUTINES) "Deleting still asks, and so does a step on your computer." else "Deleting still asks."
+                ChoiceRow(WITHOUT, kind in without, "It happens by itself, and a notification tells you. $still") { close { onChoose(kind, true) } }
             }
         }
     }

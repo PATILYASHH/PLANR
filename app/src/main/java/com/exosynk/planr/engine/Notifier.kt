@@ -29,6 +29,7 @@ import com.exosynk.planr.routine.RoutineText
 import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.ui.MainActivity
 import java.time.LocalDateTime
+import java.util.concurrent.atomic.AtomicInteger
 
 /** Local notifications only — PLANR has no internet permission. */
 object Notifier {
@@ -47,7 +48,10 @@ object Notifier {
     fun reminderId(id: Long) = 200_000 + (id % 100_000).toInt()
     private fun tapId(routineId: Long, radio: Radio) = 400_000 + (routineId % 10_000).toInt() * 10 + radio.ordinal
     private fun aiId(suggestion: String) = 500_000 + (suggestion.hashCode() and 0xffff)
-    private fun routineMsgId() = 300_000 + (System.currentTimeMillis() % 10_000).toInt()
+
+    /** Begins somewhere else each time PLANR starts, so that a message rarely takes the place of one from before. */
+    private val messages = AtomicInteger((System.currentTimeMillis() % 10_000).toInt())
+    private fun routineMsgId() = 300_000 + messages.getAndIncrement() % 10_000
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return

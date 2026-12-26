@@ -16,6 +16,8 @@ import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.reminder.ReminderCategory
 import com.exosynk.planr.reminder.Repeat
 import com.exosynk.planr.routine.Action
+import com.exosynk.planr.routine.DeviceCommand
+import com.exosynk.planr.routine.Orbtr
 import com.exosynk.planr.routine.Routine
 import com.exosynk.planr.routine.Trigger
 import com.exosynk.planr.time.TimeText
@@ -45,6 +47,10 @@ class AiSnapshotTest {
         listOf(Action.Wifi(false), Action.ConnectDevice("00:11:22:33:44:55", "Car Audio"), Action.JoinWifi("Office"), Action.TodayBrief), id = 3,
     )
     private val focus = Routine.of("Focus", Trigger.Manual, listOf(Action.Dnd(true)), undo = false, id = 4)
+    private val desk = Routine.of(
+        "Start work", Trigger.TagTapped("04:A2", "Oak desk"),
+        listOf(Action.OnDevice(DeviceCommand.OPEN_LINK, "https://intra.example/me"), Action.OnDevice(DeviceCommand.OPEN_APP, "Payroll"), Action.OnDevice(DeviceCommand.MUTE)), id = 6,
+    )
     private val world = AiWorld(
         reminders = listOf(
             Reminder(id = 4, title = "Call the bank", dueAt = 5L, categoryId = 1, createdAt = 0),
@@ -64,6 +70,7 @@ class AiSnapshotTest {
         style = ThemeStyle.NOIR, mode = ThemeMode.DARK,
         places = listOf(PlaceNews.Place("p1", "Home"), PlaceNews.Place("p2", "Gym")),
         devices = listOf(Paired("00:11:22:33:44:55", "Car Audio", Kind.CAR, connected = false, plays = true), Paired("00:11:22:33:44:66", "Watch 5", Kind.WATCH, connected = true, plays = false)),
+        tags = { listOf(Orbtr.Tag("04:A2", "Oak desk", null), Orbtr.Tag("04:B7", null, null)) },
         salt = "pepper", bySelf = { it == Radio.BLUETOOTH },
     )
 
@@ -158,18 +165,38 @@ class AiSnapshotTest {
         assertEquals("You leave a place, Mon to Fri", r.getString("when"))
         assertEquals("Wi-Fi off, connect a device, join a Wi-Fi network, then show today's plan", r.getString("then"))
         assertTrue(r.getJSONArray("conditions").getJSONObject(0).getString("place"), Regex("#[0-9a-f]{8}").matches(r.getJSONArray("conditions").getJSONObject(0).getString("place")))
-        assertSame("""{"oneTap":["wifi"],"places":{"ready":true}}""", s.getJSONObject("routineKit"))
+        assertSame("""{"oneTap":["wifi"],"places":{"ready":true},"tags":{"ready":true},"computer":{"ready":true}}""", s.getJSONObject("routineKit"))
         assertFalse(s.getJSONObject("sees").getBoolean("names"))
+    }
+
+    /** What a tag is called, and what a computer opens, says as much about somebody as a place does. */
+    @Test fun aTagAndAComputerKeepTheirsToo() {
+        val w = AiWorld(routines = listOf(desk), tags = { listOf(Orbtr.Tag("04:A2", "Oak desk", null)) }, salt = "pepper")
+        val named = build(w).at("routines", 0)
+        assertEquals("You tap the tag Oak desk", named.getString("when"))
+        assertEquals("On your computer, open the link https://intra.example/me, then on your computer, open Payroll, then on your computer, mute or unmute", named.getString("then"))
+
+        val s = build(w, all.copy(names = false))
+        listOf("Oak", "04:A2", "intra", "Payroll").forEach { assertFalse(it, it in s.toString()) }
+        val r = s.at("routines", 0)
+        assertEquals("You tap a tag", r.getString("when"))
+        assertEquals("On your computer, open a link, then on your computer, open an app, then on your computer, mute or unmute", r.getString("then"))
+        assertEquals(AiRoutine(w).valueSign("https://intra.example/me"), r.at("steps", 0).getString("value"))
+        val any = build(AiWorld(routines = listOf(Routine.of("Any", Trigger.TagTapped(), listOf(Action.TodayBrief)))), all.copy(names = false))
+        assertEquals("You tap any tag that tells PLANR", any.at("routines", 0).getString("when"))
     }
 
     @Test fun whatARoutineCanUseOnThisPhone() {
         assertSame(
-            """{"oneTap":["wifi"],"places":{"ready":true,"names":["Home","Gym"]},"devices":[{"name":"Car Audio","playsSound":true},{"name":"Watch 5","playsSound":false}],"networks":["Office"]}""",
+            """{"oneTap":["wifi"],"places":{"ready":true,"names":["Home","Gym"]},"devices":[{"name":"Car Audio","playsSound":true},{"name":"Watch 5","playsSound":false}],"networks":["Office"],"tags":{"ready":true,"names":["Oak desk","04:B7"]},"computer":{"ready":true}}""",
             build().getJSONObject("routineKit"),
         )
-        val bare = AiWorld(placesMissing = PlaceNews.Missing.YES, devicesHidden = "Bluetooth is off, so PLANR can't see your paired devices")
+        val bare = AiWorld(
+            placesMissing = PlaceNews.Missing.YES, devicesHidden = "Bluetooth is off, so PLANR can't see your paired devices",
+            tagsHidden = "NFC tags need ORBTR", computerMissing = "A computer needs ORBTR",
+        )
         assertSame(
-            """{"oneTap":["wifi","bluetooth"],"places":{"ready":false,"why":"Places need your yes in ExoMaps first"},"devices":[],"devicesWhy":"Bluetooth is off, so PLANR can't see your paired devices","networks":[]}""",
+            """{"oneTap":["wifi","bluetooth"],"places":{"ready":false,"why":"Places need your yes in ExoMaps first"},"devices":[],"devicesWhy":"Bluetooth is off, so PLANR can't see your paired devices","networks":[],"tags":{"ready":false,"why":"NFC tags need ORBTR"},"computer":{"ready":false,"why":"A computer needs ORBTR"}}""",
             build(bare).getJSONObject("routineKit"),
         )
     }

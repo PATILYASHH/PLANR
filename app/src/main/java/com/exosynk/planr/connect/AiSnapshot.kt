@@ -118,28 +118,31 @@ object AiSnapshot {
         is Trigger.Place -> copy(name = "")
         is Trigger.Bluetooth -> copy(name = "")
         is Trigger.Wifi -> copy(name = "")
+        is Trigger.TagTapped -> if (uid == null) this else Trigger.TagTapped(uid = "")
         else -> this
     }
 
     private fun Action.unnamed(): Action = when (this) {
         is Action.JoinWifi -> copy(name = "")
         is Action.ConnectDevice -> copy(name = "")
+        is Action.OnDevice -> copy(value = "")
         else -> this
     }
 
     /** What a routine can use on this phone. */
     private fun kit(w: AiWorld, names: Boolean) = JSONObject()
         .put("oneTap", Radio.entries.filterNot(w.bySelf).map { it.name.lowercase() }.toJson())
-        .put("places", JSONObject().put("ready", w.placesMissing == null).apply {
-            w.whyNoPlaces?.let { put("why", it) }
-            if (names && w.placesMissing == null) put("names", w.places.map { it.name }.toJson())
-        })
+        .put("places", ready(w.whyNoPlaces).apply { if (names && w.whyNoPlaces == null) put("names", w.places.map { it.name }.toJson()) })
+        .put("tags", ready(w.tagsHidden).apply { if (names && w.tagsHidden == null) put("names", w.tags.map { it.name ?: it.uid }.toJson()) })
+        .put("computer", ready(w.computerMissing))
         .apply {
             if (!names) return@apply
             put("devices", w.devices.map { JSONObject().put("name", it.name).put("playsSound", it.plays) }.toJson())
             w.devicesHidden?.let { put("devicesWhy", it) }
             put("networks", w.networks.toJson())
         }
+
+    private fun ready(whyNot: String?) = JSONObject().put("ready", whyNot == null).apply { if (whyNot != null) put("why", whyNot) }
 
     private fun note(n: Note) = JSONObject()
         .put("id", n.id).put("title", n.title).put("body", n.preview.cut(NOTE)).put("updatedAt", n.updatedAt)

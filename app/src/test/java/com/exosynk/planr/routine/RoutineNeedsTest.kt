@@ -8,6 +8,7 @@ import android.os.Process
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import com.exosynk.planr.FakeConectr
+import com.exosynk.planr.FakeOrbtr
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.allowChangingSettings
 import com.exosynk.planr.connect.PlaceNews
@@ -134,6 +135,41 @@ class RoutineNeedsTest {
         assertEquals(listOf("Old Car isn't paired any more"), short(Trigger.Several(false, listOf(old, car)), speaker))
         app.getSystemService(BluetoothManager::class.java).adapter.let { shadowOf(it).setEnabled(false) }
         assertEquals("with Bluetooth off nobody can tell", emptyList<String>(), short(old))
+    }
+
+    // ── ORBTR ───────────────────────────────────────────────────────────
+
+    @Test fun tagsAndTheComputerNeedOrbtr() {
+        allow(true)
+        val tapped = Trigger.TagTapped("04:A2", "Desk")
+        val lock = Action.OnDevice(DeviceCommand.LOCK)
+        assertEquals("once for both", listOf("Needs ORBTR first"), short(tapped, lock))
+        FakeOrbtr.install(app, allowed = emptyList())
+        assertEquals(listOf("Not allowed yet: ORBTR tags", "Not allowed yet: ORBTR on your computer"), short(tapped, lock))
+        FakeOrbtr.install(app, Orbtr.Tag("04:B7", "Kitchen", null))
+        assertEquals(listOf("Desk doesn't tell PLANR any more"), short(tapped, lock))
+        assertEquals("any will do", emptyList<String>(), short(Trigger.TagTapped(), lock))
+        FakeOrbtr.tags = listOf(Orbtr.Tag("04:A2", "Desk", null))
+        assertEquals(emptyList<String>(), short(tapped, lock))
+    }
+
+    // ── Without names ───────────────────────────────────────────────────
+
+    /** An AI app that isn't told what they are called doesn't read it here either. */
+    @Test fun whatIsMissingWithoutItsName() {
+        allow(true)
+        FakeConectr.installApp(app)
+        app.hasExoMaps()
+        FakeConectr.places = news()
+        PlaceNews.refresh(app)
+        FakeOrbtr.install(app)
+        val all = needs(
+            Trigger.Several(false, listOf(Trigger.Place("p7", "Secret Gym"), Trigger.Bluetooth("00:11:22:33:44:99", "Secret Car"), Trigger.TagTapped("04:A2", "Secret Desk"), Trigger.TagTapped("04:SECRET"))),
+            Action.JoinWifi("Secret Office"), Action.ConnectDevice("00:11:22:33:44:98", "Secret Speaker"),
+        )
+        assertEquals(6, all.count { "secret" in it.short.lowercase() })
+        assertEquals(emptyList<String>(), all.map { it.unnamed }.filter { "secret" in it.lowercase() })
+        assertEquals(2, all.count { it.unnamed == "Its tag doesn't tell PLANR any more" })
     }
 
     // ── Places ──────────────────────────────────────────────────────────

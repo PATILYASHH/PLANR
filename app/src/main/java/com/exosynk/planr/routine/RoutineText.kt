@@ -111,7 +111,7 @@ object RoutineText {
             t.alarmId == null -> "you stop any alarm"
             else -> l.alarm(t.alarmId)?.let { "you stop the alarm $it" } ?: "you stop an alarm that is deleted"
         }
-        is Trigger.TagTapped -> tag(t)?.let { "you tap the tag $it" } ?: "you tap any tag that tells PLANR"
+        is Trigger.TagTapped -> tag(t)?.let { if (it.isEmpty()) "you tap a tag" else "you tap the tag $it" } ?: "you tap any tag that tells PLANR"
         is Trigger.Time, is Trigger.Several, Trigger.Manual -> trigger(t, l)
     }
 
@@ -193,9 +193,10 @@ object RoutineText {
     }
 
     /** "Open the link https://…", "Lock the screen". */
-    fun device(a: Action.OnDevice): String = when (a.command) {
-        DeviceCommand.OPEN_LINK -> "Open the link ${a.value}"
-        DeviceCommand.OPEN_APP -> "Open ${a.value}"
+    fun device(a: Action.OnDevice): String = when {
+        a.value.isEmpty() -> a.command.title
+        a.command == DeviceCommand.OPEN_LINK -> "Open the link ${a.value}"
+        a.command == DeviceCommand.OPEN_APP -> "Open ${a.value}"
         else -> a.command.title
     }
 
