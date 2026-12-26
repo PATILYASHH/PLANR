@@ -235,6 +235,16 @@ class ShellTest {
         assertEquals(listOf("Party" to "Bring a cake"), runBlocking { app.db.noteDao().getAll() }.map { it.title to it.body })
     }
 
+    @Test fun whatARoutineNeedsForAPlaceHasItsOwnPage() {
+        runBlocking { app.db.routineDao().upsert(Routine.of("At work", Trigger.Place("p2", "Work"), listOf(Action.Dnd(false)))) }
+        planr("routines") {
+            phone.press("Set up: At work")
+            title("Set up places").assertIsDisplayed()
+            phone.press("Back")
+            phone.waitTillShown("At work")
+        }
+    }
+
     @Test fun routinesHaveTheirPlaceBesideAlarms() = planr("routines") {
         title("Alarms").assertIsDisplayed()
         phone.onNodeWithText("Routines").assertIsSelected()
@@ -353,6 +363,28 @@ class ShellTest {
             // It is still known what was changed.
             phone.press("Close")
             phone.onNodeWithText("Discard your changes?").assertIsDisplayed()
+        }
+    }
+
+    /** The form of a routine has pages of its own, and what is typed on one isn't in the form yet. */
+    @Test fun turningThePhoneKeepsAPageOfAFormToo() {
+        val tap = Intent(app, MainActivity::class.java).putExtra(MainActivity.EXTRA_OPEN, MainActivity.OPEN_NEW_ROUTINE)
+        ActivityScenario.launch<MainActivity>(tap).use { planr ->
+            phone.waitTillShown("New routine")
+            phone.type("Name", "At work")
+            phone.press("Add a step")
+            phone.press("Join a Wi-Fi network")
+            phone.type("Network name", "Office Guest")
+            planr.recreate()
+            phone.waitTillShown("Join a Wi-Fi network")
+            phone.onNode(hasSetTextAction() and hasText("Office Guest")).assertExists()
+            phone.press("Back")
+            phone.press("Bluetooth on or off")
+            planr.recreate()
+            phone.waitTillShown("How it switches")
+            phone.press("Done")
+            phone.waitTill { "Bluetooth on, One tap from you" in phone.spoken() }
+            phone.onNode(hasSetTextAction() and hasText("At work")).assertExists()
         }
     }
 }

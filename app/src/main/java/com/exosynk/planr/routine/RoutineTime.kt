@@ -7,27 +7,28 @@ import java.time.LocalDateTime
 /** Pure time math for time-triggered routines (unit-tested). */
 object RoutineTime {
 
-    private val Trigger.Time.window get() = MinuteWindow(start, end, days)
+    private val Trigger.Time.window get() = if (allDay) MinuteWindow(0, 0, days) else MinuteWindow(start, end, days)
 
     /** True while a time *window* is running. */
     fun isInWindow(t: Trigger.Time, now: LocalDateTime): Boolean =
-        t.isWindow && t.window.isActiveAt(now)
+        t.lasts && t.window.isActiveAt(now)
 
     /** Next start strictly after [now]. */
     fun nextStart(t: Trigger.Time, now: LocalDateTime): LocalDateTime? {
         for (i in 0L..8L) {
             val day = now.toLocalDate().plusDays(i)
             if (t.days and dayBit(day.dayOfWeek) == 0) continue
-            val at = day.atStartOfDay().plusMinutes(t.start.toLong())
+            val at = day.atStartOfDay().plusMinutes(if (t.allDay) 0 else t.start.toLong())
             if (at.isAfter(now)) return at
         }
         return null
     }
 
-    /** Next moment the routine engine must wake up for this trigger (a start, or the end of a running window). */
-    fun nextBoundary(t: Trigger.Time, now: LocalDateTime): LocalDateTime? {
-        val start = nextStart(t, now)
-        val end = if (isInWindow(t, now)) t.window.endAt(now) else null
-        return listOfNotNull(start, end).minOrNull()
-    }
+    /** Whether [at] is when it happens. One with an end doesn't happen, it becomes true. */
+    fun happensAt(t: Trigger.Time, at: LocalDateTime): Boolean =
+        !t.lasts && at.hour * 60 + at.minute == t.start && t.days and dayBit(at.dayOfWeek) != 0
+
+    /** When PLANR must look next: one of its times begins, or one that is running ends. */
+    fun nextBoundary(t: Trigger, now: LocalDateTime): LocalDateTime? =
+        t.conditions.filterIsInstance<Trigger.Time>().flatMap { listOfNotNull(nextStart(it, now), if (isInWindow(it, now)) it.window.endAt(now) else null) }.minOrNull()
 }

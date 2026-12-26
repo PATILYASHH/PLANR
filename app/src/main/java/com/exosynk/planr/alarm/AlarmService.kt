@@ -29,6 +29,7 @@ import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.R
 import com.exosynk.planr.engine.Notifier
 import com.exosynk.planr.reminder.Reminders
+import com.exosynk.planr.routine.Moment
 import com.exosynk.planr.routine.RoutineEngine
 import com.exosynk.planr.routine.RoutineEvent
 import com.exosynk.planr.time.TimeText
@@ -275,7 +276,7 @@ class AlarmService : Service() {
                 if (missed) {
                     Notifier.missedAlarm(this, ring.subtitle)
                 } else {
-                    RoutineEngine.post(RoutineEvent.AlarmDismissed(ring.id))
+                    RoutineEngine.post(RoutineEvent.Happened(Moment.AlarmStopped(ring.id)))
                     if (ring.morningBrief) _briefFor.value = ring.id
                 }
                 app.appScope.launch { AlarmScheduler.rescheduleAll(applicationContext) }

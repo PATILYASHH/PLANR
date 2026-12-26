@@ -36,6 +36,9 @@ object Orbtr {
     const val EXTRA_PARAMS = "params"
     const val EXTRA_LABEL = "label"
 
+    /** Where ORBTR can be downloaded. */
+    const val DOWNLOAD = "https://github.com/PATILYASHH/ORBTR/releases/latest"
+
     private const val TAGS = "content://com.nfccontrol.nfcc_mobile.tags/tags"
 
     /** How far ORBTR's time of the last tap may be from now for a tap to count. */
@@ -133,7 +136,7 @@ class TagTapReceiver : BroadcastReceiver() {
         PlanrApp.instance.appScope.launch(Dispatchers.IO) {
             try {
                 if (Orbtr.tappedJustNow(Orbtr.tags(app), uid, LocalDateTime.now())) {
-                    RoutineEngine.post(RoutineEvent.TagTapped(uid))
+                    RoutineEngine.handleNow(RoutineEvent.Happened(Moment.TagTapped(uid)))
                 }
             } finally {
                 pending.finish()

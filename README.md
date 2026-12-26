@@ -49,7 +49,7 @@ Free, open source, and without the internet permission.
 - 📲 **Share into PLANR** — share or select text in any app ("*Dentist Tue 4pm*") and it becomes a reminder; a **Quick Settings tile** and three **widgets** for one-tap adding
 - ✅ **Reminders** — lists, repeats, early and alarm-style alerts, pins, and Undo
 - ⏰ **Alarms** — groups with one switch, skip next, a quiet start, vibration patterns, snooze rules, sums to stop it, today's plan afterwards; wakes the screen and fills it
-- 🔁 **Routines** — at a set time, when you stop an alarm, when you tap an NFC tag, or with a tap: Do Not Disturb, sound mode, volume, alarm groups, a message, an app. A routine with an end **puts things back**, and with ORBTR a step can run on your computer
+- 🔁 **Routines** — at a set time, when you stop an alarm, or with a tap: Do Not Disturb, sound mode, volume, alarm groups, a message, an app. A routine with an end **puts things back**
 - 📝 **Notes** — text and checklists, colours, pins, archive, and reminders linked to a note
 - 🎨 **Three themes** — **Classic** and **Noir**, each light and dark, and **Glass**
 - ♿ **Easy to use for everyone** — readable colours, large touch areas, names for screen readers, text as large as you set it on your phone, and nothing that works only with a swipe

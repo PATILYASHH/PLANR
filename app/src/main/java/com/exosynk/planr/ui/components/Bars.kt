@@ -120,6 +120,11 @@ fun PageTop(title: String, onBack: () -> Unit, modifier: Modifier = Modifier, tr
 fun EditorTop(title: String, onClose: () -> Unit, onSave: () -> Unit, modifier: Modifier = Modifier, canSave: Boolean = true) =
     Top(title, Glyph.CLOSE, "Close", onClose, modifier, PlanrTheme.type.pageTitle) { PlanrButton("Save", onSave, enabled = canSave) }
 
+/** The top of a page that belongs to a form. The [first] has nothing before it to go back to, only the form to close it to. */
+@Composable
+fun PartTop(title: String, onLeave: () -> Unit, modifier: Modifier = Modifier, first: Boolean = false) =
+    Top(title, if (first) Glyph.CLOSE else Glyph.BACK, if (first) "Close" else "Back", onLeave, modifier, PlanrTheme.type.pageTitle, null)
+
 @Composable
 private fun Top(title: String, icon: Glyph, label: String, onLeave: () -> Unit, modifier: Modifier, style: TextStyle, trailing: (@Composable () -> Unit)?) {
     val look = PlanrTheme.look

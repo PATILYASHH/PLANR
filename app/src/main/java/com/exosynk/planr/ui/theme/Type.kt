@@ -61,6 +61,9 @@ class LookType internal constructor(
     val item = word(16.sp, medium)
     val value = word(16.sp, regular)
 
+    /** What a row is there for: the number a slider is at, something to add. */
+    val strong = word(16.sp, bold)
+
     /** The second line of a row. */
     val detail = word(14.sp, regular)
     val body = word(15.sp, regular)

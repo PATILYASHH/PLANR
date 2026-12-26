@@ -123,7 +123,13 @@ fun rememberAlarmNeeds(): AlarmNeeds {
 
 /** What is missing, each with a button to put it right. */
 @Composable
-fun NeedsCard(title: String, needs: List<AlarmNeed>, onFix: (AlarmNeed) -> Unit, modifier: Modifier = Modifier) {
+fun NeedsCard(title: String, needs: List<AlarmNeed>, onFix: (AlarmNeed) -> Unit, modifier: Modifier = Modifier) = MissingCard(title, needs, modifier) { need ->
+    AllowRow(need.title, need.why, allowed = false, needed = true, { onFix(need) }, mark = false)
+}
+
+/** What keeps something from working: a [row] for each thing that is [missing]. */
+@Composable
+internal fun <T> MissingCard(title: String, missing: List<T>, modifier: Modifier = Modifier, row: @Composable (T) -> Unit) {
     val look = PlanrTheme.look
     PlanrCard(modifier, padding = PaddingValues(top = 14.dp, bottom = 6.dp)) {
         Row(
@@ -133,9 +139,9 @@ fun NeedsCard(title: String, needs: List<AlarmNeed>, onFix: (AlarmNeed) -> Unit,
             Pic(Glyph.ERROR, tint = look.danger)
             Text(title, Modifier.semantics { heading() }, style = look.type.cardTitle, color = look.text)
         }
-        needs.forEachIndexed { i, need ->
+        missing.forEachIndexed { i, it ->
             if (i > 0) RowLine()
-            AllowRow(need.title, need.why, allowed = false, needed = true, { onFix(need) }, mark = false)
+            row(it)
         }
     }
 }

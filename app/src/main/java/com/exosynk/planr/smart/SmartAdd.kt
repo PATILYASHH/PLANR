@@ -13,6 +13,8 @@ import com.exosynk.planr.reminder.Reminders
 import com.exosynk.planr.reminder.Repeat
 import com.exosynk.planr.routine.Routine
 import com.exosynk.planr.routine.Trigger
+import com.exosynk.planr.routine.triggerOf
+import com.exosynk.planr.time.EVERY_DAY
 import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.time.dayBit
 import kotlinx.coroutines.Dispatchers
@@ -114,8 +116,9 @@ object SmartAdd {
         return Note(title = title, body = body)
     }
 
+    /** Without a time in the text it has no condition yet. */
     fun routine(r: SmartResult): Routine {
-        val at = r.at?.takeIf { !r.allDay }
-        return Routine.of(r.title.take(40), Trigger.Time(at?.let { it.hour * 60 + it.minute } ?: (7 * 60)), emptyList())
+        val time = r.at?.takeIf { !r.allDay }?.let { at -> Trigger.Time(at.hour * 60 + at.minute, days = days(r).takeIf { it != 0 } ?: EVERY_DAY) }
+        return Routine.of(r.title.take(40), triggerOf(listOfNotNull(time), all = true), emptyList())
     }
 }

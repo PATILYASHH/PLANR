@@ -107,7 +107,7 @@ internal fun GivingRow(
  * break after a hyphen. Android never breaks there, and cuts through the word instead.
  */
 @Composable
-private fun Modifier.wholeWords(text: String, style: TextStyle): Modifier {
+internal fun Modifier.wholeWords(text: String, style: TextStyle): Modifier {
     if ('-' !in text) return this
     val measurer = rememberTextMeasurer()
     val widest = remember(text, style, measurer) { text.split(' ', '\n').maxOf { measurer.measure(it, style, softWrap = false).size.width } }
@@ -288,25 +288,37 @@ fun SwitchRow(
 }
 
 /** How much of something, in steps of 5%. */
+@Composable
+fun LevelRow(label: String, percent: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier, least: Int = 0) =
+    SliderRow(label, percent, onChange, least..100, 5, { "$it%" }, modifier)
+
+/**
+ * A number in [range], in steps of [step].
+ *
+ * @param said a number in words, such as "150 m".
+ * @param ends writes the least and the most below the slider, where nobody can guess them.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LevelRow(label: String, percent: Int, onChange: (Int) -> Unit, modifier: Modifier = Modifier, least: Int = 0) {
+internal fun SliderRow(
+    label: String, value: Int, onChange: (Int) -> Unit, range: IntRange, step: Int, said: (Int) -> String, modifier: Modifier = Modifier, ends: Boolean = false,
+) {
     val look = PlanrTheme.look
     // On Glass, blue on a grey card is hard to see.
     val ink = if (look.glass) look.text else look.primary
-    Column(modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)) {
+    Column(modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (ends) 14.dp else 4.dp)) {
         GivingRow(
             Modifier.fillMaxWidth().clearAndSetSemantics { }, gap = 16.dp,
-            side = { Text("$percent%", style = look.type.value, color = look.muted) },
+            side = { Text(said(value), style = if (ends) look.type.strong else look.type.value, color = if (ends) look.text else look.muted) },
         ) { Text(label, style = look.type.item, color = look.text) }
         Slider(
-            percent.toFloat(), { onChange((it / STEP).roundToInt() * STEP) },
-            Modifier.fillMaxWidth().height(48.dp).semantics { contentDescription = label; stateDescription = "$percent%" },
-            valueRange = least.toFloat()..100f, steps = (100 - least) / STEP - 1,
+            value.toFloat(), { onChange((it / step).roundToInt() * step) },
+            Modifier.fillMaxWidth().height(48.dp).semantics { contentDescription = label; stateDescription = said(value) },
+            valueRange = range.first.toFloat()..range.last.toFloat(), steps = (range.last - range.first) / step - 1,
             // As high as what can be touched around it.
             thumb = { Box(Modifier.size(24.dp, 48.dp), contentAlignment = Alignment.Center) { Box(Modifier.size(24.dp).background(ink, CircleShape)) } },
             track = {
-                val at = (percent - least) / (100f - least)
+                val at = (value - range.first) / (range.last - range.first).toFloat()
                 Canvas(Modifier.fillMaxWidth().height(6.dp)) {
                     val middle = size.height / 2
                     drawLine(look.outline, Offset(0f, middle), Offset(size.width, middle), 4.dp.toPx(), StrokeCap.Round)
@@ -314,22 +326,29 @@ fun LevelRow(label: String, percent: Int, onChange: (Int) -> Unit, modifier: Mod
                 }
             },
         )
+        if (ends) {
+            Row(Modifier.fillMaxWidth().clearAndSetSemantics { }, Arrangement.SpaceBetween) {
+                listOf(range.first, range.last).forEach { Text(said(it), style = look.type.detail, color = look.muted) }
+            }
+        }
     }
 }
-
-private const val STEP = 5
 
 /**
  * Opens something else: a page, a form, another app.
  *
  * @param hue the colour of its tile, or null for a plain one.
+ * @param close for a long list, that should fit on a screen.
  */
 @Composable
-fun NavRow(icon: Glyph, hue: Hue?, title: String, detail: String?, onClick: () -> Unit, modifier: Modifier = Modifier, end: Glyph = Glyph.NEXT) {
+fun NavRow(
+    icon: Glyph, hue: Hue?, title: String, detail: String?, onClick: () -> Unit, modifier: Modifier = Modifier, end: Glyph = Glyph.NEXT, close: Boolean = false,
+) {
     val look = PlanrTheme.look
+    val room = if (close) 6.dp else 10.dp
     Row(
         modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onClick)
-            .heightIn(min = 64.dp).padding(start = 16.dp, end = 12.dp, top = 10.dp, bottom = 10.dp),
+            .heightIn(min = if (!close) 64.dp else if (detail != null) 60.dp else 56.dp).padding(start = 16.dp, end = 12.dp, top = room, bottom = room),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         GivingRow(Modifier.weight(1f), lead = { HueTile(icon, hue) }, gap = 14.dp) {

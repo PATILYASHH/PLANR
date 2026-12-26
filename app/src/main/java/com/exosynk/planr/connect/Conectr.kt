@@ -36,8 +36,11 @@ object Conectr {
         OK,
     }
 
-    /** What CONECTR answered. [json] is null when XPENC isn't sharing its dues (yet). */
-    data class Reply(val status: Status, val json: String? = null)
+    /**
+     * What CONECTR answered. [json] is null when XPENC isn't sharing its dues, or ExoMaps its places (yet).
+     * [watch]: the last list of [watch] that CONECTR has.
+     */
+    data class Reply(val status: Status, val json: String? = null, val watch: String? = null)
 
     fun installed(context: Context): Boolean = try {
         context.packageManager.getPackageInfo(PACKAGE, 0)
@@ -60,17 +63,25 @@ object Conectr {
     }
 
     /** XPENC's dues, as CONECTR last received them. Blocking IPC: call off the main thread. */
-    fun readDues(context: Context): Reply {
+    fun readDues(context: Context): Reply = read(context, "dues")
+
+    /** The places in ExoMaps, and whether you're there: see [PlaceNews]. Blocking IPC. */
+    fun readPlaces(context: Context): Reply = read(context, "places")
+
+    /** Which places and networks routines ask for ([PlaceNews.watch]). False when CONECTR didn't take it. Blocking IPC. */
+    fun watch(context: Context, json: String): Boolean = callOk(context, "watch", json)
+
+    private fun read(context: Context, method: String): Reply {
         val s = status(context)
         if (s != Status.OK) return Reply(s)
         val bundle = try {
-            context.contentResolver.call(URI, "dues", null, null)
+            context.contentResolver.call(URI, method, null, null)
         } catch (e: SecurityException) {
             return Reply(Status.REFUSED)
         } catch (e: RuntimeException) {
             return Reply(Status.OUTDATED)
         } ?: return Reply(Status.OUTDATED)
-        return Reply(Status.OK, bundle.getString("json"))
+        return Reply(Status.OK, bundle.getString("json"), bundle.getString("watch"))
     }
 
     /**
@@ -170,8 +181,12 @@ object Conectr {
 
     /** Opens CONECTR, or its download page when it isn't installed. */
     fun open(context: Context) {
-        val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE)
-            ?: Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES))
+        val launch = context.packageManager.getLaunchIntentForPackage(PACKAGE) ?: return download(context)
         runCatching { context.startActivity(launch.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
+    }
+
+    /** Its download page, for whoever has none or an old one. */
+    fun download(context: Context) {
+        runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(RELEASES)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }
     }
 }
