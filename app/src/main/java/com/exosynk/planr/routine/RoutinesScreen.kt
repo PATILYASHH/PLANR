@@ -69,7 +69,7 @@ fun RoutinesScreen(room: PaddingValues, top: @Composable () -> Unit, open: (Stri
     val saved = remember {
         combine(app.db.routineDao().observeAll(), app.db.alarmDao().observeAll(), app.db.alarmGroupDao().observeAll(), ::Saved)
     }.collectAsState(null).value
-    val running by remember { RoutineEngine.active(app) }.collectAsState(emptySet())
+    val running by remember { RoutineEngine.running(app) }.collectAsState(emptyMap())
     val labels = rememberLabels(saved?.alarms, saved?.groups.orEmpty())
     val silence = rememberSilence()
 

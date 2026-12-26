@@ -159,6 +159,6 @@ class HabitCleanupTest {
         PlanrApp.startUp(app)
         assertEquals(Trigger.Manual, app.db.routineDao().get(8)!!.parsedTrigger)
         assertFalse(app.db.routineDao().get(8)!!.trigger.contains("charging"))
-        RoutineEngine.post(RoutineEvent.Evaluate)
+        RoutineEngine.handleNow(RoutineEvent.Evaluate)
     }
 }

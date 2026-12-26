@@ -165,7 +165,7 @@ class RoutineFormTest {
             press("Add a step", "Media volume")
             phone.find("Volume").performSemanticsAction(SemanticsActions.SetProgress) { it(20f) }
             press("Set 20%")
-            press("Add a step", "Alarm group", "Workdays", "Turn off")
+            press("Add a step", "Turn an alarm group on or off", "Workdays", "Turn off")
             press("Add a step", "Show a message")
             phone.find("Done").assertIsNotEnabled()
             phone.type("Message", "Pack your bag")
@@ -192,12 +192,12 @@ class RoutineFormTest {
     }
 
     @Test fun aGroupOfAlarmsCanBeMadeOnTheWay() = form {
-        press("Add a step", "Alarm group", "New group")
+        press("Add a step", "Turn an alarm group on or off", "New group")
         phone.type("Name", "Holidays")
         press("Save group")
         phone.waitTillShown("Turn off")
         press("Turn off")
-        row("Alarm group", "Holidays off")
+        row("Turn an alarm group on or off", "Holidays off")
     }
 
     @Test fun fromOneTimeToAnother() = form(save(bedtime.copy(name = "Quiet", trigger = Routine.of("", Trigger.Time(7 * 60), emptyList()).trigger))) {

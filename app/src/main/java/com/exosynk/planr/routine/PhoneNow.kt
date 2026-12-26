@@ -1,5 +1,6 @@
 package com.exosynk.planr.routine
 
+import com.exosynk.planr.PlanrApp
 import java.time.LocalDateTime
 
 /** The phone as it is at one moment, as far as routines ask. Null is what PLANR doesn't know. */
@@ -12,7 +13,11 @@ data class PhoneNow(
     val place: (Trigger.Place) -> Boolean? = { null },
     /** Whether the phone is on the network of this name. */
     val network: (String) -> Boolean? = { null },
-)
+) {
+    companion object {
+        fun read(app: PlanrApp): PhoneNow = PhoneNow(LocalDateTime.now())
+    }
+}
 
 /** Something that happens and is over. */
 sealed interface Moment {

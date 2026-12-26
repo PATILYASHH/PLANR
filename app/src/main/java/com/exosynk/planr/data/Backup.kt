@@ -290,16 +290,16 @@ object BackupManager {
             // Cancel what's registered for the alarms/reminders being replaced, then register the new set.
             app.db.alarmDao().getAll().forEach { com.exosynk.planr.alarm.AlarmScheduler.cancelAll(app, it.id) }
             app.db.reminderDao().getAll().forEach { com.exosynk.planr.reminder.Reminders.cancel(app, it.id) }
-            app.db.routineDao().getAll().forEach {
-                com.exosynk.planr.routine.RoutineScheduler.cancel(app, it.id)
-                com.exosynk.planr.routine.RoutineEngine.putBack(app, it)
+            val routines = app.db.routineDao().getAll()
+            routines.forEach { com.exosynk.planr.routine.RoutineScheduler.cancel(app, it.id) }
+            com.exosynk.planr.routine.RoutineEngine.exchange(app, routines, p.routines) {
+                app.db.alarmGroupDao().replaceAll(p.alarmGroups)
+                app.db.alarmDao().replaceAll(p.alarms)
+                app.db.reminderCategoryDao().replaceAll(p.categories)
+                app.db.noteDao().replaceAll(p.notes)
+                app.db.reminderDao().replaceAll(p.reminders)
+                app.db.routineDao().replaceAll(p.routines)
             }
-            app.db.alarmGroupDao().replaceAll(p.alarmGroups)
-            app.db.alarmDao().replaceAll(p.alarms)
-            app.db.reminderCategoryDao().replaceAll(p.categories)
-            app.db.noteDao().replaceAll(p.notes)
-            app.db.reminderDao().replaceAll(p.reminders)
-            app.db.routineDao().replaceAll(p.routines)
             com.exosynk.planr.PlanrApp.rescheduleEverything(app)
         }
         return data
