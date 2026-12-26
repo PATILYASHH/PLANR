@@ -4,11 +4,17 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import androidx.test.core.app.ApplicationProvider
+import com.exosynk.planr.connect.PlaceNews
+import com.exosynk.planr.phone.PairedDevices
+import com.exosynk.planr.phone.WifiJoin
+import com.exosynk.planr.routine.Running
+import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.xmlpull.v1.XmlPullParser
 
 /** What the installed app declares: no more than a planner needs, and everything a planner had. */
 @RunWith(RobolectricTestRunner::class)
@@ -61,6 +67,31 @@ class ManifestTest {
             ".ui.widget.PlanrWidget", ".ui.widget.TodayWidget", ".ui.widget.QuickAddWidget",
         )
         assertEquals(emptyList<String>(), kept - declared.toSet())
+    }
+
+    /**
+     * Setting up a new phone from this one copies the files of every app, also of those that are left
+     * out of backups. Passwords don't go along, and neither does what is only true for this phone.
+     */
+    @Test
+    fun whatStaysOnThisPhone() {
+        WifiJoin.setPassword(context, "Office", "correct horse")
+        WifiJoin.askAndroid(context, "Office")
+        PairedDevices.heard(context, "00:11:22:33:44:55", true)
+        PlaceNews.refresh(context)
+        Running(context).start(1)
+
+        val manifest = context.assets.openXmlResourceParser("AndroidManifest.xml")
+        while (manifest.name != "application") manifest.next()
+        val rules = context.resources.getXml(manifest.getAttributeResourceValue("http://schemas.android.com/apk/res/android", "dataExtractionRules", 0))
+        val stays = mutableListOf<String>()
+        var on = ""
+        while (rules.next() != XmlPullParser.END_DOCUMENT) if (rules.eventType == XmlPullParser.START_TAG) {
+            if (rules.depth == 2) on = rules.name
+            if (rules.name == "exclude" && on == "device-transfer" && rules.getAttributeValue(null, "domain") == "sharedpref") stays += rules.getAttributeValue(null, "path")
+        }
+        assertEquals(listOf("wifi_passwords.xml", "wifi_question.xml", "devices_heard.xml", "place_news.xml", "routine_state.xml"), stays)
+        assertEquals("a file of that name", stays, stays.filter { File(context.dataDir, "shared_prefs/$it").exists() })
     }
 
     @Test
