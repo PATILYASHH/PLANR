@@ -18,6 +18,9 @@ object PlaceNews {
 
     const val EXOMAPS = "com.exosynk.exomaps"
 
+    /** Keep in step with MainActivity in ExoMaps. */
+    private const val TELL_PLANR = "com.exosynk.exomaps.extra.TELL_PLANR"
+
     data class Place(val id: String, val name: String)
 
     /** The next thing to set up before PLANR hears anything. */
@@ -86,7 +89,8 @@ object PlaceNews {
         if (list != told && Conectr.watch(c, list)) prefs(c).edit { putString(TOLD, list) }
     }
 
-    fun openExoMaps(c: Context): Intent? = c.packageManager.getLaunchIntentForPackage(EXOMAPS)
+    /** ExoMaps, which then asks whether PLANR may hear when you arrive or leave, or says that it does. */
+    fun openExoMaps(c: Context): Intent? = c.packageManager.getLaunchIntentForPackage(EXOMAPS)?.putExtra(TELL_PLANR, true)
 
     fun hasExoMaps(c: Context): Boolean = try {
         c.packageManager.getPackageInfo(EXOMAPS, 0)
