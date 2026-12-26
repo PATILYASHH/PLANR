@@ -179,21 +179,22 @@ private fun Context.px(dp: Float): Int = ceil(dp * resources.displayMetrics.dens
 
 /** Measures text in the phone's own font. Android lets widgets have no other, so PLANR's fonts stay out of them. */
 private class Letters(context: Context) {
-    private val density = context.resources.displayMetrics.density
+    /** Pixels in a dp. Called density, it would be mixed up with the paint's own. */
+    private val dp = context.resources.displayMetrics.density
     private val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG)
 
     private fun paint(size: Float, bold: Boolean) = paint.apply {
-        textSize = size * density
+        textSize = size * dp
         typeface = if (bold) Typeface.DEFAULT_BOLD else Typeface.DEFAULT
     }
 
-    fun wide(text: String, size: Float, bold: Boolean = false): Float = paint(size, bold).measureText(text) / density
+    fun wide(text: String, size: Float, bold: Boolean = false): Float = paint(size, bold).measureText(text) / dp
 
     private fun lines(text: String, size: Float, width: Int, lines: Int, bold: Boolean) =
-        StaticLayout.Builder.obtain(text, 0, text.length, paint(size, bold), (width * density).toInt()).setIncludePad(false).setUseLineSpacingFromFallbacks(true)
+        StaticLayout.Builder.obtain(text, 0, text.length, paint(size, bold), (width * dp).toInt()).setIncludePad(false).setUseLineSpacingFromFallbacks(true)
             .setMaxLines(lines).build()
 
-    fun high(text: String, size: Float, width: Int, lines: Int, bold: Boolean = false): Float = lines(text, size, width, lines, bold).height / density
+    fun high(text: String, size: Float, width: Int, lines: Int, bold: Boolean = false): Float = lines(text, size, width, lines, bold).height / dp
 
     /** Whether all of it can be read in so many [lines], with no word broken. */
     fun fits(text: String, size: Float, width: Int, lines: Int, bold: Boolean = false): Boolean =

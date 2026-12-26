@@ -1,5 +1,6 @@
 package com.exosynk.planr.ui.components
 
+import android.content.Context
 import android.os.Build
 import android.view.WindowManager
 import androidx.compose.foundation.background
@@ -40,7 +41,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
@@ -106,7 +109,10 @@ fun PlanrSheet(title: String, onDismiss: () -> Unit, content: @Composable Column
 @Composable
 private fun Modifier.sheetSurface(): Modifier {
     val look = PlanrTheme.look
-    if (look.glass) return panel(look, NoteTint(look.sheet, look.sheet), corner = look.shape.sheet)
+    if (look.glass) {
+        val fill = if (softens(LocalContext.current)) look.sheet else look.sheet.compositeOver(look.bg)
+        return panel(look, NoteTint(fill, fill), corner = look.shape.sheet)
+    }
     val shape = RoundedCornerShape(topStart = look.shape.sheet, topEnd = look.shape.sheet)
     return clip(shape).background(look.sheet).drawWithContent {
         drawContent()
@@ -134,6 +140,10 @@ private fun BarsInLook() {
         }
     }
 }
+
+/** Whether what is behind a window can be softened. Not every phone can, and saving power switches it off: words would then be read through a sheet. */
+private fun softens(context: Context): Boolean =
+    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && context.getSystemService(WindowManager::class.java)?.isCrossWindowBlurEnabled == true
 
 /** Glass softens the screen behind a sheet, on phones that can. */
 @Composable

@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
@@ -14,6 +15,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -30,6 +32,7 @@ import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -278,6 +281,23 @@ class PartsTest {
             assertEquals("the clock is dark", !look.dark, bars.isAppearanceLightStatusBars)
             assertEquals("the buttons are dark", !look.dark, bars.isAppearanceLightNavigationBars)
         }
+    }
+
+    /** This phone can't blur, so whatever is behind a sheet would be read through it. */
+    @Test fun nothingShinesThroughASheet() = LOOKS.forEach { look ->
+        fun sheetOver(behind: Color): List<Int> {
+            lateinit var row: List<Int>
+            phone.show(look, content = {
+                Box(Modifier.fillMaxSize().background(behind))
+                PlanrSheet("Repeat", {}) { Box(Modifier.size(200.dp).testTag("room")) }
+            }) {
+                val place = phone.onNodeWithTag("room").fetchSemanticsNode().boundsInWindow
+                val screen = picture()
+                row = (0 until 100 step 10).map { screen.getPixel(place.left.toInt() + it, screen.height - 100) }
+            }
+            return row
+        }
+        assertEquals(look.id, sheetOver(Color.White), sheetOver(Color.Black))
     }
 
     @Test fun choosingFromASheetReportsTheChoice() = phone.forEachLook(

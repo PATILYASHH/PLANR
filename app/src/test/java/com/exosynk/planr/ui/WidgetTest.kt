@@ -61,9 +61,9 @@ import java.io.File
 import java.time.LocalDate
 import java.time.LocalDateTime
 
-/** PLANR's widgets, drawn by the phone's home screen, which knows nothing of PLANR's themes. */
+/** PLANR's widgets, drawn by the phone's home screen, which knows nothing of PLANR's themes. As sharp as a phone is: a dp is no pixel there. */
 @RunWith(RobolectricTestRunner::class)
-@Config(application = PlanrApp::class)
+@Config(application = PlanrApp::class, qualifiers = "xxhdpi")
 class WidgetTest {
 
     private val app get() = ApplicationProvider.getApplicationContext<PlanrApp>()
@@ -115,6 +115,14 @@ class WidgetTest {
 
     private fun View.drawnOn(wallpaper: Color): Bitmap =
         Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { it.eraseColor(wallpaper.toArgb()); draw(Canvas(it)) }
+
+    /** However wide the times are, the names begin under each other. */
+    @Test fun whatTheDayHoldsLinesUp() = listOf(true, false).forEach { clock24 ->
+        app.use24Hours(clock24)
+        val home = shown(todayWidget(app, day(busy), now, 340, 320), 340, 320)
+        val rows = home.all().filter { it.id == R.id.row_title }.map { it.place().left }
+        assertTrue("$rows", rows.size > 4 && rows.distinct().size == 1)
+    }
 
     // ── What they say ───────────────────────────────────────────────────
 
