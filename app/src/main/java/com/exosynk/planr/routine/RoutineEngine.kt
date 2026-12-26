@@ -222,7 +222,7 @@ object RoutineScheduler {
         val now = LocalDateTime.now()
         PlanrApp.instance.db.routineDao().getAll().forEach { r ->
             val t = r.parsedTrigger
-            val at = if (r.enabled && t is Trigger.Time) RoutineTime.nextBoundary(t, now) else null
+            val at = if (r.enabled) RoutineTime.nextBoundary(t, now) else null
             val pi = pending(context, r.id)
             if (at == null) {
                 context.getSystemService(AlarmManager::class.java)?.cancel(pi)
