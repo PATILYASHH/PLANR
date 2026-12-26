@@ -34,13 +34,19 @@ sealed interface Trigger {
     /** While the charger is in, or isn't. */
     data class Power(val plugged: Boolean = true) : Trigger
 
+    /**
+     * When an NFC tag is tapped in ORBTR ([uid] null = any tag that tells PLANR). [name] is the
+     * tag's name in ORBTR when it was chosen, for when ORBTR can't be asked.
+     */
+    data class TagTapped(val uid: String? = null, val name: String = "") : Trigger
+
     /** [all] of the [parts], or any of them. None at all is still to be filled in, and never runs. */
     data class Several(val all: Boolean, val parts: List<Trigger>) : Trigger
 
     /** Whether it is true for a while, so that a routine can also end, or only happens. */
     val lasts: Boolean
         get() = when (this) {
-            Manual, is AlarmDismissed -> false
+            Manual, is AlarmDismissed, is TagTapped -> false
             is Time -> allDay || (end != NO_END && end != start)
             is Place, is Bluetooth, is Wifi, is Power -> true
             is Several -> if (all) parts.isNotEmpty() && parts.all { it.lasts } else parts.any { it.lasts }
@@ -96,8 +102,11 @@ sealed interface Action {
     data object TodayBrief : Action
     data class OpenApp(val packageName: String) : Action
 
+    /** Hands [command] to ORBTR, which runs it on the computer paired with this phone. */
+    data class OnDevice(val command: DeviceCommand, val value: String = "") : Action
+
     /** Sets something that can be put back when the routine ends, instead of only happening. */
-    val isUndoable: Boolean get() = this !is Notify && this != TodayBrief && this !is OpenApp
+    val isUndoable: Boolean get() = this !is Notify && this != TodayBrief && this !is OpenApp && this !is OnDevice
 }
 
 @Entity(tableName = "routines")
@@ -121,7 +130,8 @@ data class Routine(
         get() {
             fun known(t: Trigger) = t == Trigger.Manual || t is Trigger.AlarmDismissed || (t is Trigger.Time && !t.allDay)
             fun known(a: Action) = when (a) {
-                is Action.Wifi, is Action.JoinWifi, is Action.Bluetooth, is Action.ConnectDevice, is Action.Brightness, is Action.AutoRotate -> false
+                is Action.Wifi, is Action.JoinWifi, is Action.Bluetooth, is Action.ConnectDevice, is Action.Brightness, is Action.AutoRotate,
+                is Action.OnDevice -> false
                 else -> true
             }
             return known(parsedTrigger) && parsedActions.all(::known)
@@ -163,6 +173,10 @@ object RoutineCodec {
             is Trigger.Bluetooth -> put("type", "bluetooth").put("address", t.address).put("name", t.name).put("connected", t.connected)
             is Trigger.Wifi -> put("type", "wifi").put("name", t.name).put("connected", t.connected)
             is Trigger.Power -> put("type", "power").put("plugged", t.plugged)
+            is Trigger.TagTapped -> {
+                put("type", "tagTapped").put("name", t.name)
+                t.uid?.let { put("uid", it) }
+            }
             is Trigger.Several -> put("type", "several").put("all", t.all).put("parts", JSONArray().apply { t.parts.forEach { put(json(it)) } })
         }
     }
@@ -197,6 +211,10 @@ object RoutineCodec {
         "bluetooth" -> Trigger.Bluetooth(o.optString("address").take(LONGEST_ID), o.optString("name").take(LONGEST_NAME), o.optBoolean("connected", true))
         "wifi" -> Trigger.Wifi(o.optString("name").take(LONGEST_NAME), o.optBoolean("connected", true))
         "power" -> Trigger.Power(o.optBoolean("plugged", true))
+        "tagTapped" -> Trigger.TagTapped(
+            o.optString("uid").takeIf { o.has("uid") && it.isNotBlank() }?.take(LONGEST_ID),
+            o.optString("name").take(LONGEST_NAME),
+        )
         else -> null
     }
 
@@ -217,6 +235,7 @@ object RoutineCodec {
                     is Action.Notify -> put("type", "notify").put("text", a.text)
                     Action.TodayBrief -> put("type", "todayBrief")
                     is Action.OpenApp -> put("type", "openApp").put("pkg", a.packageName)
+                    is Action.OnDevice -> put("type", "onDevice").put("command", a.command.id).put("value", a.value)
                 }
             })
         }
@@ -242,6 +261,10 @@ object RoutineCodec {
                 "notify" -> o.optString("text").takeIf { it.isNotBlank() }?.let { Action.Notify(it.take(200)) }
                 "todayBrief" -> Action.TodayBrief
                 "openApp" -> o.optString("pkg").takeIf { it.isNotBlank() }?.let { Action.OpenApp(it) }
+                "onDevice" -> DeviceCommand.of(o.optString("command"))?.let { c ->
+                    val value = o.optString("value").trim().take(500)
+                    if (c.asks != null && value.isEmpty()) null else Action.OnDevice(c, if (c.asks == null) "" else value)
+                }
                 else -> null
             }
         }

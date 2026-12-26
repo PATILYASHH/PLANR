@@ -10,7 +10,7 @@ object RoutineLogic {
         is Trigger.Bluetooth -> now.device(t.address) == t.connected
         is Trigger.Wifi -> now.network(t.name) == t.connected
         is Trigger.Power -> now.plugged == t.plugged
-        is Trigger.AlarmDismissed, Trigger.Manual, is Trigger.Several -> false
+        is Trigger.AlarmDismissed, is Trigger.TagTapped, Trigger.Manual, is Trigger.Several -> false
     }
 
     /** Whether the routine should be running. [waiting] are the conditions that don't count yet, see [waitsAtFirst]. */
@@ -28,6 +28,7 @@ object RoutineLogic {
     private fun isIt(t: Trigger, moment: Moment): Boolean = when (moment) {
         is Moment.AlarmStopped -> t is Trigger.AlarmDismissed && (t.alarmId == null || t.alarmId == moment.alarmId)
         is Moment.Clock -> t is Trigger.Time && RoutineTime.happensAt(t, moment.at)
+        is Moment.TagTapped -> t is Trigger.TagTapped && (t.uid == null || t.uid == moment.uid)
     }
 
     /**

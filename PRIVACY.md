@@ -16,6 +16,8 @@ PLANR 0.8 and older also kept app limits, Off-Grid and Focus sessions, points an
 | Contacts (optional) | Matching "call Parth" to a contact. Read on-device only, and only after you allow it. |
 | Calendar (optional) | Showing your phone's calendar events on Today and in the widgets. Read-only, on-device, only after you turn it on. |
 | Do Not Disturb access (optional) | Routines that turn Do Not Disturb on or off. |
+| ORBTR tags (optional) | Listing the NFC tags you set to tell PLANR in ORBTR, and checking that a tap really happened. Only after you allow it. |
+| Run on ORBTR devices (optional) | Routine steps that ORBTR runs on the computer paired with your phone. Only after you allow it. |
 
 PLANR has **no** Accessibility service, usage access, phone or device-admin permission. It doesn't see which apps you use, what is on your screen or who calls you.
 
@@ -24,6 +26,9 @@ PLANR has **no** Accessibility service, usage access, phone or device-admin perm
 - **Crash reports** are saved on the phone only, and leave it only if you tap **Share reports** in About.
 - **Shared text** (Share → PLANR) is parsed on the phone and saved only if you tap Add.
 - Links in **About** (source code, exosynk.com) open in your browser. PLANR itself makes no connection.
+
+## Through ORBTR
+ORBTR (was NFCC) is ExoSynk's NFC app. It tells PLANR, on your phone only, the ID of a tag you set to tell PLANR when you tap it. For a routine step *On your computer*, PLANR hands that one step (like "open this link") to ORBTR, which sends it over its own encrypted link to the computer you paired with it. PLANR itself still goes nowhere.
 
 ## Through CONECTR
 CONECTR is a separate app from ExoSynk Labs that does go online. PLANR talks to it only on your phone, only if it is installed, and only for what is turned on in **Settings → Connected apps**:

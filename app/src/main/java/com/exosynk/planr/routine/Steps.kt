@@ -61,7 +61,7 @@ class Steps(private val app: PlanrApp, private val r: Routine, private val byHan
             is Action.AutoRotate -> if (Screen.allowed(app)) Screen.turns(app)?.let { before.first(TURNS, it) }
             is Action.AlarmGroupSwitch -> app.db.alarmGroupDao().getAll().firstOrNull { it.id == a.groupId }
                 ?.let { before.of(GROUPS).first(a.groupId.toString(), it.enabled) }
-            is Action.Notify, Action.TodayBrief, is Action.OpenApp -> Unit
+            is Action.Notify, Action.TodayBrief, is Action.OpenApp, is Action.OnDevice -> Unit
         }
     }
 
@@ -93,6 +93,13 @@ class Steps(private val app: PlanrApp, private val r: Routine, private val byHan
                 // Android lets an app open another one only while it is on screen itself, or with the "display over
                 // other apps" permission PLANR's alarms ask for. Otherwise a notification to tap takes its place.
                 if (Settings.canDrawOverlays(app) || isOnScreen()) app.startActivity(launch) else Notifier.openApp(app, a.packageName, launch)
+            }
+            is Action.OnDevice -> when {
+                // The routine's form says what is missing. Here it only says why nothing happened.
+                !Orbtr.installed(app) -> Notifier.routine(app, "Install ORBTR to ${a.command.title.lowercase()} on your computer.")
+                !Orbtr.allowed(app, Orbtr.RUN_ON_DEVICE) -> Notifier.routine(app, "${r.name}: PLANR may not use ORBTR yet. Open the routine to allow it.")
+                Settings.canDrawOverlays(app) || isOnScreen() -> app.startActivity(Orbtr.runIntent(a))
+                else -> Notifier.openApp(app, Orbtr.PACKAGE, Orbtr.runIntent(a))
             }
         }
     }
@@ -156,7 +163,7 @@ class Steps(private val app: PlanrApp, private val r: Routine, private val byHan
         fun isBySelf(c: Context, a: Action): Boolean = when (a) {
             is Action.Wifi -> a.bySelf && Radios.canBySelf(c, Radio.WIFI)
             is Action.Bluetooth -> a.bySelf && Radios.canBySelf(c, Radio.BLUETOOTH)
-            is Action.OpenApp -> Settings.canDrawOverlays(c)
+            is Action.OpenApp, is Action.OnDevice -> Settings.canDrawOverlays(c)
             else -> true
         }
 

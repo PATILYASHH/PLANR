@@ -7,6 +7,7 @@ import com.exosynk.planr.phone.PairedDevices.Kind
 import com.exosynk.planr.phone.PairedDevices.Paired
 import com.exosynk.planr.phone.Radio
 import com.exosynk.planr.routine.Action
+import com.exosynk.planr.routine.DeviceCommand
 import com.exosynk.planr.routine.RingerMode
 import com.exosynk.planr.routine.Routine
 import com.exosynk.planr.routine.Trigger
@@ -236,5 +237,37 @@ class AiRoutineTest {
 
     @Test fun aLongMessageIsCut() {
         assertEquals(200, (steps("""[{"type":"message","text":"${"x".repeat(500)}"}]""").single() as Action.Notify).text.length)
+    }
+
+    // ── ORBTR: NFC tags and the computer ────────────────────────────────
+
+    @Test fun anNfcTagGoesOutAndComesBack() {
+        val desk = Trigger.TagTapped("04:A2", "Desk")
+        val mine = Routine.of("Desk", desk, listOf(Action.TodayBrief))
+        assertSame("""[{"type":"nfc_tag","tag":"any"}]""", AiRoutine(world()).conditions(Trigger.TagTapped(), names = true))
+        assertSame("""[{"type":"nfc_tag","tag":"Desk"}]""", AiRoutine(world()).conditions(desk, names = true))
+        assertEquals(Trigger.TagTapped(), read("""[{"type":"nfc_tag"}]"""))
+        assertEquals(desk, read("""[{"type":"nfc_tag","tag":"desk"}]""", was = mine))
+        val sign = AiRoutine(world()).tagSign("04:A2")
+        assertSame("""[{"type":"nfc_tag","tag":"$sign"}]""", AiRoutine(world()).conditions(desk, names = false))
+        assertEquals(desk, read("""[{"type":"nfc_tag","tag":"$sign"}]""", was = mine))
+        assertEquals("Choose the tag yourself in PLANR, or say \"any\"", refused { read("""[{"type":"nfc_tag","tag":"Kitchen"}]""") })
+    }
+
+    @Test fun aStepOnTheComputerGoesOutAndComesBack() {
+        val lock = Action.OnDevice(DeviceCommand.LOCK)
+        val link = Action.OnDevice(DeviceCommand.OPEN_LINK, "https://exosynk.com")
+        assertSame(
+            """[{"type":"on_computer","command":"lockPc"},{"type":"on_computer","command":"openUrl","value":"https://exosynk.com"}]""",
+            AiRoutine(world()).steps(listOf(lock, link), names = true),
+        )
+        assertEquals(listOf(lock, link), steps("""[{"type":"on_computer","command":"lockPc"},{"type":"on_computer","command":"openUrl","value":"https://exosynk.com"}]"""))
+        // Without names the link isn't said, and it stays as the routine had it.
+        assertSame("""[{"type":"on_computer","command":"openUrl"}]""", AiRoutine(world()).steps(listOf(link), names = false))
+        val mine = Routine.of("Work", Trigger.Manual, listOf(link))
+        assertEquals(listOf(link), steps("""[{"type":"on_computer","command":"openUrl"}]""", was = mine))
+        assertEquals("Open a link needs \"value\"", refused { steps("""[{"type":"on_computer","command":"openUrl"}]""") })
+        assertEquals("The link has to begin with https://", refused { steps("""[{"type":"on_computer","command":"openUrl","value":"file:///etc"}]""") })
+        assertEquals("ORBTR doesn't know that command", refused { steps("""[{"type":"on_computer","command":"formatDisk"}]""") })
     }
 }

@@ -28,6 +28,10 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Routines: media volume -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- ORBTR (was NFCC): the NFC tags that tell PLANR, and steps on a paired computer.
+         Both are ORBTR's own permissions; Android asks before PLANR gets either. -->
+    <uses-permission android:name="com.nfccontrol.permission.READ_TAGS" />
+    <uses-permission android:name="com.nfccontrol.permission.RUN_ON_DEVICE" />
     <!-- Routines: see which paired devices are connected, and connect one (asked as "Nearby devices") -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <!-- The same up to Android 11, where nobody is asked -->
@@ -62,6 +66,8 @@
         </intent>
         <!-- CONECTR: passes XPENC's dues to PLANR, app to app on the phone -->
         <package android:name="com.yash.xpenc.conectr" />
+        <!-- ORBTR: tells PLANR about tag taps, runs steps on a paired computer -->
+        <package android:name="com.nfccontrol.nfcc_mobile" />
         <!-- ExoMaps: notices when you arrive or leave. PLANR only opens it, and hears of places through CONECTR -->
         <package android:name="com.exosynk.exomaps" />
         <!-- Read-aloud alarms -->
@@ -215,6 +221,15 @@
             <meta-data
                 android:name="android.appwidget.provider"
                 android:resource="@xml/widget_quick_add_info" />
+        </receiver>
+
+        <!-- ORBTR says a tag was tapped. Checked against ORBTR's own list before anything runs. -->
+        <receiver
+            android:name=".routine.TagTapReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.exosynk.planr.action.TAG_TAPPED" />
+            </intent-filter>
         </receiver>
 
         <receiver

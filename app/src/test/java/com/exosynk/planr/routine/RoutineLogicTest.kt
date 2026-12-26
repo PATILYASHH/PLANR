@@ -76,6 +76,18 @@ class RoutineLogicTest {
         assertFalse(RoutineLogic.startsAt(Trigger.Manual, Moment.AlarmStopped(1), phone()))
     }
 
+    @Test fun aTagThatIsTappedStartsIt() {
+        val desk = Trigger.TagTapped("04:A2", "Desk")
+        assertTrue(RoutineLogic.startsAt(desk, Moment.TagTapped("04:A2"), phone()))
+        assertFalse("another tag", RoutineLogic.startsAt(desk, Moment.TagTapped("04:B7"), phone()))
+        assertTrue("any tag", RoutineLogic.startsAt(Trigger.TagTapped(), Moment.TagTapped("04:B7"), phone()))
+        assertFalse("an alarm isn't a tag", RoutineLogic.startsAt(desk, Moment.AlarmStopped(1), phone()))
+        assertTrue("at home", RoutineLogic.startsAt(all(desk, home), Moment.TagTapped("04:A2"), phone(there = true)))
+        assertFalse("not at home", RoutineLogic.startsAt(all(desk, home), Moment.TagTapped("04:A2"), phone(there = false)))
+        assertFalse(RoutineLogic.shouldRun(desk, phone()))
+        assertTrue("a tag and an alarm can't happen together", RoutineLogic.clash(all(desk, alarm)) != null)
+    }
+
     // ── Any of several ──────────────────────────────────────────────────
 
     @Test fun oneOfThemIsEnough() {

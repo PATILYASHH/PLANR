@@ -30,6 +30,7 @@ enum class StepKind(val title: String, val icon: Glyph) {
     MESSAGE("Show a message", Glyph.MESSAGE),
     GROUP("Turn an alarm group on or off", Glyph.ALARM),
     APP("Open an app", Glyph.APPS),
+    COMPUTER("On your computer", Glyph.COMPUTER),
 }
 
 val Action.kind: StepKind
@@ -47,6 +48,7 @@ val Action.kind: StepKind
         is Action.Notify -> StepKind.MESSAGE
         Action.TodayBrief -> StepKind.PLAN
         is Action.OpenApp -> StepKind.APP
+        is Action.OnDevice -> StepKind.COMPUTER
     }
 
 /** A condition or a step in the form. [missing] something, it doesn't work yet, and [title] says what to do about it. */
@@ -109,6 +111,7 @@ object RoutineText {
             t.alarmId == null -> "you stop any alarm"
             else -> l.alarm(t.alarmId)?.let { "you stop the alarm $it" } ?: "you stop an alarm that is deleted"
         }
+        is Trigger.TagTapped -> tag(t)?.let { "you tap the tag $it" } ?: "you tap any tag that tells PLANR"
         is Trigger.Time, is Trigger.Several, Trigger.Manual -> trigger(t, l)
     }
 
@@ -137,7 +140,15 @@ object RoutineText {
         is Trigger.Bluetooth -> if (t.address.isEmpty()) RowText("Choose the device", "Bluetooth device", missing = true) else RowText(holds(t, l), "Bluetooth device")
         is Trigger.Wifi -> if (t.name.isEmpty()) RowText("Choose the network", "Wi-Fi network", missing = true) else RowText(t.name + isConnected(t.connected), "Wi-Fi network")
         is Trigger.Power -> RowText(holds(t, l).capitalised(), null)
+        is Trigger.TagTapped -> RowText("You tap an NFC tag", tag(t) ?: "Any tag that tells PLANR")
         is Trigger.Several -> RowText(trigger(t, l), null)
+    }
+
+    /** The tag's name in ORBTR, or null for any tag. */
+    fun tag(t: Trigger.TagTapped): String? = when {
+        t.uid == null -> null
+        t.name.isNotBlank() -> t.name
+        else -> t.uid
     }
 
     fun distance(metres: Int): String = if (metres % 1000 == 0) "${metres / 1000} km" else "$metres m"
@@ -178,6 +189,14 @@ object RoutineText {
         is Action.Notify -> "show the message \"${a.text}\""
         Action.TodayBrief -> "show today's plan"
         is Action.OpenApp -> "open ${l.app(a.packageName)}"
+        is Action.OnDevice -> "on your computer, " + device(a).replaceFirstChar(Char::lowercase)
+    }
+
+    /** "Open the link https://…", "Lock the screen". */
+    fun device(a: Action.OnDevice): String = when (a.command) {
+        DeviceCommand.OPEN_LINK -> "Open the link ${a.value}"
+        DeviceCommand.OPEN_APP -> "Open ${a.value}"
+        else -> a.command.title
     }
 
     /** A step in the form, and how it happens: "Wi-Fi on", "One tap from you". */
@@ -188,6 +207,7 @@ object RoutineText {
             a is Action.ConnectDevice && a.address.isEmpty() -> RowText("Choose the device", "Connect a Bluetooth device", missing = true)
             a is Action.AlarmGroupSwitch && l.group(a.groupId) == null -> RowText(step(a, l).capitalised(), "Choose another group", missing = true)
             a is Action.Notify -> RowText(StepKind.MESSAGE.title, a.text)
+            a is Action.OnDevice -> RowText(device(a), "On your computer, through ORBTR")
             else -> RowText(step(a, l).capitalised(), how)
         }
     }
@@ -224,7 +244,7 @@ object RoutineText {
         is Action.AutoRotate -> "auto-rotate"
         is Action.AlarmGroupSwitch -> "alarms"
         // Leaving a network is a choice of its own. What a device does needs more words.
-        is Action.JoinWifi, is Action.ConnectDevice, is Action.Notify, Action.TodayBrief, is Action.OpenApp -> null
+        is Action.JoinWifi, is Action.ConnectDevice, is Action.Notify, Action.TodayBrief, is Action.OpenApp, is Action.OnDevice -> null
     }
 
     const val BY_SELF = "By itself"

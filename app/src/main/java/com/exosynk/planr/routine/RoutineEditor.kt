@@ -127,7 +127,7 @@ private fun Editor(was: Routine, first: Routine, alarms: List<Alarm>, groups: Li
     fun sheet(name: String) { toForm(); sheet = name }
     fun choose(kind: ConditionKind, at: Int) = when (kind) {
         ConditionKind.TIME, ConditionKind.PLACE, ConditionKind.DEVICE, ConditionKind.NETWORK -> page("$IF:${kind.name}:$at")
-        ConditionKind.ALARM, ConditionKind.CHARGER -> sheet("$IF:${kind.name}:$at")
+        ConditionKind.ALARM, ConditionKind.CHARGER, ConditionKind.TAG -> sheet("$IF:${kind.name}:$at")
         ConditionKind.HAND -> { put(Trigger.Manual, at); toForm() }
     }
     fun choose(kind: StepKind, at: Int) = when (kind) {

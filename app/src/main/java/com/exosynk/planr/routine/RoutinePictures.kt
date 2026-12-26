@@ -12,6 +12,7 @@ internal enum class ConditionKind(val about: String, val title: String, val icon
     DEVICE("Connections", "Bluetooth device", Glyph.BLUETOOTH, Hue.BLUE),
     NETWORK("Connections", "Wi-Fi network", Glyph.WIFI, Hue.PURPLE),
     CHARGER("Phone", "Charging", Glyph.CHARGING, Hue.GREEN),
+    TAG("Phone", "You tap an NFC tag", Glyph.NFC, Hue.TEAL),
     HAND("Phone", "You run it", Glyph.TOUCH, null),
 }
 
@@ -23,6 +24,7 @@ internal val Trigger.kind: ConditionKind
         is Trigger.Bluetooth -> ConditionKind.DEVICE
         is Trigger.Wifi -> ConditionKind.NETWORK
         is Trigger.Power -> ConditionKind.CHARGER
+        is Trigger.TagTapped -> ConditionKind.TAG
         Trigger.Manual, is Trigger.Several -> ConditionKind.HAND
     }
 
@@ -30,6 +32,7 @@ internal val StepKind.hue: Hue
     get() = when (this) {
         StepKind.WIFI, StepKind.JOIN -> Hue.PURPLE
         StepKind.BLUETOOTH, StepKind.DEVICE -> Hue.BLUE
+        StepKind.COMPUTER -> Hue.TEAL
         else -> Hue.ORANGE
     }
 
@@ -42,6 +45,7 @@ internal fun tile(t: Trigger, kind: (address: String) -> Kind?): Pair<Glyph, Hue
     is Trigger.Bluetooth -> deviceTile(kind(t.address))
     is Trigger.Wifi -> Glyph.WIFI to Hue.PURPLE
     is Trigger.Power -> Glyph.CHARGING to Hue.GREEN
+    is Trigger.TagTapped -> Glyph.NFC to Hue.TEAL
     is Trigger.Several -> t.parts.firstOrNull()?.let { tile(it, kind) } ?: (Glyph.ROUTINE to null)
 }
 

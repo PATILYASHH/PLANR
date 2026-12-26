@@ -27,7 +27,7 @@ sealed interface Fix {
     /** A page of the phone, or another app. */
     data class Page(val intent: Intent) : Fix
     /** A question that Android asks. */
-    enum class Ask : Fix { DEVICES, NOTIFICATIONS }
+    enum class Ask : Fix { DEVICES, NOTIFICATIONS, ORBTR_TAGS, ORBTR_RUN }
     /** One of the routine's own conditions or steps, in its form. */
     data class Condition(val index: Int) : Fix
     data class Step(val index: Int) : Fix
@@ -44,6 +44,10 @@ class RoutineNeeds(private val c: Context) {
     private val heard by lazy { PlaceNews.isFresh(c) }
     private val places by lazy { PlaceNews.places(c).map { it.id }.toSet() }
     /** Null while nobody can tell. */
+    private val orbtr by lazy { Orbtr.installed(c) }
+    private val tagsAllowed by lazy { Orbtr.allowed(c, Orbtr.READ_TAGS) }
+    private val runAllowed by lazy { Orbtr.allowed(c, Orbtr.RUN_ON_DEVICE) }
+    private val tags by lazy { Orbtr.tags(c).map { it.uid }.toSet() }
     private val paired by lazy { if (devices && Radios.isOn(c, Radio.BLUETOOTH) == true) PairedDevices.all(c).map { it.address }.toSet() else null }
 
     /**
@@ -65,6 +69,22 @@ class RoutineNeeds(private val c: Context) {
             }
             conditions.forEachIndexed { i, t -> if (t is Trigger.Bluetooth) unpaired(t.address, t.name, Fix.Condition(i))?.let(::add) }
             steps.forEachIndexed { i, a -> if (a is Action.ConnectDevice) unpaired(a.address, a.name, Fix.Step(i))?.let(::add) }
+            val tapped = conditions.withIndex().filter { it.value is Trigger.TagTapped }
+            val computer = steps.any { it is Action.OnDevice }
+            if ((tapped.isNotEmpty() || computer) && !orbtr) {
+                val get = Intent(Intent.ACTION_VIEW, Uri.parse(Orbtr.DOWNLOAD))
+                add(RoutineNeed("ORBTR", "ExoSynk's NFC app tells PLANR about tags, and runs steps on your computer.", "Needs ORBTR first", Fix.Page(get)))
+            } else {
+                if (tapped.isNotEmpty() && !tagsAllowed) add(allow("ORBTR tags", "To see which tags tell PLANR, and when one is tapped.", Fix.Ask.ORBTR_TAGS))
+                if (tapped.isNotEmpty() && tagsAllowed) tapped.forEach { (i, t) ->
+                    val uid = (t as Trigger.TagTapped).uid
+                    if (uid != null && uid !in tags) {
+                        val name = RoutineText.tag(t) ?: uid
+                        add(RoutineNeed(name, "It doesn't tell PLANR any more. Switch on Tell PLANR for it in ORBTR, or choose another tag.", "$name doesn't tell PLANR any more", Fix.Condition(i)))
+                    }
+                }
+                if (computer && !runAllowed) add(allow("ORBTR on your computer", "To have ORBTR run these steps on the computer paired with this phone.", Fix.Ask.ORBTR_RUN))
+            }
             if (!screen && steps.any { it is Action.Brightness || it is Action.AutoRotate }) {
                 add(allow("Modify system settings", "For the brightness, and whether the screen turns.", Fix.Page(Intent(Settings.ACTION_MANAGE_WRITE_SETTINGS, me))))
             }

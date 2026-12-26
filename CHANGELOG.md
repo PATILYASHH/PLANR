@@ -2,6 +2,10 @@
 
 All notable changes to PLANR. Full notes for each release are in [release-notes/](release-notes/) and on the [Releases](https://github.com/PATILYASHH/PLANR/releases) page.
 
+## Unreleased
+- **Routines can start from an NFC tag.** In [ORBTR](https://github.com/PATILYASHH/ORBTR) (ExoSynk's NFC app, was NFCC), switch on *Tell PLANR* for a tag, then add the condition *You tap an NFC tag*. A tap counts only if ORBTR itself saw it just now.
+- **Steps on your computer.** A new step, *On your computer*, has ORBTR open a link or an app, play or pause, skip a track, mute, lock, sleep or take a screenshot on the computer paired with your phone. PLANR still has no internet permission: ORBTR does the talking.
+
 ## 0.9.0 (2026-12-26)
 - **PLANR now does one thing: it plans your day.** Habit is gone: app limits and pauses, Focus, Off-Grid, screen time, streaks, Wind Down and Eye Care. **The update deletes its history from your phone.** Alarms, reminders, notes and routines stay.
 - **Far fewer permissions.** No Accessibility service, no usage access, no device admin.
