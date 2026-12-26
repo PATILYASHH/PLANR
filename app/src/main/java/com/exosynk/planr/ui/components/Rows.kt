@@ -247,14 +247,19 @@ enum class Big { LOUD, QUIET }
 
 /** A choice: what it is and what is set. Tapping it opens the options. */
 @Composable
-fun PickRow(label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, big: Boolean = false) {
+fun PickRow(
+    label: String, value: String, onClick: () -> Unit, modifier: Modifier = Modifier, enabled: Boolean = true, big: Boolean = false, lead: (@Composable () -> Unit)? = null,
+) {
     val look = PlanrTheme.look
     Row(
         modifier.fillMaxWidth().clickable(enabled, role = Role.Button, onClick = onClick).fade(enabled)
             .heightIn(min = 56.dp).padding(start = 16.dp, end = 12.dp, top = 6.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GivingRow(Modifier.weight(1f), side = { Text(value, style = if (big) look.type.clock else look.type.value, color = if (big) look.text else look.muted) }, gap = 16.dp) {
+        GivingRow(
+            Modifier.weight(1f), lead = lead, side = { Text(value, style = if (big) look.type.clock else look.type.value, color = if (big) look.text else look.muted) },
+            gap = if (lead == null) 16.dp else 14.dp,
+        ) {
             Text(label, style = look.type.item, color = look.text)
         }
         Pic(Glyph.NEXT, Modifier.padding(start = 4.dp), tint = look.muted)

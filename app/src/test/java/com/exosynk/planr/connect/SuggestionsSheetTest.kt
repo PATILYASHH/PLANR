@@ -12,11 +12,15 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.test.core.app.ApplicationProvider
 import com.exosynk.planr.FakeConectr
 import com.exosynk.planr.PlanrApp
+import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.forgetMessages
 import com.exosynk.planr.nextMessage
 import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.reminder.ReminderCategory
 import com.exosynk.planr.reminder.ReminderTime
+import com.exosynk.planr.routine.Action
+import com.exosynk.planr.routine.Routine
+import com.exosynk.planr.routine.Trigger
 import com.exosynk.planr.settle
 import com.exosynk.planr.ui.assertAccessible
 import com.exosynk.planr.ui.forEachLook
@@ -57,6 +61,7 @@ class SuggestionsSheetTest {
 
     @After fun leave() {
         FakeConectr.remove(app)
+        PlaceNews.forget(app)
         forgetMessages()
     }
 
@@ -80,10 +85,36 @@ class SuggestionsSheetTest {
 
     @Test fun readableAndReachableInEveryLook() {
         val home = runBlocking { app.db.reminderCategoryDao().upsert(ReminderCategory(name = "Home", color = Hue.BLUE.stored)) }
-        FakeConectr.install(app, cake(home), questions, FakeConectr.suggestion("x", "delete_all", JSONObject(), "Delete every reminder"))
-        phone.forEachLook({ SuggestionsSheet { } }) { look ->
+        FakeConectr.install(
+            app, cake(home), questions, FakeConectr.suggestion("x", "delete_all", JSONObject(), "Delete every reminder"),
+            FakeConectr.suggestion("work", "add_routine", JSONObject("""{"name":"Work","conditions":[{"type":"wifi","network":"Office"}],"steps":[{"type":"do_not_disturb","on":true}]}""")),
+        )
+        phone.forEachLook({ SuggestionsSheet { } }) {
             phone.waitTillShown("Tomorrow at 10:00, in Home")
-            phone.onNodeWithText("Nothing is added until you accept it.").assertIsDisplayed()
+            phone.onNodeWithText("Nothing changes until you accept it.").assertIsDisplayed()
+            phone.assertAccessible()
+        }
+    }
+
+    @Test fun drawnInEveryLook() {
+        val (alarm, car) = runBlocking {
+            app.db.alarmDao().upsert(Alarm(label = "Wake up", hour = 7, daysMask = 0b0011111)) to
+                app.db.routineDao().upsert(Routine.of("In the car", Trigger.Bluetooth("00:11:22:33:44:55", "Swift"), listOf(Action.MediaVolume(80)), true, enabled = false))
+        }
+        FakeConectr.install(app)
+        app.hasExoMaps()
+        FakeConectr.places = news()
+        PlaceNews.refresh(app)
+        FakeConectr.brings(
+            FakeConectr.suggestion(
+                "leave", "add_routine",
+                JSONObject("""{"name":"Leaving home","conditions":[{"type":"place","place":"Home","there":false},{"type":"days","days":[1,2,3,4,5]}],"steps":[{"type":"wifi","on":false},{"type":"sound","mode":"on"},{"type":"todays_plan"}]}"""),
+            ),
+            FakeConectr.suggestion("wake", "update_alarm", JSONObject().put("id", alarm).put("time", "06:30")),
+            FakeConectr.suggestion("car", "set_routine_enabled", JSONObject().put("id", car).put("on", true)),
+        )
+        phone.forEachLook({ SuggestionsSheet { } }) { look ->
+            phone.waitTillShown("It is off at the moment")
             phone.assertAccessible()
             shot("Suggestions-${look.id}")
         }
@@ -146,6 +177,31 @@ class SuggestionsSheetTest {
             runBlocking { app.db.reminderDao().delete(id) }
             phone.runOnUiThread { accept.config[SemanticsActions.OnClick].action!!() }
             phone.waitTillShown("Couldn't do that: That reminder isn't in PLANR any more")
+        }
+    }
+
+    /** The one that waits below is about an alarm, which changes meanwhile. */
+    @Test fun saysItAnewWhenPlanrChanges() {
+        val id = runBlocking { app.db.alarmDao().upsert(Alarm(label = "Wake up", hour = 7, daysMask = 0b0011111)) }
+        FakeConectr.install(app, FakeConectr.suggestion("wake", "update_alarm", JSONObject().put("id", id).put("time", "06:30")))
+        sheet {
+            phone.waitTillShown("07:00 becomes 06:30, Mon to Fri")
+            runBlocking { app.db.alarmDao().upsert(app.db.alarmDao().get(id)!!.copy(hour = 8)) }
+            phone.waitTillShown("08:00 becomes 06:30, Mon to Fri")
+            runBlocking { app.db.alarmDao().delete(id) }
+            phone.waitTillShown("That alarm isn't in PLANR any more")
+            phone.onNodeWithContentDescription("Accept", substring = true).assertDoesNotExist()
+        }
+    }
+
+    /** Why it couldn't be done goes back to the AI app, which can suggest something better. */
+    @Test fun rejectingWhatCantBeDoneSaysWhy() {
+        FakeConectr.install(app, FakeConectr.suggestion("x", "complete_reminder", JSONObject().put("id", 99), "Mark \"Post\" as done"))
+        sheet {
+            phone.waitTillShown("That reminder isn't in PLANR any more")
+            press("Reject: Mark \"Post\" as done")
+            phone.waitTill { FakeConectr.answers == listOf("x" to "rejected") }
+            assertEquals("That reminder isn't in PLANR any more", FakeConectr.results.getValue("x").getString("error"))
         }
     }
 

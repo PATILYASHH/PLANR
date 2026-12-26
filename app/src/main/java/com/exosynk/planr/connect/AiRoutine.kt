@@ -62,8 +62,8 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
         is Action.Notify -> of("message").put("text", a.text)
         Action.TodayBrief -> of("todays_plan")
         is Action.OpenApp -> of("open_app").put("app", w.appName(a.packageName))
-        // A link or an app name may say more than the AI app should know, so without names it is left out.
-        is Action.OnDevice -> of("on_computer").put("command", a.command.id).apply { if (names && a.command.asks != null) put("value", a.value) }
+        // A link or an app on the computer may say more than the AI app should know.
+        is Action.OnDevice -> of(ON_COMPUTER).put("command", a.command.id).apply { if (a.command.asks != null) put("value", if (names) a.value else valueSign(a.value)) }
     }
 
     private fun of(type: String) = JSONObject().put("type", type)
@@ -73,6 +73,7 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
     fun deviceSign(address: String) = w.sign("device $address")
     fun networkSign(name: String) = w.sign("network $name")
     fun tagSign(uid: String) = w.sign("tag $uid")
+    fun valueSign(value: String) = w.sign("value $value")
 
     // ── In ──────────────────────────────────────────────────────────────
 
@@ -127,16 +128,10 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
             "message" -> Action.Notify(text("text", 200).orMissing("text"))
             "todays_plan" -> Action.TodayBrief
             "open_app" -> Action.OpenApp(app(text("app", LONGEST).orMissing("app")))
-            "on_computer" -> {
-                val c = text("command", 40)?.let(DeviceCommand::of) ?: throw Refused("ORBTR doesn't know that command")
-                // Without names the value isn't said, and the one the routine had stays.
-                val value = (text("value", 500) ?: used<Action.OnDevice>().firstOrNull { it.command == c }?.value).orEmpty()
-                when {
-                    c.asks == null -> Action.OnDevice(c)
-                    value.isEmpty() -> throw Refused("${c.title} needs \"value\"")
-                    c == DeviceCommand.OPEN_LINK && !DeviceCommand.isLink(value) -> throw Refused("The link has to begin with https://")
-                    else -> Action.OnDevice(c, value)
-                }
+            ON_COMPUTER -> {
+                val said = text("command", 40).orMissing("command")
+                val c = DeviceCommand.of(said) ?: throw Refused("ORBTR doesn't know the command \"$said\"")
+                if (c.asks == null) Action.OnDevice(c) else Action.OnDevice(c, value(c, whole("value", MOST_VALUE) ?: throw Refused("${c.title} needs \"value\"")))
             }
             else -> throw Refused("PLANR doesn't know the step \"$type\"")
         }
@@ -161,16 +156,7 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
         fun among(all: List<PlaceNews.Place>) = find(said, all, "places", { it.id }, { placeSign(it.id) }) { it.name }
         among(asked<Trigger.Place>().map { PlaceNews.Place(it.id, it.name) })?.let { return it }
         among(w.places)?.let { return it }
-        throw Refused(
-            when (w.placesMissing) {
-                PlaceNews.Missing.CONECTR -> "Places need CONECTR, which isn't on this phone"
-                PlaceNews.Missing.NEWER_CONECTR -> "Places need a newer CONECTR"
-                PlaceNews.Missing.REFUSED -> "CONECTR doesn't know this PLANR, so it tells it no places"
-                PlaceNews.Missing.EXOMAPS -> "Places need ExoMaps, which isn't on this phone"
-                PlaceNews.Missing.YES -> "Places need your yes in ExoMaps first"
-                null -> if (said.isSign) "That place isn't there any more" else "There is no place called $said in ExoMaps"
-            },
-        )
+        throw Refused(w.whyNoPlaces ?: if (said.isSign) "That place isn't there any more" else "There is no place called $said in ExoMaps")
     }
 
     private data class Device(val address: String, val name: String)
@@ -187,19 +173,32 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
 
     /** Android doesn't tell which networks the phone knows, so any name may be right. */
     private fun network(said: String): String {
-        val known = (listOfNotNull(was) + w.routines).flatMap { r -> asked<Trigger.Wifi>(r).map { it.name } + used<Action.JoinWifi>(r).map { it.name } }.distinct()
+        val known = was?.networks.orEmpty() + w.networks
         (known.firstOrNull { it == said } ?: known.firstOrNull { it.isCalled(said) } ?: known.firstOrNull { networkSign(it) == said })?.let { return it }
         if (said.isSign) throw Refused("That network isn't there any more")
         WifiJoin.wrong(said, password = "")?.let { throw Refused(it.removeSuffix(".")) }
         return said
     }
 
-    /** Which tags there are, only ORBTR knows: an AI app can keep the routine's own tag, or ask for any. */
     private fun tag(said: String): Trigger.TagTapped {
         if (said.isCalled(ANY_TAG)) return Trigger.TagTapped()
-        val mine = (listOfNotNull(was) + w.routines).flatMap { asked<Trigger.TagTapped>(it) }.filter { it.uid != null }
-        return mine.firstOrNull { tagSign(it.uid!!) == said } ?: mine.firstOrNull { (RoutineText.tag(it) ?: "").isCalled(said) }
-            ?: throw Refused("Choose the tag yourself in PLANR, or say \"any\"")
+        fun of(r: Routine?) = asked<Trigger.TagTapped>(r).filter { it.uid != null }
+        fun among(all: List<Trigger.TagTapped>) = find(said, all, "tags", { it.uid.orEmpty() }, { tagSign(it.uid.orEmpty()) }) { RoutineText.tag(it).orEmpty() }
+        among(of(was))?.let { return it }
+        among(w.tags.map { Trigger.TagTapped(it.uid, it.name.orEmpty()) })?.let { return it }
+        // While ORBTR can't be asked, PLANR still knows the ones that its routines use.
+        among(w.routines.flatMap(::of))?.let { return it }
+        throw Refused(w.tagsHidden ?: if (said.isSign) "That tag isn't there any more" else "There is no tag called $said in ORBTR that tells PLANR")
+    }
+
+    /** What [c] opens on the computer: as it was said, or what one of the routines has there already. */
+    private fun value(c: DeviceCommand, said: String): String {
+        if (said.isSign) {
+            val known = (listOfNotNull(was) + w.routines).flatMap { used<Action.OnDevice>(it) }.filter { it.command == c }
+            return known.firstOrNull { valueSign(it.value) == said }?.value ?: throw Refused("That ${c.asks.orEmpty().lowercase()} isn't there any more")
+        }
+        if (c == DeviceCommand.OPEN_LINK && !DeviceCommand.isLink(said)) throw Refused("The link has to begin with https://")
+        return said
     }
 
     private fun app(said: String): String {
@@ -210,12 +209,20 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
 
     private val String.isSign: Boolean get() = matches(Regex("#[0-9a-f]{8}"))
 
-    private companion object {
+    companion object {
         /** More of them than anybody can follow. */
-        const val MOST = 20
-        const val LONGEST = 100
-        const val ANY_TAG = "any"
-        val SOUNDS = mapOf("on" to RingerMode.SOUND, "vibrate" to RingerMode.VIBRATE, "off" to RingerMode.SILENT)
+        private const val MOST = 20
+        private const val LONGEST = 100
+        private const val MOST_VALUE = 500
+        private const val ANY_TAG = "any"
+        private const val ON_COMPUTER = "on_computer"
+        private val SOUNDS = mapOf("on" to RingerMode.SOUND, "vibrate" to RingerMode.VIBRATE, "off" to RingerMode.SILENT)
+
+        /** Whether one of the steps that an AI app wrote reaches beyond this phone. It is read just as [readSteps] does. */
+        fun usesAComputer(payload: JSONObject): Boolean {
+            val steps = payload.optJSONArray("steps") ?: return false
+            return (0 until steps.length()).mapNotNull(steps::optJSONObject).any { runCatching { AiFields(it).text("type", 40) }.getOrNull() == ON_COMPUTER }
+        }
     }
 }
 

@@ -55,7 +55,11 @@ object RoutineEngine {
     fun post(event: RoutineEvent): Job = PlanrApp.instance.appScope.launch { handleNow(event) }
 
     suspend fun handleNow(event: RoutineEvent) {
-        runCatching { mutex.withLock { handle(PlanrApp.instance, event) } }
+        runCatching {
+            // Outside the lock: whoever says no to Android's question keeps no other routine waiting.
+            if (event is RoutineEvent.Tapped && !Radios.becomes(PlanrApp.instance, Radio.BLUETOOTH, true)) return
+            mutex.withLock { handle(PlanrApp.instance, event) }
+        }
     }
 
     /** Runs a routine now, regardless of its trigger (the "Run" button). */
@@ -85,9 +89,7 @@ object RoutineEngine {
         val started = evaluate(app, routines, now)
         when (event) {
             is RoutineEvent.Manual -> routines.firstOrNull { it.id == event.routineId }?.let { doSteps(app, it, byHand = true) }
-            is RoutineEvent.Tapped -> if (Radios.becomes(app, Radio.BLUETOOTH, true)) {
-                routines.firstOrNull { it.id == event.routineId }?.let { doSteps(app, it, Steps.waitForBluetooth(it.parsedActions)) }
-            }
+            is RoutineEvent.Tapped -> routines.firstOrNull { it.id == event.routineId }?.let { doSteps(app, it, Steps.waitForBluetooth(it.parsedActions)) }
             is RoutineEvent.Happened -> routines
                 .filter { it.enabled && it.id !in started && !running.isStopped(it.id) && (event.routineId == null || event.routineId == it.id) }
                 .filter { RoutineLogic.startsAt(it.parsedTrigger, event.moment, now, running.waiting(it.id)) }

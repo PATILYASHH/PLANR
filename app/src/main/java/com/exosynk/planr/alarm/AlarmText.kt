@@ -3,6 +3,7 @@ package com.exosynk.planr.alarm
 import com.exosynk.planr.time.TimeText
 import java.time.LocalDateTime
 import java.time.LocalTime
+import java.time.ZoneId
 
 val Alarm.name: String get() = label.ifBlank { "Alarm" }
 
@@ -12,8 +13,8 @@ val Alarm.time: LocalTime get() = LocalTime.of(hour.coerceIn(0, 23), minute.coer
 fun Alarm.said(t: TimeText): String = "$name, ${t.time(time)}"
 
 /** The ring that is skipped, until it is over. */
-fun Alarm.skips(now: LocalDateTime): LocalDateTime? =
-    if (skippedAt == 0L || !isRepeating) null else AlarmTime.toLocal(skippedAt).takeIf { it.isAfter(now) }
+fun Alarm.skips(now: LocalDateTime, zone: ZoneId = ZoneId.systemDefault()): LocalDateTime? =
+    if (skippedAt == 0L || !isRepeating) null else AlarmTime.toLocal(skippedAt, zone).takeIf { it.isAfter(now) }
 
 /** When it rings and what it takes to stop it: "Mon to Fri, solve 3 sums to stop", "Off, every day". */
 fun Alarm.about(t: TimeText, now: LocalDateTime, group: AlarmGroup?): String {

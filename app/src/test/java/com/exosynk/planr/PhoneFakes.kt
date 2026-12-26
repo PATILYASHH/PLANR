@@ -1,8 +1,11 @@
 package com.exosynk.planr
 
 import android.Manifest
+import android.app.ActivityManager
+import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.AppOpsManager
 import android.app.Application
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.ContentProvider
@@ -11,6 +14,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.content.pm.ProviderInfo
 import android.database.Cursor
 import android.database.MatrixCursor
@@ -33,6 +37,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.exosynk.planr.connect.Conectr
 import com.exosynk.planr.connect.PlanrAi
 import com.exosynk.planr.connect.XpencDues
+import com.exosynk.planr.routine.Orbtr
 import com.exosynk.planr.ui.components.Snack
 import com.exosynk.planr.ui.components.SnackMessage
 import kotlinx.coroutines.Dispatchers
@@ -50,6 +55,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.fakes.RoboCursor
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowApplicationPackageManager
 import org.robolectric.shadows.ShadowNotificationManager
 import org.robolectric.shadows.ShadowSettings
 import java.io.ByteArrayOutputStream
@@ -89,6 +95,15 @@ class FullScreenAllowance : ShadowNotificationManager() {
     }
 }
 
+/** Which kinds of messages get past Do Not Disturb: Android asks whether the app may change that at all, which Robolectric leaves out. */
+@Implements(NotificationManager::class)
+class FakeChannels : ShadowNotificationManager() {
+    @Implementation public override fun createNotificationChannel(channel: NotificationChannel) {
+        if (!isNotificationPolicyAccessGranted) channel.setBypassDnd(false)
+        super.createNotificationChannel(channel)
+    }
+}
+
 /**
  * What a person answers when Android asks something for PLANR: whether it may, which file, which
  * folder. For screens shown with it as their LocalActivityResultRegistryOwner.
@@ -111,6 +126,24 @@ abstract class FakeProvider : ContentProvider() {
     override fun insert(uri: Uri, values: ContentValues?): Uri? = null
     override fun delete(uri: Uri, selection: String?, args: Array<String>?) = 0
     override fun update(uri: Uri, values: ContentValues?, selection: String?, args: Array<String>?) = 0
+}
+
+/** ORBTR, with the tags in [tags] that tell PLANR. */
+class FakeOrbtr : FakeProvider() {
+    override fun query(uri: Uri, projection: Array<String>?, selection: String?, args: Array<String>?, order: String?): Cursor =
+        MatrixCursor(arrayOf("uid", "name", "last_tapped")).apply { tags.forEach { addRow(arrayOf(it.uid, it.name, it.lastTapped?.toString())) } }
+
+    companion object {
+        var tags = listOf<Orbtr.Tag>()
+
+        /** @param allowed what Android asked for on ORBTR's behalf, and got a yes to. */
+        fun install(app: Application, vararg tags: Orbtr.Tag, allowed: List<String> = listOf(Orbtr.READ_TAGS, Orbtr.RUN_ON_DEVICE)) {
+            this.tags = tags.toList()
+            app.hasApp(Orbtr.PACKAGE, "ORBTR")
+            shadowOf(app).grantPermissions(*allowed.toTypedArray())
+            Robolectric.buildContentProvider(FakeOrbtr::class.java).create("com.nfccontrol.nfcc_mobile.tags")
+        }
+    }
 }
 
 /** The phone's calendar, with what is in [events]. */
@@ -192,6 +225,13 @@ class FakeFolder : FakeProvider() {
     }
 }
 
+/** Whether PLANR is what the person looks at. */
+fun Application.onScreen(yes: Boolean) = shadowOf(getSystemService(ActivityManager::class.java)).setProcesses(
+    listOf(RunningAppProcessInfo(packageName, Process.myPid(), arrayOf(packageName)).apply {
+        importance = if (yes) RunningAppProcessInfo.IMPORTANCE_FOREGROUND else RunningAppProcessInfo.IMPORTANCE_CACHED
+    }),
+)
+
 /** An app with an icon to start it by. */
 fun Application.hasApp(packageName: String, name: String) {
     val apps = shadowOf(packageManager)
@@ -227,6 +267,8 @@ class FakeConectr : FakeProvider() {
         }
         "aiSnapshot" -> Bundle().apply { snapshots += arg; putBoolean("ok", true) }
         "aiSync" -> Bundle().apply { putBoolean("ok", true) }
+        // Its notification carries a word that only it knows.
+        "aiConfirmAccept" -> Bundle().apply { putBoolean("ok", extras!!.getString("token") == "token") }
         "dues" -> if (refuses) throw SecurityException("Who are you?") else Bundle().apply { putString("json", dues) }
         "places" -> if (refuses) throw SecurityException("Who are you?") else if (!carriesPlaces) null else Bundle().apply { asked++; putString("json", places); putString("watch", watched.lastOrNull()) }
         "watch" -> if (!carriesPlaces) null else Bundle().apply { watched += arg!!; putBoolean("ok", true) }
@@ -259,8 +301,9 @@ class FakeConectr : FakeProvider() {
         val watched = mutableListOf<String>()
         var asked = 0
 
-        fun suggestion(id: String, action: String, payload: JSONObject, summary: String = "Something") =
-            JSONObject().put("id", id).put("action", action).put("payload", payload).put("summary", summary)
+        /** @param from the AI app, if CONECTR knows its name. */
+        fun suggestion(id: String, action: String, payload: JSONObject, summary: String = "Something", from: String? = null) =
+            JSONObject().put("id", id).put("action", action).put("payload", payload).put("summary", summary).apply { if (from != null) put("clientName", from) }
 
         /** Without [talks] it is one from before it knew PLANR. */
         fun installApp(app: Application, talks: Boolean = true) {
@@ -280,13 +323,30 @@ class FakeConectr : FakeProvider() {
 
         /** With "Share with AI" turned on in PLANR. */
         fun install(app: Application, vararg suggestions: JSONObject) {
-            waiting = suggestions.toList()
             installApp(app)
-            runBlocking { PlanrAi.setOn(app, true); PlanrAi.refresh(app) }
+            brings(*suggestions)
+            runBlocking { PlanrAi.setOn(app, true); PlanrAi.takeIn(app) }
+        }
+
+        /** What is in its list from now on. PLANR doesn't know until it looks. */
+        fun brings(vararg suggestions: JSONObject) {
+            waiting = suggestions.toList()
         }
 
         /** What PLANR remembers of it outlives a test. */
         fun remove(app: Application) = runBlocking { PlanrAi.setOn(app, false); PlanrAi.forget(); XpencDues.clear(app) }
+    }
+}
+
+/** Which certificate an app is signed with. The test library can't answer that by itself. */
+@Implements(className = "android.app.ApplicationPackageManager", isInAndroidSdk = false)
+class FakeSignatures : ShadowApplicationPackageManager() {
+    @Implementation fun hasSigningCertificate(app: String, certificate: ByteArray, type: Int): Boolean =
+        type == PackageManager.CERT_INPUT_SHA256 && signed[app] == certificate.joinToString("") { "%02x".format(it) }
+
+    companion object {
+        /** SHA-256 of the certificate, by the app's package. */
+        val signed = mutableMapOf<String, String>()
     }
 }
 

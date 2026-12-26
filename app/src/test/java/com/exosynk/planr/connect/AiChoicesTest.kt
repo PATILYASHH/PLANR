@@ -9,6 +9,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -32,7 +33,7 @@ class AiChoicesTest {
     @After fun leave() = FakeConectr.remove(app)
 
     private fun turn(on: Boolean) = runBlocking { PlanrAi.setOn(app, on) }
-    private fun choose(how: AiChoices.() -> AiChoices) = runBlocking { PlanrAi.choose(app, PlanrAi.choices(app).how()) }
+    private fun choose(how: AiChoices.() -> AiChoices) = runBlocking { PlanrAi.choose(app, how) }
 
     @Test fun theNamesOfTheActionsAreWhatConectrAllows() {
         assertTrue(AiAction.entries.all { it.id.matches(Regex("[a-z_]{3,40}")) })
@@ -87,7 +88,9 @@ class AiChoicesTest {
     }
 
     @Test fun aChoiceIsSharedAtOnce() {
+        assertTrue(FakeConectr.snapshots.isEmpty())
         turn(on = true)
+        assertNotNull("so is what PLANR has once it is on", FakeConectr.snapshots.single())
         val before = FakeConectr.snapshots.size
         choose { copy(names = true) }
         assertEquals(before + 1, FakeConectr.snapshots.size)

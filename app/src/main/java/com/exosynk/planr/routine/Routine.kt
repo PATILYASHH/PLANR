@@ -137,6 +137,9 @@ data class Routine(
             return known(parsedTrigger) && parsedActions.all(::known)
         }
 
+    /** Whether it is on once it starts with [trigger]. One that was run by hand had no switch, so nobody could see that it was off. */
+    fun isOnWith(trigger: Trigger): Boolean = enabled || (trigger != Trigger.Manual && parsedTrigger == Trigger.Manual)
+
     fun with(trigger: Trigger = parsedTrigger, actions: List<Action> = parsedActions): Routine =
         copy(trigger = RoutineCodec.encodeTrigger(trigger), actions = RoutineCodec.encodeActions(actions))
 

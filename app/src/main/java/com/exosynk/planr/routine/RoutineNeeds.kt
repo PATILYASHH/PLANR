@@ -15,8 +15,12 @@ import com.exosynk.planr.phone.Radios
 import com.exosynk.planr.phone.Screen
 import com.exosynk.planr.phone.WifiJoin
 
-/** Something a routine can't do without, and that isn't there. [short] is for its card, [title] and [why] for the form. */
-data class RoutineNeed(val title: String, val why: String, val short: String, val fix: Fix) {
+/**
+ * Something a routine can't do without, and that isn't there. [short] is for its card, [title] and [why] for the form.
+ *
+ * @param unnamed [short] for who isn't told what places, networks, devices and tags are called.
+ */
+data class RoutineNeed(val title: String, val why: String, val short: String, val fix: Fix, val unnamed: String = short) {
     val verb: String get() = if (fix == Fix.Places) "Set up" else "Fix"
 }
 
@@ -43,11 +47,11 @@ class RoutineNeeds(private val c: Context) {
     private val setUp by lazy { PlaceNews.missing(c) }
     private val heard by lazy { PlaceNews.isFresh(c) }
     private val places by lazy { PlaceNews.places(c).map { it.id }.toSet() }
-    /** Null while nobody can tell. */
     private val orbtr by lazy { Orbtr.installed(c) }
     private val tagsAllowed by lazy { Orbtr.allowed(c, Orbtr.READ_TAGS) }
     private val runAllowed by lazy { Orbtr.allowed(c, Orbtr.RUN_ON_DEVICE) }
     private val tags by lazy { Orbtr.tags(c).map { it.uid }.toSet() }
+    /** Null while nobody can tell. */
     private val paired by lazy { if (devices && Radios.isOn(c, Radio.BLUETOOTH) == true) PairedDevices.all(c).map { it.address }.toSet() else null }
 
     /**
@@ -80,7 +84,7 @@ class RoutineNeeds(private val c: Context) {
                     val uid = (t as Trigger.TagTapped).uid
                     if (uid != null && uid !in tags) {
                         val name = RoutineText.tag(t) ?: uid
-                        add(RoutineNeed(name, "It doesn't tell PLANR any more. Switch on Tell PLANR for it in ORBTR, or choose another tag.", "$name doesn't tell PLANR any more", Fix.Condition(i)))
+                        add(RoutineNeed(name, "It doesn't tell PLANR any more. Switch on Tell PLANR for it in ORBTR, or choose another tag.", "$name doesn't tell PLANR any more", Fix.Condition(i), "Its tag doesn't tell PLANR any more"))
                     }
                 }
                 if (computer && !runAllowed) add(allow("ORBTR on your computer", "To have ORBTR run these steps on the computer paired with this phone.", Fix.Ask.ORBTR_RUN))
@@ -98,7 +102,7 @@ class RoutineNeeds(private val c: Context) {
                     add(RoutineNeed("Wi-Fi control", why, "Not allowed any more: Wi-Fi control", Fix.Page(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, me))))
                 }
                 joins.map { (i, a) -> i to (a as Action.JoinWifi).name }.distinctBy { it.second }.filter { (_, name) -> name !in typed && !WifiJoin.knows(c, name) }.forEach { (i, name) ->
-                    add(RoutineNeed("The password of $name", "Passwords stay on the phone they were typed on, so type it once here.", "Needs the password of $name", Fix.Step(i)))
+                    add(RoutineNeed("The password of $name", "Passwords stay on the phone they were typed on, so type it once here.", "Needs the password of $name", Fix.Step(i), "Needs the password of a network"))
                 }
             }
         }
@@ -119,7 +123,7 @@ class RoutineNeeds(private val c: Context) {
         val (gone, there) = asked.partition { (_, t) -> t is Trigger.Place && t.id.isNotEmpty() && t.id !in places }
         val lost = gone.map { (i, t) ->
             val name = (t as Trigger.Place).name
-            RoutineNeed(name, "It isn't in ExoMaps any more. Choose another place.", "$name isn't in ExoMaps any more", Fix.Condition(i))
+            RoutineNeed(name, "It isn't in ExoMaps any more. Choose another place.", "$name isn't in ExoMaps any more", Fix.Condition(i), "Its place isn't in ExoMaps any more")
         }
         val waits = there.any { (_, t) -> t in saved && !t.isOpen && !PlaceNews.isWatched(c, t) }
         val open = PlaceNews.openExoMaps(c)
@@ -132,7 +136,7 @@ class RoutineNeeds(private val c: Context) {
     private val Trigger.isOpen: Boolean get() = (this is Trigger.Place && id.isEmpty()) || (this is Trigger.Wifi && name.isEmpty())
 
     private fun unpaired(address: String, name: String, fix: Fix): RoutineNeed? = if (address.isEmpty() || paired?.contains(address) != false) null else
-        RoutineNeed(name, "It isn't paired with this phone any more. Pair it again, or choose another device.", "$name isn't paired any more", fix)
+        RoutineNeed(name, "It isn't paired with this phone any more. Pair it again, or choose another device.", "$name isn't paired any more", fix, "Its device isn't paired any more")
 
     private fun allow(title: String, why: String, fix: Fix) = RoutineNeed(title, why, "Not allowed yet: $title", fix)
 

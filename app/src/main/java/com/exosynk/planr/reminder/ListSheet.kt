@@ -82,11 +82,7 @@ fun ListSheet(list: ReminderCategory?, onSaved: (ReminderCategory) -> Unit, onDi
         if (deleting && list != null && onIt != null) {
             ConfirmDialog(
                 "Delete the list ${list.name}?",
-                when (onIt) {
-                    0 -> "There is nothing on it."
-                    1 -> "Its reminder stays, without a list."
-                    else -> "Its $onIt reminders stay, without a list."
-                },
+                whatStays(onIt),
                 "Delete list",
                 onConfirm = {
                     deleting = false
@@ -102,6 +98,13 @@ fun ListSheet(list: ReminderCategory?, onSaved: (ReminderCategory) -> Unit, onDi
             )
         }
     }
+}
+
+/** What happens to the reminders of a list that is deleted. */
+internal fun whatStays(reminders: Int): String = when (reminders) {
+    0 -> "There is nothing on it."
+    1 -> "Its reminder stays, without a list."
+    else -> "Its $reminders reminders stay, without a list."
 }
 
 /** Which list something is on; a new one can be made on the way. */

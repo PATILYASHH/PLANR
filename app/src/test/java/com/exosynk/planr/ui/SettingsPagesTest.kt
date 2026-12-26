@@ -316,7 +316,7 @@ class SettingsPagesTest {
 
     // ── Connected apps ──────────────────────────────────────────────────
 
-    @Composable private fun Connected() = ConnectedAppsPage(page, {}, clock = { now })
+    @Composable private fun Connected() = ConnectedAppsPage(page, {}, {}, clock = { now })
 
     private fun xpencSends(vararg titles: String) {
         val dues = titles.mapIndexed { i, title -> """{"key":"bill:$i","kind":"bill","title":"$title","amount":"₹649","direction":"pay","due":"2099-01-05"}""" }
@@ -329,7 +329,7 @@ class SettingsPagesTest {
         FakeConectr.install(app, cake)
         xpencSends("Netflix", "Rent")
         phone.forEachLook({ Connected() }, ALL_OF_IT) {
-            phone.waitTill { !phone.gone("Review AI suggestions") }
+            phone.waitTill { phone.spoken().any { it.startsWith("2 dues") } }
             phone.assertAccessible()
         }
         FakeConectr.installApp(app, talks = false)
@@ -348,16 +348,22 @@ class SettingsPagesTest {
 
     @Test fun withoutConectrItSaysWhatIsMissing() = screen({ Connected() }) {
         phone.find("Not installed on this phone")
-        phone.find("Share with AI through CONECTR").assertIsNotEnabled()
+        // What is on can be turned off all the same, and then not on again.
+        press("XPENC dues as reminders")
+        phone.find("XPENC dues as reminders").assertIsOff().assertIsNotEnabled()
+        listOf("XPENC dues as reminders", "Share with AI through CONECTR").forEach { name ->
+            assertTrue(phone.spoken().toString(), phone.spoken().any { it.startsWith("$name, Needs CONECTR. ") })
+        }
         press("Get CONECTR")
         assertEquals(Intent.ACTION_VIEW to Uri.parse(Conectr.RELEASES), shadowOf(app).nextStartedActivity.let { it.action to it.data })
     }
 
     @Test fun anOldConectrHasToBeUpdated() {
         FakeConectr.installApp(app, talks = false)
+        app.settings.edit { it.copy(xpencDues = false) }
         screen({ Connected() }) {
             phone.find("Installed, but too old to share with PLANR. Update it.")
-            phone.find("Share with AI through CONECTR").assertIsNotEnabled()
+            phone.find("XPENC dues as reminders").assertIsNotEnabled()
         }
     }
 
@@ -395,24 +401,16 @@ class SettingsPagesTest {
         }
     }
 
-    @Test fun sharingWithAiIsASwitchAndSuggestionsAreReviewed() {
+    /** What AI apps may do has a page of its own: see AiAppsPageTest. */
+    @Test fun aiAppsHaveAPageOfTheirOwn() {
         FakeConectr.install(app, cake)
-        runBlocking { PlanrAi.setOn(app, false) }
-        screen({ Connected() }) {
-            phone.find("Share with AI through CONECTR").assertIsOff()
-            assertTrue(phone.gone("Review AI suggestions"))
+        var opened: String? = null
+        screen({ ConnectedAppsPage(page, { opened = it }, {}, clock = { now }) }) {
+            hasRow("Share with AI through CONECTR, On. 1 suggestion is waiting.")
             press("Share with AI through CONECTR")
-            phone.waitTillShown("1 suggestion is waiting")
-            assertTrue(PlanrAi.isOn(app))
-            press("Review AI suggestions")
-            phone.waitTillShown("Buy a cake")
-            press("Accept: Buy a cake")
-            phone.waitTill { !phone.gone("No suggestions are waiting") }
-            // The sheet goes by itself after the last one, a moment later.
-            phone.waitTill { phone.gone("AI suggestions") }
-            assertEquals(listOf("Buy a cake"), runBlocking { app.db.reminderDao().getAll() }.filter { !it.fromXpenc }.map { it.title })
-            press("Share with AI through CONECTR")
-            phone.waitTill { !PlanrAi.isOn(app) }
+            assertEquals("ai", opened)
+            runBlocking { PlanrAi.setOn(app, false) }
+            phone.waitTill { phone.spoken().any { it.startsWith("Share with AI through CONECTR, Off. ") } }
         }
     }
 }

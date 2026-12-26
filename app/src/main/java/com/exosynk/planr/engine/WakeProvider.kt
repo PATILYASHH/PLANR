@@ -5,6 +5,7 @@ import android.content.ContentValues
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import com.exosynk.planr.connect.AiReceiver
 import com.exosynk.planr.connect.Conectr
 import com.exosynk.planr.routine.RoutineReceiver
 
@@ -18,7 +19,10 @@ class WakeProvider : ContentProvider() {
         val c = context ?: return null
         if (method != "wake" || runCatching { callingPackage }.getOrNull() != Conectr.PACKAGE) return null
         // A receiver keeps PLANR awake until it's done, and CONECTR doesn't have to wait.
-        if (arg == "places") c.sendBroadcast(Intent(c, RoutineReceiver::class.java).setAction(RoutineReceiver.ACTION_NEWS))
+        when (arg) {
+            "places" -> c.sendBroadcast(Intent(c, RoutineReceiver::class.java).setAction(RoutineReceiver.ACTION_NEWS))
+            "ai" -> c.sendBroadcast(Intent(c, AiReceiver::class.java))
+        }
         return Bundle().apply { putBoolean("ok", true) }
     }
 

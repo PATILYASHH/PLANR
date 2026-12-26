@@ -20,8 +20,8 @@ enum class Tab(val title: String, val icon: Glyph) {
 data class Destination(val tab: Tab = Tab.TODAY, val page: String? = null, val routines: Boolean = false, val suggestions: Boolean = false)
 
 /**
- * What a widget, tile, notification or CONECTR asks for. Shortcuts that people placed for parts
- * PLANR no longer has open Today.
+ * What a widget, tile, notification or CONECTR asks for: one of these, or one thing, "alarm:3". Shortcuts
+ * that people placed for parts PLANR no longer has open Today.
  */
 fun destinationFor(open: String?): Destination = when (open) {
     MainActivity.OPEN_NEW_REMINDER -> Destination(page = "reminder:0")
@@ -34,5 +34,11 @@ fun destinationFor(open: String?): Destination = when (open) {
     MainActivity.OPEN_ROUTINES -> Destination(Tab.ALARMS, routines = true)
     MainActivity.OPEN_NOTES -> Destination(Tab.NOTES)
     MainActivity.OPEN_AI -> Destination(suggestions = true)
-    else -> Destination()
+    else -> if (open?.substringAfter(':', "")?.toLongOrNull() == null) Destination() else when (open.substringBefore(':')) {
+        "reminder" -> Destination(Tab.REMINDERS, page = open)
+        "alarm" -> Destination(Tab.ALARMS, page = open)
+        "routine" -> Destination(Tab.ALARMS, page = open, routines = true)
+        "note" -> Destination(Tab.NOTES, page = open)
+        else -> Destination()
+    }
 }

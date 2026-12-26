@@ -8,6 +8,7 @@ import com.exosynk.planr.phone.PairedDevices.Paired
 import com.exosynk.planr.phone.Radio
 import com.exosynk.planr.routine.Action
 import com.exosynk.planr.routine.DeviceCommand
+import com.exosynk.planr.routine.Orbtr
 import com.exosynk.planr.routine.RingerMode
 import com.exosynk.planr.routine.Routine
 import com.exosynk.planr.routine.Trigger
@@ -33,10 +34,12 @@ class AiRoutineTest {
         devices: List<Paired> = listOf(car, watch),
         hidden: String? = null,
         apps: List<InstalledApp> = listOf(InstalledApp("com.music", "Music")),
+        tags: List<Orbtr.Tag> = emptyList(),
+        noTags: String? = null,
         bySelf: (Radio) -> Boolean = { false },
     ) = AiWorld(
         alarms = listOf(Alarm(id = 5, label = "Wake up")), groups = listOf(AlarmGroup(1, "Work")), routines = routines,
-        places = places, placesMissing = missing, devices = devices, devicesHidden = hidden, salt = "pepper",
+        places = places, placesMissing = missing, devices = devices, devicesHidden = hidden, tags = { tags }, tagsHidden = noTags, salt = "pepper",
         bySelf = bySelf, appName = { p -> apps.firstOrNull { it.packageName == p }?.label ?: p }, apps = { apps },
     )
 
@@ -126,10 +129,10 @@ class AiRoutineTest {
 
     /** What the phone lets PLANR do by itself, it does. */
     @Test fun aSwitchNeedsNoTapWhereAndroidAllowsIt() {
-        val old = world(bySelf = { it == Radio.BLUETOOTH })
-        assertEquals(listOf(Action.Bluetooth(true, bySelf = true), Action.Wifi(true)), steps("""[{"type":"bluetooth","on":true},{"type":"wifi","on":true}]""", old))
-        val was = Routine.of("Car", Trigger.Manual, listOf(Action.Bluetooth(false, bySelf = false)))
-        assertEquals("the person wants to be asked", listOf(Action.Bluetooth(true)), steps("""[{"type":"bluetooth","on":true}]""", old, was))
+        val both = """[{"type":"bluetooth","on":true},{"type":"wifi","on":true}]"""
+        assertEquals(listOf(Action.Bluetooth(true, bySelf = true), Action.Wifi(true)), steps(both, world(bySelf = { it == Radio.BLUETOOTH })))
+        val was = Routine.of("Car", Trigger.Manual, listOf(Action.Bluetooth(false, bySelf = false), Action.Wifi(false, bySelf = false)))
+        assertEquals("the person wants to be asked", listOf(Action.Bluetooth(true), Action.Wifi(true)), steps(both, world(bySelf = { true }), was))
     }
 
     // ── Names that stay here ────────────────────────────────────────────
@@ -200,6 +203,8 @@ class AiRoutineTest {
         val mine = AiRoutine(now, was)
         assertEquals(was.parsedTrigger, mine.readConditions(mine.conditions(was.parsedTrigger, names = true), true))
         assertEquals(was.parsedActions, mine.readSteps(mine.steps(was.parsedActions, names = true)))
+        val twins = world(devices = listOf(car.copy(address = "00:11:22:33:44:77"), car))
+        assertEquals("the one of two that it knows", was.parsedActions.last(), AiRoutine(twins, was).readSteps(JSONArray("""[{"type":"connect_device","device":"Car Audio"}]""")).single())
         assertEquals("one that another routine uses", Trigger.Bluetooth(car.address, "Car Audio"), read("""[{"type":"device","device":"Car Audio"}]""", w = now))
     }
 
@@ -236,7 +241,9 @@ class AiRoutineTest {
     }
 
     @Test fun aLongMessageIsCut() {
-        assertEquals(200, (steps("""[{"type":"message","text":"${"x".repeat(500)}"}]""").single() as Action.Notify).text.length)
+        fun said(text: String) = (steps("""[{"type":"message","text":"$text"}]""").single() as Action.Notify).text
+        assertEquals("x".repeat(200), said("x".repeat(500)))
+        assertEquals("a picture that takes two places isn't cut in half", "x".repeat(199), said("x".repeat(199) + "🎂🎂"))
     }
 
     // ── ORBTR: NFC tags and the computer ────────────────────────────────
@@ -251,7 +258,28 @@ class AiRoutineTest {
         val sign = AiRoutine(world()).tagSign("04:A2")
         assertSame("""[{"type":"nfc_tag","tag":"$sign"}]""", AiRoutine(world()).conditions(desk, names = false))
         assertEquals(desk, read("""[{"type":"nfc_tag","tag":"$sign"}]""", was = mine))
-        assertEquals("Choose the tag yourself in PLANR, or say \"any\"", refused { read("""[{"type":"nfc_tag","tag":"Kitchen"}]""") })
+    }
+
+    @Test fun aTagIsFoundAmongThoseThatTellPlanr() {
+        val kitchen = Orbtr.Tag("04:B7", "Kitchen", null)
+        val nameless = Orbtr.Tag("04:C1", null, null)
+        val w = world(tags = listOf(kitchen, nameless))
+        assertEquals(Trigger.TagTapped("04:B7", "Kitchen"), read("""[{"type":"nfc_tag","tag":" kitchen"}]""", w = w))
+        assertEquals(Trigger.TagTapped("04:B7", "Kitchen"), read("""[{"type":"nfc_tag","tag":"${AiRoutine(w).tagSign("04:B7")}"}]""", w = w))
+        assertEquals("one without a name is called by its number", Trigger.TagTapped("04:C1"), read("""[{"type":"nfc_tag","tag":"04:c1"}]""", w = w))
+        assertEquals(Trigger.TagTapped(), read("""[{"type":"nfc_tag","tag":"Any"}]""", w = w))
+        assertEquals("There is no tag called Desk in ORBTR that tells PLANR", refused { read("""[{"type":"nfc_tag","tag":"Desk"}]""", w = w) })
+        assertEquals("That tag isn't there any more", refused { read("""[{"type":"nfc_tag","tag":"#00000000"}]""", w = w) })
+        val two = world(tags = listOf(kitchen, kitchen.copy(uid = "04:D2")))
+        assertEquals("There are 2 tags called Kitchen. Choose one yourself in PLANR.", refused { read("""[{"type":"nfc_tag","tag":"Kitchen"}]""", w = two) })
+    }
+
+    /** ORBTR can't be asked: PLANR still knows the ones that its routines use, and says why it knows no others. */
+    @Test fun aTagWhileOrbtrCantBeAsked() {
+        val desk = Trigger.TagTapped("04:A2", "Desk")
+        val w = world(routines = listOf(Routine.of("Work", desk, listOf(Action.TodayBrief))), noTags = "NFC tags need ORBTR, which isn't on this phone")
+        assertEquals(desk, read("""[{"type":"nfc_tag","tag":"Desk"}]""", w = w))
+        assertEquals("NFC tags need ORBTR, which isn't on this phone", refused { read("""[{"type":"nfc_tag","tag":"Kitchen"}]""", w = w) })
     }
 
     @Test fun aStepOnTheComputerGoesOutAndComesBack() {
@@ -262,12 +290,27 @@ class AiRoutineTest {
             AiRoutine(world()).steps(listOf(lock, link), names = true),
         )
         assertEquals(listOf(lock, link), steps("""[{"type":"on_computer","command":"lockPc"},{"type":"on_computer","command":"openUrl","value":"https://exosynk.com"}]"""))
-        // Without names the link isn't said, and it stays as the routine had it.
-        assertSame("""[{"type":"on_computer","command":"openUrl"}]""", AiRoutine(world()).steps(listOf(link), names = false))
+        // Which page it is may say more than the AI app should know.
+        val sign = AiRoutine(world()).valueSign("https://exosynk.com")
+        assertSame("""[{"type":"on_computer","command":"openUrl","value":"$sign"}]""", AiRoutine(world()).steps(listOf(link), names = false))
+        val said = """[{"type":"on_computer","command":"openUrl","value":"$sign"}]"""
         val mine = Routine.of("Work", Trigger.Manual, listOf(link))
-        assertEquals(listOf(link), steps("""[{"type":"on_computer","command":"openUrl"}]""", was = mine))
+        assertEquals(listOf(link), steps(said, was = mine))
+        assertEquals("from another routine too", listOf(link), steps(said, world(routines = listOf(mine))))
+        assertEquals("That link isn't there any more", refused { steps(said) })
+        assertEquals("a sign of a link is no app", "That app name isn't there any more", refused { steps(said.replace("openUrl", "launchApp"), was = mine) })
         assertEquals("Open a link needs \"value\"", refused { steps("""[{"type":"on_computer","command":"openUrl"}]""") })
         assertEquals("The link has to begin with https://", refused { steps("""[{"type":"on_computer","command":"openUrl","value":"file:///etc"}]""") })
-        assertEquals("ORBTR doesn't know that command", refused { steps("""[{"type":"on_computer","command":"formatDisk"}]""") })
+        assertEquals("ORBTR doesn't know the command \"formatDisk\"", refused { steps("""[{"type":"on_computer","command":"formatDisk"}]""") })
+        assertEquals("\"command\" is missing", refused { steps("""[{"type":"on_computer"}]""") })
+    }
+
+    /** Half a link leads somewhere else. */
+    @Test fun aLinkIsWholeOrNotThere() {
+        fun open(link: String) = steps("""[{"type":"on_computer","command":"openUrl","value":"$link"}]""")
+        val longest = "https://a.example/" + "x".repeat(482)
+        assertEquals(500, longest.length)
+        assertEquals(listOf(Action.OnDevice(DeviceCommand.OPEN_LINK, longest)), open(longest))
+        assertEquals("\"value\" is too long", refused { open(longest + "y") })
     }
 }

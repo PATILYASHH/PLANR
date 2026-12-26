@@ -2,6 +2,7 @@ package com.exosynk.planr.connect
 
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 
@@ -61,6 +62,19 @@ object Conectr {
         !providerIsConectr(context) -> Status.OUTDATED
         else -> Status.OK
     }
+
+    /** SHA-256 of the certificate ExoSynk Labs signs CONECTR with, read off its releases on GitHub. */
+    private const val CERTIFICATE = "c2388a9eb1bde3ed6932cabb8f781d4c7c1b33048b58037a20724934bba859da"
+
+    /**
+     * Whether it is the CONECTR that ExoSynk Labs made. Anyone may build their own, and it shows them what
+     * AI apps suggest; only this one gets something done without asking.
+     */
+    @OptIn(ExperimentalStdlibApi::class)
+    fun isGenuine(context: Context): Boolean =
+        // A PLANR made for trying things out meets a CONECTR made for the same.
+        context.applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0 ||
+            (installed(context) && context.packageManager.hasSigningCertificate(PACKAGE, CERTIFICATE.hexToByteArray(), PackageManager.CERT_INPUT_SHA256))
 
     /** XPENC's dues, as CONECTR last received them. Blocking IPC: call off the main thread. */
     fun readDues(context: Context): Reply = read(context, "dues")

@@ -8,37 +8,31 @@ import android.os.Handler
 import android.os.Looper
 import androidx.core.content.edit
 import com.exosynk.planr.PlanrApp
-import com.exosynk.planr.notes.Note
-import com.exosynk.planr.reminder.Reminder
-import com.exosynk.planr.reminder.ReminderCategory
-import com.exosynk.planr.reminder.Reminders
-import com.exosynk.planr.ui.widget.PlanrWidget
+import com.exosynk.planr.engine.Notifier
+import com.exosynk.planr.routine.RoutineNeeds
+import com.exosynk.planr.time.TimeText
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONArray
 import org.json.JSONException
 import org.json.JSONObject
-import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
-import java.time.format.DateTimeParseException
 import java.util.UUID
 
 /**
- * "Share with AI through CONECTR": AI apps the user connects to CONECTR
- * (Claude, ChatGPT) can read PLANR's lists, reminders and notes, and suggest
- * new ones. Nothing changes in PLANR until the user accepts a suggestion.
+ * "Share with AI through CONECTR": AI apps the person connects to CONECTR (Claude, ChatGPT) can read what
+ * they share of PLANR ([AiSnapshot]) and suggest changes ([AiChange]). Nothing changes that they didn't
+ * accept, or allow beforehand ([AiChoices]).
  *
- * PLANR stays offline. It hands CONECTR a `planr-ai` v1 snapshot
- * (`call("aiSnapshot")`); CONECTR uploads it to the user's own account and
- * brings the AI apps' suggestions back (`call("aiRequests")`). What the user
- * did with each goes back with `call("aiAnswer")`. Format and actions:
- * CONECTR's `docs/superpowers/specs/2026-12-23-ai-mcp-design.md`.
+ * PLANR stays offline. It hands CONECTR a `planr-ai` snapshot (`call("aiSnapshot")`); CONECTR uploads it to
+ * the person's own account and brings the AI apps' suggestions back (`call("aiRequests")`). What became of
+ * each goes back with `call("aiAnswer")`. The format is in `docs/superpowers/plans/2026-12-26-ai-apps.md`.
  *
- * The switch is per phone (its own preferences, not in backups) and off by
- * default.
+ * What is chosen here is per phone (its own preferences, not in backups), and sharing is off at first.
  */
 object PlanrAi {
 
@@ -47,10 +41,6 @@ object PlanrAi {
 
     /** CONECTR keeps at most 2 MB; Binder carries about 1 MB of UTF-16. */
     const val MAX_CHARS = 450_000
-    private const val MAX_NOTE_CHARS = 4_000
-    private const val MAX_DONE = 200
-
-    val ACTIONS = setOf("add_reminder", "complete_reminder", "update_reminder", "add_note")
 
     private const val PREFS = "planr_ai"
     private val AI_URI: Uri by lazy { Uri.parse("content://${Conectr.AUTHORITY}/ai") }
@@ -99,13 +89,22 @@ object PlanrAi {
 
     fun choices(context: Context): AiChoices = _choices.value ?: read(prefs(context)).also { _choices.value = it }
 
-    /** Keeps what was chosen, and shares more or less at once. */
-    suspend fun choose(context: Context, c: AiChoices) {
-        prefs(context).edit(commit = true) {
-            putStringSet(WITHOUT, c.without.map { it.name }.toSet())
-            putBoolean(REMINDERS, c.reminders).putBoolean(ALARMS, c.alarms).putBoolean(NAMES, c.names)
+    /** The same as far as it counts: a CONECTR that someone else built gets nothing done without asking. */
+    private fun inForce(context: Context): AiChoices = choices(context).let { if (Conectr.isGenuine(context)) it else it.copy(without = emptySet()) }
+
+    private val choosing = Mutex()
+
+    /** Changes what was chosen, and shares more or less at once. */
+    suspend fun choose(context: Context, how: AiChoices.() -> AiChoices) {
+        // Two of them in a row both count.
+        choosing.withLock {
+            val c = choices(context).how()
+            prefs(context).edit(commit = true) {
+                putStringSet(WITHOUT, c.without.map { it.name }.toSet())
+                putBoolean(REMINDERS, c.reminders).putBoolean(ALARMS, c.alarms).putBoolean(NAMES, c.names)
+            }
+            _choices.value = c
         }
-        _choices.value = c
         publish(context)
     }
 
@@ -132,82 +131,24 @@ object PlanrAi {
         observer = null
     }
 
-    // ── The snapshot ────────────────────────────────────────────────────────
-
-    /** Pure: the snapshot. Open reminders all; the latest [MAX_DONE] done ones. */
-    fun buildSnapshot(
-        lists: List<ReminderCategory>,
-        reminders: List<Reminder>,
-        notes: List<Note>,
-        now: Long,
-    ): JSONObject {
-        val done = reminders.filter { it.completed }
-            .sortedByDescending { it.completedAt ?: 0L }.take(MAX_DONE)
-        val shown = reminders.filterNot { it.completed } + done
-        val root = JSONObject()
-            .put("format", FORMAT)
-            .put("version", VERSION)
-            .put("updatedAt", now)
-            .put("lists", JSONArray().apply {
-                lists.forEach { put(JSONObject().put("id", it.id).put("name", it.name)) }
-            })
-            .put("reminders", JSONArray().apply {
-                shown.forEach { r ->
-                    put(
-                        JSONObject()
-                            .put("id", r.id)
-                            .put("title", r.title)
-                            .put("notes", r.notes.ifBlank { null } ?: JSONObject.NULL)
-                            .put("dueAt", r.dueAt ?: JSONObject.NULL)
-                            .put("allDay", r.allDay)
-                            .put("listId", r.categoryId ?: JSONObject.NULL)
-                            .put("completed", r.completed)
-                            .put("repeat", r.repeatRule.name.lowercase()),
-                    )
-                }
-            })
-        // Notes last, newest first, as many as fit.
-        var room = MAX_CHARS - root.toString().length - 32
-        val kept = JSONArray()
-        for (n in notes.filterNot { it.archived || it.isEmpty }.sortedByDescending { it.updatedAt }) {
-            val o = JSONObject()
-                .put("id", n.id)
-                .put("title", n.title)
-                .put("body", n.preview.take(MAX_NOTE_CHARS))
-                .put("updatedAt", n.updatedAt)
-            val size = o.toString().length + 1
-            if (size > room) break
-            room -= size
-            kept.put(o)
-        }
-        return root.put("notes", kept)
-    }
+    // ── What they can read ──────────────────────────────────────────────────
 
     private val publishing = Mutex()
 
-    /** Reads PLANR and hands CONECTR the snapshot, if the switch is on. Blocking IPC. */
+    /** Reads PLANR and hands CONECTR what the person shares, if the switch is on. Blocking IPC. */
     suspend fun publish(context: Context): Boolean = publishing.withLock {
         if (!isOn(context)) return@withLock false
-        val db = PlanrApp.instance.db
-        val json = buildSnapshot(
-            db.reminderCategoryDao().getAll(),
-            db.reminderDao().getAll(),
-            db.noteDao().getAll(),
-            System.currentTimeMillis(),
-        ).toString()
-        Conectr.sendAiSnapshot(context, json)
+        val needs = RoutineNeeds(context)
+        val json = AiSnapshot.build(AiWorld.read(PlanrApp.instance), inForce(context), TimeText.of(context), LocalDateTime.now(), ZoneId.systemDefault()) { r, names ->
+            needs.of(r).map { if (names) it.short else it.unnamed }
+        }
+        Conectr.sendAiSnapshot(context, json.toString())
     }
 
     // ── Suggestions ─────────────────────────────────────────────────────────
 
-    data class Suggestion(
-        val id: String,
-        val action: String,
-        val payload: JSONObject,
-        val summary: String,
-    ) {
-        val supported: Boolean get() = action in ACTIONS
-    }
+    /** @param from the AI app it came from, as CONECTR knows it: "Claude". */
+    data class Suggestion(val id: String, val action: String, val payload: JSONObject, val summary: String, val from: String? = null)
 
     /** Pure: CONECTR's `requests.json`. Empty when missing, signed out or unreadable. */
     fun parseSuggestions(json: String?): List<Suggestion> {
@@ -222,26 +163,51 @@ object PlanrAi {
                 val action = r.optString("action").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
                 val payload = r.optJSONObject("payload") ?: return@mapNotNull null
                 val summary = r.optString("summary").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                Suggestion(id, action, payload, summary)
+                Suggestion(id, action, payload, summary, name(r))
             }
         } catch (e: JSONException) {
             emptyList()
         }
     }
 
+    /** Whatever an AI app calls itself, on one short line. */
+    private fun name(r: JSONObject): String? =
+        if (r.isNull("clientName")) null else r.optString("clientName").trim().replace(Regex("\\s+"), " ").cut(40).ifEmpty { null }
+
     private val _suggestions = MutableStateFlow<List<Suggestion>>(emptyList())
 
-    /** What's waiting, as last read from CONECTR, minus what's been answered here. */
+    /** What waits for an answer, as last read from CONECTR. */
     val suggestions: StateFlow<List<Suggestion>> = _suggestions
 
-    /** Reads CONECTR's list again, minus what this phone already answered. Blocking IPC. */
-    fun refresh(context: Context) {
-        _suggestions.value = if (isOn(context)) {
-            val answered = answers(context).answered()
-            parseSuggestions(Conectr.aiRequests(context)).filterNot { it.id in answered }
-        } else {
-            emptyList()
+    /** CONECTR's list, minus what this phone already answered. */
+    private fun waiting(context: Context): List<Suggestion> {
+        val answered = answers(context).answered()
+        return parseSuggestions(Conectr.aiRequests(context)).filterNot { it.id in answered }
+    }
+
+    private val takingIn = Mutex()
+
+    /**
+     * Reads CONECTR's list again. What the person lets happen without asking happens now, in the order it
+     * was suggested, and they are told; the rest waits for their answer. Blocking IPC.
+     */
+    suspend fun takeIn(context: Context) = takingIn.withLock {
+        if (!isOn(context)) {
+            _suggestions.value = emptyList()
+            return@withLock
         }
+        val chosen = inForce(context)
+        val (asked, allowed) = waiting(context).partition(chosen::asksFirst)
+        _suggestions.value = asked
+        if (allowed.isEmpty()) return@withLock
+        allowed.forEach { s ->
+            val outcome = carryOut(context, s)
+            // What couldn't be done is between PLANR and the AI app.
+            val text = outcome.text ?: return@forEach
+            Notifier.aiDid(context, s.id, s.from?.let { "$it ${text.told}" } ?: text.told.replaceFirstChar(Char::uppercase), text.news(), outcome.open)
+        }
+        deliverAnswers(context)
+        publish(context)
     }
 
     // ── Answers ─────────────────────────────────────────────────────────────
@@ -271,149 +237,71 @@ object PlanrAi {
         }
     }
 
-    /** Why a suggestion can't be applied as it stands. */
-    class ApplyException(message: String) : Exception(message)
-
-    /** What one change will do to PLANR: pure, so it can be tested. */
-    sealed interface Change {
-        data class AddReminder(val reminder: Reminder) : Change
-        data class Complete(val id: Long) : Change
-        data class Update(val reminder: Reminder) : Change
-        data class AddNote(val note: Note) : Change
+    /**
+     * What an Accept came to.
+     *
+     * @param said what to tell the person: "Added: Buy a cake", "Couldn't do that: It's already done".
+     * @param text what was done, null if nothing was.
+     * @param open where it can be seen, as [com.exosynk.planr.ui.destinationFor] knows it.
+     */
+    data class Outcome(val said: String, val text: SuggestionText? = null, val open: String? = null) {
+        val applied: Boolean get() = text != null
     }
 
-    private fun text(p: JSONObject, key: String, max: Int): String? =
-        if (p.isNull(key)) null else p.optString(key).trim().takeIf { it.isNotEmpty() }?.take(max)
-
-    private fun long(p: JSONObject, key: String): Long? {
-        if (!p.has(key) || p.isNull(key)) return null
-        val v = p.opt(key)
-        return (v as? Number)?.toLong() ?: throw ApplyException("$key must be a number")
+    /** Does what [s] asks for, and tells CONECTR. Blocking IPC. */
+    suspend fun accept(context: Context, s: Suggestion): Outcome {
+        val outcome = carryOut(context, s)
+        deliverAnswers(context)
+        if (outcome.applied) publish(context)
+        return outcome
     }
+
+    /** One after the other: what the second one finds is what the first one left. */
+    private val changing = Mutex()
 
     /**
-     * Pure: turns [s] into a [Change] against PLANR as it is ([find] looks a
-     * reminder up, [listExists] a list). Throws [ApplyException] when it can't.
+     * Changes PLANR, once per suggestion, whatever CONECTR still lists: the answer is written down before
+     * anything changes, so not even closing PLANR halfway can do it twice.
      */
-    fun plan(
-        s: Suggestion,
-        find: (Long) -> Reminder?,
-        listExists: (Long) -> Boolean,
-        now: Long,
-        zone: ZoneId = ZoneId.systemDefault(),
-    ): Change {
-        val p = s.payload
-        return when (s.action) {
-            "add_reminder" -> {
-                val title = text(p, "title", 120) ?: throw ApplyException("The reminder needs a title")
-                val dueAt = long(p, "dueAt")
-                val date = text(p, "date", 10)
-                val allDay = dueAt == null && date != null
-                val due = dueAt ?: date?.let {
-                    try {
-                        LocalDate.parse(it).atStartOfDay(zone).toInstant().toEpochMilli()
-                    } catch (e: DateTimeParseException) {
-                        throw ApplyException("date must be like 2026-12-24")
-                    }
-                } ?: throw ApplyException("The reminder needs a time or a date")
-                val listId = long(p, "listId")?.takeIf(listExists)
-                Change.AddReminder(
-                    Reminder(
-                        title = title,
-                        notes = text(p, "notes", 1000).orEmpty(),
-                        dueAt = due,
-                        allDay = allDay,
-                        categoryId = listId,
-                        createdAt = now,
-                    ),
-                )
-            }
-            "complete_reminder" -> {
-                val r = long(p, "id")?.let(find) ?: throw ApplyException("That reminder isn't in PLANR any more")
-                if (r.completed) throw ApplyException("It's already done")
-                Change.Complete(r.id)
-            }
-            "update_reminder" -> {
-                val r = long(p, "id")?.let(find) ?: throw ApplyException("That reminder isn't in PLANR any more")
-                if (r.fromXpenc) throw ApplyException("XPENC owns that reminder; change it in XPENC")
-                val dueAt = long(p, "dueAt")
-                val title = text(p, "title", 120)
-                val notes = if (p.has("notes")) p.optString("notes").take(1000) else null
-                if (title == null && notes == null && dueAt == null) throw ApplyException("Nothing to change")
-                Change.Update(
-                    r.copy(
-                        title = title ?: r.title,
-                        notes = notes ?: r.notes,
-                        dueAt = dueAt ?: r.dueAt,
-                        allDay = if (dueAt != null) false else r.allDay,
-                    ),
-                )
-            }
-            "add_note" -> {
-                val title = text(p, "title", 120) ?: throw ApplyException("The note needs a title")
-                val body = if (p.isNull("body")) "" else p.optString("body").take(8000)
-                Change.AddNote(Note(title = title, body = body, createdAt = now, updatedAt = now))
-            }
-            else -> throw ApplyException("PLANR can't do \"${s.action}\" yet")
-        }
-    }
-
-    /**
-     * Applies [s] and tells CONECTR. Returns the error to show, or null when
-     * it went in. Once per suggestion, whatever CONECTR still lists: the
-     * answer is written down before PLANR changes anything, so not even
-     * closing PLANR halfway can add it twice. Blocking IPC.
-     */
-    suspend fun accept(context: Context, s: Suggestion): String? {
+    private suspend fun carryOut(context: Context, s: Suggestion): Outcome {
         synchronized(answerLock) {
-            if (s.id in answers(context).answered() || !answering.add(s.id)) return "Already answered"
+            if (s.id in answers(context).answered() || !answering.add(s.id)) return Outcome("That one is answered already")
         }
         try {
             remember(context, AiAnswers.Answer(s.id, "failed", failure(AiAnswers.INTERRUPTED)))
-            val db = PlanrApp.instance.db
-            var error: String? = null
-            val answer = try {
-                val lists = db.reminderCategoryDao().getAll().map { it.id }.toSet()
-                val reminders = db.reminderDao().getAll().associateBy { it.id }
-                val result = JSONObject()
-                when (val change = plan(s, { reminders[it] }, { it in lists }, System.currentTimeMillis())) {
-                    is Change.AddReminder -> result.put("reminderId", Reminders.save(context, change.reminder))
-                    is Change.Complete -> Reminders.complete(context, change.id).also { result.put("reminderId", change.id) }
-                    is Change.Update -> result.put("reminderId", Reminders.save(context, change.reminder))
-                    is Change.AddNote -> {
-                        result.put("noteId", db.noteDao().upsert(change.note))
-                        PlanrWidget.refresh(context)
-                    }
+            val (outcome, answer) = try {
+                changing.withLock {
+                    val app = PlanrApp.instance
+                    val world = AiWorld.read(app)
+                    val now = LocalDateTime.now()
+                    val change = planned(s, world, now)
+                    val text = said(change, world, TimeText.of(context), now, done = true)
+                    val result = change.apply(app)
+                    Outcome("${text.did}: ${text.title}", text, change.open(result)) to AiAnswers.Answer(s.id, "applied", result.toString())
                 }
-                AiAnswers.Answer(s.id, "applied", result.toString())
-            } catch (e: ApplyException) {
-                error = e.message
-                AiAnswers.Answer(s.id, "failed", failure(e.message ?: "PLANR refused it"))
+            } catch (e: Refused) {
+                Outcome("Couldn't do that: ${e.message}") to AiAnswers.Answer(s.id, "failed", failure(e.message))
             } catch (e: Exception) {
                 // PLANR's own storage failing: say so to the AI app too, not just here.
-                if (e is kotlinx.coroutines.CancellationException) throw e
-                error = "Something went wrong"
-                AiAnswers.Answer(s.id, "failed", failure("PLANR could not save it"))
+                if (e is CancellationException) throw e
+                Outcome("Something went wrong") to AiAnswers.Answer(s.id, "failed", failure("PLANR could not save it"))
             }
             remember(context, answer)
             answered(s.id)
-            synchronized(answerLock) { answering.remove(s.id) }
-            deliverAnswers(context)
-            if (error == null) publish(context)
-            return error
+            return outcome
         } finally {
             synchronized(answerLock) { answering.remove(s.id) }
         }
     }
 
-    private fun failure(message: String) = JSONObject().put("error", message).toString()
+    private fun failure(message: String?) = JSONObject().put("error", message ?: "PLANR refused it").toString()
 
-    /** Turns [s] down. Blocking IPC. */
-    fun reject(context: Context, s: Suggestion) {
+    /** Turns [s] down. [why]: it couldn't have been done anyway, which the AI app should know. Blocking IPC. */
+    fun reject(context: Context, s: Suggestion, why: String? = null) {
         synchronized(answerLock) {
             if (s.id in answering) return
             val all = answers(context)
-            if (s.id !in all.answered()) all.remember(AiAnswers.Answer(s.id, "rejected"))
+            if (s.id !in all.answered()) all.remember(AiAnswers.Answer(s.id, "rejected", why?.let(::failure)))
         }
         answered(s.id)
         deliverAnswers(context)
@@ -430,25 +318,16 @@ object PlanrAi {
     const val EXTRA_TOKEN = "com.yash.xpenc.conectr.extra.AI_TOKEN"
     const val EXTRA_OPEN = "com.yash.xpenc.conectr.extra.AI_OPEN"
 
-    /** What an Accept from CONECTR's notification came to. */
-    data class AcceptOutcome(val message: String, val applied: Boolean)
-
     /**
-     * Accept tapped on CONECTR's notification: applies suggestion [id] once
-     * CONECTR confirms [token] (so no other app can accept one by launching
-     * PLANR). Returns what to tell the user, or null when the token wasn't
-     * CONECTR's. Blocking IPC.
+     * Accept tapped on CONECTR's notification: does what suggestion [id] asks for once CONECTR confirms
+     * [token] (so no other app can accept one by launching PLANR). Null when the token wasn't CONECTR's.
+     * Blocking IPC.
      */
-    suspend fun acceptFromNotification(context: Context, id: String, token: String): AcceptOutcome? {
+    suspend fun acceptFromNotification(context: Context, id: String, token: String): Outcome? {
         if (!Conectr.aiConfirmAccept(context, id, token)) return null
-        if (!isOn(context)) return AcceptOutcome("Turn on Share with AI in Settings → Connected apps first", false)
-        refresh(context)
-        val s = suggestions.value.firstOrNull { it.id == id }
-            ?: return AcceptOutcome("PLANR couldn't find that suggestion in CONECTR's list", false)
-        if (!s.supported) return AcceptOutcome("PLANR can't do this one yet", false)
-        val error = accept(context, s)
-        return if (error == null) AcceptOutcome("Added: ${s.summary}", true)
-        else AcceptOutcome("Couldn't add it: $error", false)
+        if (!isOn(context)) return Outcome("Turn on Share with AI in Settings → Connected apps first")
+        val s = parseSuggestions(Conectr.aiRequests(context)).firstOrNull { it.id == id } ?: return Outcome("PLANR couldn't find that suggestion in CONECTR's list")
+        return accept(context, s)
     }
 
     // ── Keeping in step ─────────────────────────────────────────────────────
@@ -461,7 +340,7 @@ object PlanrAi {
         val app = context.applicationContext
         val o = object : ContentObserver(Handler(Looper.getMainLooper())) {
             override fun onChange(selfChange: Boolean) {
-                PlanrApp.instance.appScope.launch { runCatching { refresh(app) } }
+                PlanrApp.instance.appScope.launch { runCatching { takeIn(app) } }
             }
         }
         runCatching { app.contentResolver.registerContentObserver(AI_URI, true, o) }
@@ -475,6 +354,6 @@ object PlanrAi {
         deliverAnswers(context)
         publish(context)
         Conectr.aiSync(context)
-        refresh(context)
+        takeIn(context)
     }
 }

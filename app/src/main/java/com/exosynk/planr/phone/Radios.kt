@@ -37,7 +37,7 @@ object Radios {
         return done && becomes(c, r, on)
     }
 
-    /** Waits until it is [on], or not. Switching takes a moment. */
+    /** Waits until it is [on], or not. Switching takes a moment, and on a slow phone Bluetooth took longer than six seconds. */
     suspend fun becomes(c: Context, r: Radio, on: Boolean): Boolean =
-        withTimeoutOrNull(6_000) { while (isOn(c, r) != on) delay(100); true } ?: false
+        withTimeoutOrNull(20_000) { while (isOn(c, r) != on) delay(100); true } ?: false
 }
