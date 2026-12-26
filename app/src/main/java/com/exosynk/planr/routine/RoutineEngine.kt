@@ -93,6 +93,7 @@ object RoutineEngine {
                 .forEach { doSteps(app, it) }
             is RoutineEvent.Stop, RoutineEvent.Evaluate -> Unit
         }
+        Waking.sync(app, routines, now)
     }
 
     /** Ends what shouldn't run any more, then starts what should. Returns the ones that just started. */
@@ -246,6 +247,7 @@ object RoutineScheduler {
 
 class RoutineReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_LOOK) return stayAwake { RoutineEngine.handleNow(RoutineEvent.Evaluate) }
         val id = intent.getLongExtra(EXTRA_ID, -1)
         if (id < 0) return
         when (intent.action) {
@@ -266,6 +268,7 @@ class RoutineReceiver : BroadcastReceiver() {
         const val ACTION_TIME = "com.exosynk.planr.routine.TIME"
         const val ACTION_RUN = "com.exosynk.planr.routine.RUN"
         const val ACTION_TAPPED = "com.exosynk.planr.routine.TAPPED"
+        const val ACTION_LOOK = "com.exosynk.planr.routine.LOOK"
         const val EXTRA_ID = "id"
         /** When it was meant to come, in milliseconds. */
         const val EXTRA_AT = "at"

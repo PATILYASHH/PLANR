@@ -1,6 +1,10 @@
 package com.exosynk.planr.routine
 
+import android.content.Intent
+import android.content.IntentFilter
+import android.os.BatteryManager
 import com.exosynk.planr.PlanrApp
+import com.exosynk.planr.phone.PairedDevices
 import java.time.LocalDateTime
 
 /** The phone as it is at one moment, as far as routines ask. Null is what PLANR doesn't know. */
@@ -15,7 +19,12 @@ data class PhoneNow(
     val network: (String) -> Boolean? = { null },
 ) {
     companion object {
-        fun read(app: PlanrApp): PhoneNow = PhoneNow(LocalDateTime.now())
+        fun read(app: PlanrApp): PhoneNow = PhoneNow(
+            LocalDateTime.now(),
+            // Android keeps the last word on the battery for whoever asks.
+            plugged = app.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))?.getIntExtra(BatteryManager.EXTRA_PLUGGED, -1)?.takeIf { it >= 0 }?.let { it != 0 },
+            device = { PairedDevices.isConnected(app, it) },
+        )
     }
 }
 

@@ -41,6 +41,13 @@ object RoutineLogic {
     fun stillWaits(t: Trigger, now: PhoneNow, waiting: Set<Int>): Set<Int> =
         waiting.filter { i -> t.conditions.getOrNull(i)?.let(::opposite)?.let { !holds(it, now) } == true }.toSet()
 
+    /** Whether plugging the charger in or out could change anything now. */
+    fun asksForTheCharger(t: Trigger, now: PhoneNow, waiting: Set<Int>): Boolean {
+        val chargers = t.conditions.withIndex().filter { it.value is Trigger.Power }
+        return chargers.any { it.index in waiting } ||
+            (chargers.isNotEmpty() && shouldRun(t, now.copy(plugged = true), waiting) != shouldRun(t, now.copy(plugged = false), waiting))
+    }
+
     /** What has to be true before this can be: null for what can be at once. */
     private fun opposite(t: Trigger): Trigger? = when {
         t is Trigger.Place && !t.there -> t.copy(there = true)

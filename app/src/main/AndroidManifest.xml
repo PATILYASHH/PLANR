@@ -160,6 +160,18 @@
         <receiver
             android:name=".routine.RoutineReceiver"
             android:exported="false" />
+        <!-- Routines with a Bluetooth device. PLANR switches it on only while there is one, so that watches and
+             headphones don't wake it for nothing. Exported because Android's Bluetooth is an app of its own;
+             only Android can send these two. -->
+        <receiver
+            android:name=".routine.DeviceReceiver"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.bluetooth.device.action.ACL_CONNECTED" />
+                <action android:name="android.bluetooth.device.action.ACL_DISCONNECTED" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".ui.widget.PlanrWidget"
