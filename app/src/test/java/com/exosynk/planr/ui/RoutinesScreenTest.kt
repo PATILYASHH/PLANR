@@ -1,30 +1,53 @@
 package com.exosynk.planr.ui
 
+import android.Manifest.permission.BLUETOOTH_CONNECT
+import android.Manifest.permission.POST_NOTIFICATIONS
 import android.app.NotificationManager
+import android.app.NotificationManager.INTERRUPTION_FILTER_ALL
 import android.app.NotificationManager.INTERRUPTION_FILTER_PRIORITY
+import android.bluetooth.BluetoothClass.Device
 import android.content.Context
 import android.provider.Settings
+import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createEmptyComposeRule
-import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
 import androidx.core.content.edit
 import androidx.test.core.app.ApplicationProvider
+import com.exosynk.planr.Answers
+import com.exosynk.planr.FakeConectr
 import com.exosynk.planr.PlanrApp
+import com.exosynk.planr.alarm.AlarmTime
+import com.exosynk.planr.connect.PlaceNews
+import com.exosynk.planr.connect.hasExoMaps
+import com.exosynk.planr.connect.news
 import com.exosynk.planr.forgetMessages
+import com.exosynk.planr.hasApp
 import com.exosynk.planr.nextMessage
+import com.exosynk.planr.phone.FakeBluetooth
+import com.exosynk.planr.phone.FakeDevices
+import com.exosynk.planr.phone.FakeSound
+import com.exosynk.planr.phone.FakeWifi
 import com.exosynk.planr.routine.Action
+import com.exosynk.planr.routine.PhoneNow
+import com.exosynk.planr.routine.RingerMode
 import com.exosynk.planr.routine.Routine
-import com.exosynk.planr.routine.Routines
+import com.exosynk.planr.routine.RoutineEngine
+import com.exosynk.planr.routine.RoutineEvent
+import com.exosynk.planr.routine.RoutineText
 import com.exosynk.planr.routine.RoutinesScreen
+import com.exosynk.planr.routine.Running
 import com.exosynk.planr.routine.Trigger
+import com.exosynk.planr.routine.readyMade
 import com.exosynk.planr.settle
 import com.exosynk.planr.smart.Drafts
+import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.ui.components.Segmented
 import com.exosynk.planr.ui.components.TabTop
 import com.exosynk.planr.ui.theme.ClassicLight
@@ -40,39 +63,63 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.ShadowSettings
+import java.time.LocalDateTime
 
 @RunWith(RobolectricTestRunner::class)
-@Config(application = PlanrApp::class)
+@Config(application = PlanrApp::class, shadows = [FakeSound::class, FakeBluetooth::class, FakeWifi::class])
 class RoutinesScreenTest {
 
     @get:Rule val phone = createEmptyComposeRule()
-    private val app get() = ApplicationProvider.getApplicationContext<PlanrApp>()
+    private val app = ApplicationProvider.getApplicationContext<PlanrApp>()
+    private val devices = FakeDevices(app)
     private val notifications get() = app.getSystemService(NotificationManager::class.java)
     private val opened = mutableListOf<String>()
+    private val running = Running(app)
 
     @Before fun ready() {
         app.settle()
         app.use24Hours(true)
         shadowOf(notifications).setNotificationPolicyAccessGranted(true)
+        shadowOf(app).grantPermissions(POST_NOTIFICATIONS)
+        ShadowSettings.setCanDrawOverlays(true)
         forgetMessages()
     }
 
     @After fun leave() {
         Drafts.routine = null
+        RoutineEngine.look = PhoneNow::read
+        PlaceNews.forget(app)
         forgetMessages()
     }
 
     // ── What there is ───────────────────────────────────────────────────
 
-    private fun save(r: Routine) = runBlocking { app.db.routineDao().upsert(r) }
+    private fun save(r: Routine): Long = runBlocking { app.db.routineDao().upsert(r) }
     private fun all() = runBlocking { app.db.routineDao().getAll() }
     private fun saved(name: String) = all().single { it.name == name }
 
+    private val bedtime = Routine.of("Bedtime", Trigger.Time(23 * 60, 7 * 60), listOf(Action.Dnd(true), Action.MediaVolume(20)))
+    private val home = Trigger.Place("p1", "Home")
+    private val car = Trigger.Bluetooth("00:11:22:33:44:02", "Car Audio")
+    private val speaker = Action.ConnectDevice("00:11:22:33:44:01", "JBL Flip")
+
     /** The preview's. */
     private fun everything() {
-        save(Routine.of("Good morning", Trigger.AlarmDismissed(), listOf(Action.Dnd(false), Action.TodayBrief)))
-        save(Routine.of("Bedtime", Trigger.Time(23 * 60, 7 * 60), listOf(Action.Dnd(true), Action.MediaVolume(20))))
-        save(Routine.of("Pack for tomorrow", Trigger.Time(20 * 60, days = 0b0011111), listOf(Action.Notify("Pack your bag")), enabled = false))
+        devices.pair(speaker.address, speaker.name)
+        devices.pair(car.address, car.name, Device.AUDIO_VIDEO_CAR_AUDIO)
+        app.hasApp("com.maps", "Maps")
+        save(Routine.of("Evening at home", Trigger.Several(true, listOf(home, Trigger.Time(18 * 60, 23 * 60))), listOf(Action.Wifi(true), speaker, Action.MediaVolume(40))))
+        save(Routine.of("In the car", car, listOf(Action.Ringer(RingerMode.SOUND), Action.OpenApp("com.maps"))))
+        val workdays = Trigger.Time(0, days = 0b0011111, allDay = true)
+        save(Routine.of("At work", Trigger.Several(true, listOf(Trigger.Place("p2", "Work"), workdays)), listOf(Action.Ringer(RingerMode.VIBRATE), Action.TodayBrief), enabled = false))
+    }
+
+    /** CONECTR and ExoMaps are there, and ExoMaps looks out for home. */
+    private fun setUpPlaces() {
+        FakeConectr.installApp(app)
+        app.hasExoMaps()
+        FakeConectr.places = news(mapOf("p1" to 150 to true))
     }
 
     /** One that started by something PLANR no longer watches, and has nothing left to do. */
@@ -89,59 +136,89 @@ class RoutinesScreenTest {
     // ── Looking ─────────────────────────────────────────────────────────
 
     @Test fun readableAndReachableInEveryLook() {
-        save(Routine.of("Bedtime", Trigger.Time(23 * 60, 7 * 60), listOf(Action.Dnd(true), Action.MediaVolume(20)), enabled = false))
+        everything()
         save(Routine.of("Up", Trigger.AlarmDismissed(99), listOf(Action.Notify("Pack your bag"))))
         save(desk)
-        shadowOf(notifications).setNotificationPolicyAccessGranted(false)
+        running.start(saved("In the car").id)
         phone.forEachLook({ Screen() }, ALL_OF_IT) {
-            phone.waitTillShown("Bedtime")
+            phone.waitTillShown("Needs CONECTR first")
             phone.assertAccessible()
         }
     }
 
     @Test fun drawnInEveryLook() {
         everything()
+        running.start(saved("In the car").id, System.currentTimeMillis() - 3 * 3_600_000)
         phone.forEachLook({ Screen() }) { look ->
-            phone.waitTillShown("Bedtime")
+            phone.waitTillShown("Needs CONECTR first")
             shot("Routines-${look.id}")
         }
     }
 
-    @Test fun ideasDrawnInEveryLook() = phone.forEachLook({ Screen() }) { look ->
-        phone.waitTillShown("Ready-made")
+    @Test fun noneInEveryLook() = phone.forEachLook({ Screen() }) { look ->
+        phone.waitTillShown("No routines yet")
         phone.assertAccessible()
-        shot("RoutineIdeas-${look.id}")
+        shot("NoRoutines-${look.id}")
     }
 
     @Test fun whenAndThenInWords() {
         everything()
+        setUpPlaces()
+        PlaceNews.refresh(app)
         screen {
-            phone.waitTillShown("Bedtime")
+            phone.waitTillShown("Evening at home")
             val expected = listOf(
-                "Bedtime", "When, 23:00 to 07:00, every day", "Then, Do Not Disturb on, media volume 20%",
-                "Good morning", "When, You stop any alarm", "Then, Do Not Disturb off, then show today's plan",
-                "Pack for tomorrow, Off", "When, 20:00, Mon to Fri", "Then, Show the message \"Pack your bag\"",
+                "At work, Off", "When, You arrive at Work, Mon to Fri", "Then, Vibrate only, then show today's plan",
+                "Evening at home", "When, You are at Home, 18:00 to 23:00", "Then, Wi-Fi on, connect JBL Flip, media volume 40%",
+                "In the car", "When, Car Audio connects", "Then, Sound on, then open Maps",
                 "New routine",
             )
             assertEquals(expected, phone.spoken().filter { it in expected })
-            assertTrue("there is no idea left", "Ready-made" !in phone.spoken())
         }
     }
 
-    @Test fun oneThatIsRunningSaysSo() {
-        everything()
-        app.getSharedPreferences("routine_state", Context.MODE_PRIVATE).edit(commit = true) { putString("active:${saved("Bedtime").id}", "{}") }
+    // ── While one runs ──────────────────────────────────────────────────
+
+    @Test fun oneThatIsRunningSaysSinceWhen() {
+        val id = save(bedtime)
+        val at = System.currentTimeMillis()
+        running.start(id, at)
+        val now = LocalDateTime.now()
         screen {
-            phone.waitTill { "Bedtime, Running now" in phone.spoken() }
-            app.getSharedPreferences("routine_state", Context.MODE_PRIVATE).edit(commit = true) { clear() }
-            phone.waitTill { "Bedtime" in phone.spoken() }
+            phone.waitTill { "Bedtime, " + RoutineText.since(AlarmTime.toLocal(at), now, TimeText.of(app)) in phone.spoken() }
+            assertTrue(phone.gone("Run now: Bedtime"))
+            phone.find("Edit: Bedtime")
+            running.forget(id)
+            phone.waitTill { "Bedtime" in phone.spoken() && phone.gone("Stop: Bedtime") }
+            phone.find("Run now: Bedtime")
+        }
+    }
+
+    /** PLANR 0.9.0 didn't write down when. */
+    @Test fun oneThatStartedBeforeTheUpdateIsRunningNow() {
+        val id = save(bedtime)
+        app.getSharedPreferences("routine_state", Context.MODE_PRIVATE).edit(commit = true) { putString("active:$id", "{}") }
+        screen { phone.waitTill { "Bedtime, Running now" in phone.spoken() } }
+    }
+
+    @Test fun oneThatIsRunningCanBeStopped() {
+        save(bedtime)
+        RoutineEngine.look = { PhoneNow(LocalDateTime.of(2027, 1, 8, 23, 30)) }
+        runBlocking { RoutineEngine.handleNow(RoutineEvent.Evaluate) }
+        assertEquals(INTERRUPTION_FILTER_PRIORITY, notifications.currentInterruptionFilter)
+        screen {
+            phone.press("Stop: Bedtime")
+            assertEquals("Stopped: Bedtime", nextMessage().text)
+            phone.waitTill { !phone.gone("Run now: Bedtime") }
+            assertEquals("the phone is as it was", INTERRUPTION_FILTER_ALL, notifications.currentInterruptionFilter)
+            assertTrue("and it comes again tomorrow", saved("Bedtime").enabled)
         }
     }
 
     // ── Using them ──────────────────────────────────────────────────────
 
     @Test fun switchedOffAndOn() {
-        everything()
+        save(bedtime)
         screen {
             phone.find("Bedtime routine").assertIsOn()
             phone.press("Bedtime routine")
@@ -152,7 +229,7 @@ class RoutinesScreenTest {
     }
 
     @Test fun runNow() {
-        everything()
+        save(bedtime)
         screen {
             phone.press("Run now: Bedtime")
             assertEquals("Running: Bedtime", nextMessage().text)
@@ -161,7 +238,7 @@ class RoutinesScreenTest {
     }
 
     @Test fun editOpensIt() {
-        everything()
+        save(bedtime)
         screen {
             phone.press("Edit: Bedtime")
             assertEquals(listOf("routine:${saved("Bedtime").id}"), opened)
@@ -170,7 +247,7 @@ class RoutinesScreenTest {
 
     /** Its switch would do nothing: it never starts by itself. */
     @Test fun oneThatIsRunByHandHasNoSwitch() {
-        save(desk.copy(actions = Routine.of("", Trigger.Manual, listOf(Action.TodayBrief)).actions, enabled = false))
+        save(desk.with(actions = listOf(Action.TodayBrief)).copy(enabled = false))
         screen {
             phone.waitTill { "When, You run it" in phone.spoken() }
             assertTrue(phone.gone("Desk routine"))
@@ -192,54 +269,111 @@ class RoutinesScreenTest {
         phone.waitTillShown("No routines yet")
         phone.press("New routine")
         assertEquals(listOf("routine:0"), opened)
-        assertEquals(Routines.templates().size, phone.spoken().count { it.startsWith("Add: ") })
+        val ready = readyMade(app).map { it.routine.name + ", " + it.says }
+        assertEquals(6, ready.size)
+        assertEquals(ready, phone.spoken().filter { it in ready })
     }
 
-    @Test fun aReadyMadeOneIsAddedAsItIs() = screen {
-        phone.press("Add: Good morning")
-        phone.waitTill { all().size == 1 && phone.gone("Add: Good morning") }
-        assertEquals("Good morning", all().single().name)
-        val message = nextMessage()
-        assertEquals("Added: Good morning" to "Undo", message.text to message.action)
-        message.onAction!!()
-        phone.waitTill { all().isEmpty() && !phone.gone("Add: Good morning") }
-    }
-
-    @Test fun aReadyMadeOneCanBeChangedFirst() = screen {
-        phone.press("Change first: Bedtime")
+    @Test fun aReadyMadeOneOpensFilledIn() = screen {
+        phone.press("Bedtime")
         assertEquals(listOf("routine:0"), opened)
         assertEquals("Bedtime", Drafts.routine?.name)
         assertTrue("it is only there once it is saved", all().isEmpty())
     }
 
-    // ── What the phone must allow ───────────────────────────────────────
-
-    @Test fun silenceNeedsToBeAllowed() {
-        everything()
-        shadowOf(notifications).setNotificationPolicyAccessGranted(false)
+    /** The form offers them too, so here they are only for the first one. */
+    @Test fun readyMadeOnesAreForTheFirst() {
+        save(bedtime)
         screen {
-            phone.waitTillShown("Routines can't do everything yet")
-            phone.press("Fix: Do Not Disturb")
-            assertEquals(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, shadowOf(app).nextStartedActivity.action)
+            phone.find("Edit: Bedtime")
+            assertTrue(phone.gone("Ready-made"))
+            phone.press("New routine")
+            assertEquals(listOf("routine:0"), opened)
         }
     }
 
-    @Test fun silenceIsAlsoAskedForOneThatIsRunByHand() {
+    // ── What is missing ─────────────────────────────────────────────────
+
+    /** The first thing only. The form shows all of them. */
+    @Test fun whatIsMissingIsOnItsCard() {
+        everything()
+        shadowOf(app).denyPermissions(POST_NOTIFICATIONS)
+        screen {
+            phone.waitTillShown("Needs CONECTR first")
+            val card = phone.spoken().dropWhile { it != "Evening at home" }.takeWhile { it != "In the car" }
+            val expected = listOf(
+                "Evening at home", "Evening at home routine", "When, You are at Home, 18:00 to 23:00", "Then, Wi-Fi on, connect JBL Flip, media volume 40%",
+                "Needs CONECTR first", "Set up: Evening at home", "Run now: Evening at home", "Edit: Evening at home",
+            )
+            assertEquals(expected, card)
+            phone.press("Set up: Evening at home")
+            assertEquals(listOf("places"), opened)
+        }
+    }
+
+    @Test fun whatIsSetUpMeanwhileIsNoticed() {
+        save(Routine.of("Evening", home, listOf(Action.MediaVolume(40))))
+        screen {
+            phone.waitTillShown("Needs CONECTR first")
+            setUpPlaces()
+            phone.leaveAndReturn()
+            phone.waitTill { phone.gone("Needs CONECTR first") && phone.gone("Set up: Evening") }
+        }
+    }
+
+    @Test fun whatThePhoneMustAllowOpensItsPage() {
+        save(bedtime)
         shadowOf(notifications).setNotificationPolicyAccessGranted(false)
-        // It has no switch, so whether it was once off makes no difference.
+        screen {
+            phone.waitTillShown("Not allowed yet: Do Not Disturb")
+            phone.press("Fix: Bedtime")
+            assertEquals(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS, shadowOf(app).nextStartedActivity.action)
+            shadowOf(notifications).setNotificationPolicyAccessGranted(true)
+            phone.leaveAndReturn()
+            phone.waitTill { phone.gone("Not allowed yet: Do Not Disturb") }
+        }
+    }
+
+    @Test fun whatAndroidAsksIsAskedRightHere() {
+        save(Routine.of("In the car", car, listOf(Action.Ringer(RingerMode.SOUND))))
+        devices.pair(car.address, car.name)
+        devices.allowed(false)
+        val answers = Answers { devices.allowed(true); true }
+        phone.show(ClassicLight, height = ALL_OF_IT, content = { CompositionLocalProvider(LocalActivityResultRegistryOwner provides answers) { Screen() } }) {
+            phone.waitTillShown("Not allowed yet: Nearby devices")
+            phone.press("Fix: In the car")
+            assertEquals(listOf<Any?>(BLUETOOTH_CONNECT), answers.asked)
+            phone.waitTill { phone.gone("Not allowed yet: Nearby devices") }
+        }
+    }
+
+    @Test fun whatIsMissingInTheRoutineOpensIt() {
+        save(Routine.of("Guest", Trigger.Time(7 * 60), listOf(Action.JoinWifi("Office"))))
+        screen {
+            phone.waitTillShown("Needs the password of Office")
+            phone.press("Fix: Guest")
+            assertEquals(listOf("routine:${saved("Guest").id}"), opened)
+        }
+    }
+
+    /** One that is run by hand has no switch, so whether it was once off makes no difference. */
+    @Test fun oneThatIsOffAsksForNothing() {
+        shadowOf(notifications).setNotificationPolicyAccessGranted(false)
+        save(bedtime.copy(enabled = false))
         save(Routine.of("Meeting", Trigger.Manual, listOf(Action.Dnd(true)), enabled = false))
         screen {
-            phone.waitTillShown("Meeting")
-            phone.find("Fix: Do Not Disturb")
+            phone.find("Fix: Meeting")
+            assertTrue(phone.gone("Fix: Bedtime"))
         }
     }
 
     @Test fun nothingIsAskedForThatNoRoutineNeeds() {
         save(Routine.of("Pack", Trigger.Time(20 * 60), listOf(Action.Notify("Pack your bag"))))
+        save(Routine.of("Meeting", Trigger.Manual, listOf(Action.Dnd(true))))
         shadowOf(notifications).setNotificationPolicyAccessGranted(false)
         screen {
-            phone.waitTillShown("Pack")
-            phone.onNodeWithText("Routines can't do everything yet").assertDoesNotExist()
+            phone.find("Fix: Meeting")
+            assertTrue(phone.gone("Fix: Pack"))
         }
     }
 }

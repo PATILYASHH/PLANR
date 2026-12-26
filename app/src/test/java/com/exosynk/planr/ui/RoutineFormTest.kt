@@ -28,8 +28,8 @@ import com.exosynk.planr.routine.Action
 import com.exosynk.planr.routine.RingerMode
 import com.exosynk.planr.routine.Routine
 import com.exosynk.planr.routine.RoutineEditor
-import com.exosynk.planr.routine.Routines
 import com.exosynk.planr.routine.Trigger
+import com.exosynk.planr.routine.readyMade
 import com.exosynk.planr.settle
 import com.exosynk.planr.smart.Drafts
 import com.exosynk.planr.ui.theme.ClassicLight
@@ -279,7 +279,7 @@ class RoutineFormTest {
     // ── Leaving ─────────────────────────────────────────────────────────
 
     @Test fun aReadyMadeOneComesWithItsSteps() {
-        val idea = Routines.templates().single { it.name == "Bedtime" }
+        val idea = readyMade(app).single { it.routine.name == "Bedtime" }.routine
         Drafts.routine = idea
         form {
             row("Do Not Disturb", "On")

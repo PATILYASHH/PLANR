@@ -302,12 +302,6 @@ object Routines {
         return id
     }
 
-    suspend fun addWithUndo(context: Context, routine: Routine) {
-        val id = save(context, routine)
-        val app = context.applicationContext
-        Snack.show("Added: ${routine.name}", "Undo") { PlanrApp.instance.appScope.launch { delete(app, id) } }
-    }
-
     suspend fun deleteWithUndo(context: Context, id: Long) {
         val routine = PlanrApp.instance.db.routineDao().get(id) ?: return
         delete(context, id)
@@ -321,25 +315,4 @@ object Routines {
         RoutineEngine.exchange(app, listOfNotNull(app.db.routineDao().get(id))) { app.db.routineDao().delete(id) }
         RoutineEngine.post(RoutineEvent.Evaluate)
     }
-
-    /** Ready-made routines to start from. */
-    fun templates(): List<Routine> = listOf(
-        Routine.of(
-            "Good morning",
-            Trigger.AlarmDismissed(),
-            listOf(Action.Dnd(false), Action.Ringer(RingerMode.SOUND), Action.TodayBrief),
-            undo = false,
-        ),
-        Routine.of(
-            "Bedtime",
-            Trigger.Time(start = 23 * 60, end = 7 * 60),
-            listOf(Action.Dnd(true), Action.MediaVolume(20)),
-        ),
-        Routine.of(
-            "Pack for tomorrow",
-            Trigger.Time(start = 20 * 60, days = 0b0011111),
-            listOf(Action.Notify("Pack your bag")),
-            undo = false,
-        ),
-    )
 }
