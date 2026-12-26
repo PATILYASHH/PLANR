@@ -5,9 +5,11 @@ import com.exosynk.planr.data.InstalledApp
 import com.exosynk.planr.phone.Radio
 import com.exosynk.planr.phone.WifiJoin
 import com.exosynk.planr.routine.Action
+import com.exosynk.planr.routine.DeviceCommand
 import com.exosynk.planr.routine.RingerMode
 import com.exosynk.planr.routine.Routine
 import com.exosynk.planr.routine.RoutineCodec
+import com.exosynk.planr.routine.RoutineText
 import com.exosynk.planr.routine.Trigger
 import com.exosynk.planr.routine.triggerOf
 import com.exosynk.planr.time.EVERY_DAY
@@ -42,6 +44,7 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
         is Trigger.Bluetooth -> of("device").put("device", if (names) t.name else deviceSign(t.address)).put("connected", t.connected)
         is Trigger.Wifi -> of("wifi").put("network", if (names) t.name else networkSign(t.name)).put("connected", t.connected)
         is Trigger.Power -> of("charger").put("plugged", t.plugged)
+        is Trigger.TagTapped -> of("nfc_tag").put("tag", t.uid?.let { if (names) RoutineText.tag(t) else tagSign(it) } ?: ANY_TAG)
         Trigger.Manual, is Trigger.Several -> of("by_hand")
     }
 
@@ -59,6 +62,8 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
         is Action.Notify -> of("message").put("text", a.text)
         Action.TodayBrief -> of("todays_plan")
         is Action.OpenApp -> of("open_app").put("app", w.appName(a.packageName))
+        // A link or an app name may say more than the AI app should know, so without names it is left out.
+        is Action.OnDevice -> of("on_computer").put("command", a.command.id).apply { if (names && a.command.asks != null) put("value", a.value) }
     }
 
     private fun of(type: String) = JSONObject().put("type", type)
@@ -67,6 +72,7 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
     fun placeSign(id: String) = w.sign("place $id")
     fun deviceSign(address: String) = w.sign("device $address")
     fun networkSign(name: String) = w.sign("network $name")
+    fun tagSign(uid: String) = w.sign("tag $uid")
 
     // ── In ──────────────────────────────────────────────────────────────
 
@@ -96,6 +102,7 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
             "device" -> device(text("device", LONGEST).orMissing("device")).let { Trigger.Bluetooth(it.address, it.name, yes("connected") ?: true) }
             "wifi" -> Trigger.Wifi(network(text("network", LONGEST).orMissing("network")), yes("connected") ?: true)
             "charger" -> Trigger.Power(yes("plugged") ?: true)
+            "nfc_tag" -> tag(text("tag", LONGEST) ?: ANY_TAG)
             "by_hand" -> Trigger.Manual
             else -> throw Refused("PLANR doesn't know the condition \"$type\"")
         }
@@ -120,6 +127,17 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
             "message" -> Action.Notify(text("text", 200).orMissing("text"))
             "todays_plan" -> Action.TodayBrief
             "open_app" -> Action.OpenApp(app(text("app", LONGEST).orMissing("app")))
+            "on_computer" -> {
+                val c = text("command", 40)?.let(DeviceCommand::of) ?: throw Refused("ORBTR doesn't know that command")
+                // Without names the value isn't said, and the one the routine had stays.
+                val value = (text("value", 500) ?: used<Action.OnDevice>().firstOrNull { it.command == c }?.value).orEmpty()
+                when {
+                    c.asks == null -> Action.OnDevice(c)
+                    value.isEmpty() -> throw Refused("${c.title} needs \"value\"")
+                    c == DeviceCommand.OPEN_LINK && !DeviceCommand.isLink(value) -> throw Refused("The link has to begin with https://")
+                    else -> Action.OnDevice(c, value)
+                }
+            }
             else -> throw Refused("PLANR doesn't know the step \"$type\"")
         }
     }
@@ -176,6 +194,14 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
         return said
     }
 
+    /** Which tags there are, only ORBTR knows: an AI app can keep the routine's own tag, or ask for any. */
+    private fun tag(said: String): Trigger.TagTapped {
+        if (said.isCalled(ANY_TAG)) return Trigger.TagTapped()
+        val mine = (listOfNotNull(was) + w.routines).flatMap { asked<Trigger.TagTapped>(it) }.filter { it.uid != null }
+        return mine.firstOrNull { tagSign(it.uid!!) == said } ?: mine.firstOrNull { (RoutineText.tag(it) ?: "").isCalled(said) }
+            ?: throw Refused("Choose the tag yourself in PLANR, or say \"any\"")
+    }
+
     private fun app(said: String): String {
         fun among(all: List<InstalledApp>) = find(said, all, "apps", { it.packageName }, { it.packageName }) { it.label }
         val found = among(used<Action.OpenApp>().map { InstalledApp(it.packageName, w.appName(it.packageName)) }) ?: among(w.apps)
@@ -188,6 +214,7 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
         /** More of them than anybody can follow. */
         const val MOST = 20
         const val LONGEST = 100
+        const val ANY_TAG = "any"
         val SOUNDS = mapOf("on" to RingerMode.SOUND, "vibrate" to RingerMode.VIBRATE, "off" to RingerMode.SILENT)
     }
 }
