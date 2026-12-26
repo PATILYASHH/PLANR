@@ -155,6 +155,12 @@ except deleting.
   asked. When the routine ends first, the notification goes away.
 - **My call:** if a routine should connect a device while Bluetooth is off, the
   same kind of notification asks for Bluetooth, and connects the device after it.
+- **My call:** a routine that turns Do Not Disturb on speaks without a sound, but
+  gets past it: "Tap to turn Wi-Fi off", or that the speaker didn't connect. Plain
+  Android shows other messages nowhere while Do Not Disturb is on, not even in its
+  list (seen on Android 11). Everything else PLANR says still respects it.
+- **Bluetooth takes its time.** PLANR waits up to 20 seconds until it is on before
+  it asks for a tap; on a slow phone it took more than 6.
 - **Join a network** gives Android a network suggestion (WPA2, WPA3 or open).
   Android asks once whether PLANR may suggest networks. A phone that knows a
   better Wi-Fi nearby may stay on that; the page says so.

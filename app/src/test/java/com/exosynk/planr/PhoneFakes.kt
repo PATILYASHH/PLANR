@@ -1,8 +1,11 @@
 package com.exosynk.planr
 
 import android.Manifest
+import android.app.ActivityManager
+import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.AppOpsManager
 import android.app.Application
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.ContentProvider
@@ -88,6 +91,15 @@ class FullScreenAllowance : ShadowNotificationManager() {
 
     companion object {
         var allowed = true
+    }
+}
+
+/** Which kinds of messages get past Do Not Disturb: Android asks whether the app may change that at all, which Robolectric leaves out. */
+@Implements(NotificationManager::class)
+class FakeChannels : ShadowNotificationManager() {
+    @Implementation public override fun createNotificationChannel(channel: NotificationChannel) {
+        if (!isNotificationPolicyAccessGranted) channel.setBypassDnd(false)
+        super.createNotificationChannel(channel)
     }
 }
 
@@ -193,6 +205,13 @@ class FakeFolder : FakeProvider() {
         }
     }
 }
+
+/** Whether PLANR is what the person looks at. */
+fun Application.onScreen(yes: Boolean) = shadowOf(getSystemService(ActivityManager::class.java)).setProcesses(
+    listOf(RunningAppProcessInfo(packageName, Process.myPid(), arrayOf(packageName)).apply {
+        importance = if (yes) RunningAppProcessInfo.IMPORTANCE_FOREGROUND else RunningAppProcessInfo.IMPORTANCE_CACHED
+    }),
+)
 
 /** An app with an icon to start it by. */
 fun Application.hasApp(packageName: String, name: String) {

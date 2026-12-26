@@ -39,6 +39,9 @@ class Steps(private val app: PlanrApp, private val r: Routine, private val byHan
 
     private var speakerIsMissing = false
 
+    /** It turns Do Not Disturb on, so what it says until it ends has to get past that. */
+    private var pastDnd = steps.any { it is Action.Dnd && it.on } && silence() != null
+
     /** Whether there is something to do [a] on. A volume that is meant for a speaker waits for it, and isn't for the phone if it doesn't come. */
     suspend fun canDo(a: Action): Boolean {
         val wanted = speaker
@@ -86,13 +89,13 @@ class Steps(private val app: PlanrApp, private val r: Routine, private val byHan
             is Action.Brightness -> if (Screen.allowed(app)) Screen.set(app, a.percent)
             is Action.AutoRotate -> if (Screen.allowed(app)) Screen.setTurns(app, a.on)
             is Action.AlarmGroupSwitch -> Alarms.setGroupEnabled(app, a.groupId, a.on)
-            is Action.Notify -> Notifier.routine(app, a.text)
-            Action.TodayBrief -> LocalDateTime.now().let { Notifier.today(app, TodaySummary.text(TodaySummary.load(it), it, TimeText.of(app))) }
+            is Action.Notify -> Notifier.routine(app, a.text, pastDnd)
+            Action.TodayBrief -> LocalDateTime.now().let { Notifier.today(app, TodaySummary.text(TodaySummary.load(it), it, TimeText.of(app)), pastDnd) }
             is Action.OpenApp -> {
                 val launch = app.apps.launchIntent(a.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
                 // Android lets an app open another one only while it is on screen itself, or with the "display over
                 // other apps" permission PLANR's alarms ask for. Otherwise a notification to tap takes its place.
-                if (Settings.canDrawOverlays(app) || isOnScreen()) app.startActivity(launch) else Notifier.openApp(app, a.packageName, launch)
+                if (Settings.canDrawOverlays(app) || isOnScreen()) app.startActivity(launch) else Notifier.openApp(app, a.packageName, launch, pastDnd)
             }
         }
     }
@@ -103,7 +106,7 @@ class Steps(private val app: PlanrApp, private val r: Routine, private val byHan
         if (PairedDevices.allowed(app) && Radios.isOn(app, Radio.BLUETOOTH) == false) return askForATap(Radio.BLUETOOTH, true)
         Notifier.noTap(app, r.id, Radio.BLUETOOTH)
         speakerIsMissing = !PairedDevices.connect(app, a.address)
-        if (speakerIsMissing) Notifier.didNotConnect(app, r, a.name)
+        if (speakerIsMissing) Notifier.didNotConnect(app, r, a.name, pastDnd)
     }
 
     private suspend fun switch(radio: Radio, on: Boolean, bySelf: Boolean) {
@@ -113,11 +116,12 @@ class Steps(private val app: PlanrApp, private val r: Routine, private val byHan
     /** Once for each switch. At the press of a button it opens right away, but only one, or the second would hide the first. */
     private fun askForATap(radio: Radio, on: Boolean) {
         if (!asked.add(radio)) return
-        if (byHand && asked.size == 1 && isOnScreen()) app.startActivity(OneTapActivity.intent(app, r.id, radio, on)) else Notifier.tapTo(app, r, radio, on)
+        if (byHand && asked.size == 1 && isOnScreen()) app.startActivity(OneTapActivity.intent(app, r.id, radio, on)) else Notifier.tapTo(app, r, radio, on, pastDnd)
     }
 
     /** Puts back what [before] knows. One thing that can't be done doesn't keep the others from it. */
     suspend fun putBack(before: JSONObject) {
+        pastDnd = false
         attempt { volumeBack(before) }
         attempt { if (before.has(RINGER)) app.audio.ringerMode = before.getInt(RINGER) }
         attempt { if (before.has(DND)) silence()?.setInterruptionFilter(before.getInt(DND)) }

@@ -37,6 +37,7 @@ object Notifier {
     private const val CH_TASKS = "tasks"
     private const val CH_ROUTINES = "routines"
     private const val CH_TAPS = "taps"
+    private const val CH_PAST_DND = "past_dnd"
     private const val CH_AI = "ai"
 
     const val RINGING_ID = 900
@@ -131,15 +132,33 @@ object Notifier {
         )
     }
 
-    fun routine(context: Context, text: String) =
-        post(context, routineMsgId(), CH_ROUTINES, "PLANR routine", text, open = MainActivity.OPEN_ROUTINES)
+    /**
+     * Where a routine speaks. While Do Not Disturb is on, plain Android shows other messages nowhere, not even in its list.
+     * One that turns it on itself [pastDnd] still has something to say, but wakes nobody: it speaks without a sound.
+     */
+    private fun channel(context: Context, usual: String, pastDnd: Boolean): String {
+        if (!pastDnd) return usual
+        // Not from the start: Android lets a message past Do Not Disturb only if the app may change that by then.
+        context.getSystemService(NotificationManager::class.java)?.createNotificationChannel(
+            NotificationChannel(CH_PAST_DND, "Routines with Do Not Disturb", NotificationManager.IMPORTANCE_HIGH).apply {
+                description = "Messages from routines that turn Do Not Disturb on. They make no sound."
+                setSound(null, null)
+                enableVibration(false)
+                setBypassDnd(true)
+            },
+        )
+        return CH_PAST_DND
+    }
 
-    fun today(context: Context, text: String) =
-        post(context, ID_TODAY, CH_ROUTINES, "Your day", text, open = MainActivity.OPEN_TODAY)
+    fun routine(context: Context, text: String, pastDnd: Boolean) =
+        post(context, routineMsgId(), channel(context, CH_ROUTINES, pastDnd), "PLANR routine", text, open = MainActivity.OPEN_ROUTINES)
+
+    fun today(context: Context, text: String, pastDnd: Boolean) =
+        post(context, ID_TODAY, channel(context, CH_ROUTINES, pastDnd), "Your day", text, open = MainActivity.OPEN_TODAY)
 
     /** Android doesn't let PLANR switch [radio], so [r] asks for a tap that opens Android's own switch. */
-    fun tapTo(context: Context, r: Routine, radio: Radio, on: Boolean) = post(
-        context, tapId(r.id, radio), CH_TAPS, r.name, RoutineText.tapTo(radio, on, r.parsedActions),
+    fun tapTo(context: Context, r: Routine, radio: Radio, on: Boolean, pastDnd: Boolean) = post(
+        context, tapId(r.id, radio), channel(context, CH_TAPS, pastDnd), r.name, RoutineText.tapTo(radio, on, r.parsedActions),
         tap = OneTapActivity.intent(context, r.id, radio, on),
     )
 
@@ -147,14 +166,14 @@ object Notifier {
         context.getSystemService(NotificationManager::class.java)?.cancel(tapId(routineId, radio))
     }
 
-    fun didNotConnect(context: Context, r: Routine, device: String) = if (PairedDevices.allowed(context)) {
+    fun didNotConnect(context: Context, r: Routine, device: String, pastDnd: Boolean) = if (PairedDevices.allowed(context)) {
         post(
-            context, routineMsgId(), CH_ROUTINES, "$device didn't connect", "${r.name}: check that it is switched on and near your phone.",
+            context, routineMsgId(), channel(context, CH_ROUTINES, pastDnd), "$device didn't connect", "${r.name}: check that it is switched on and near your phone.",
             tap = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
         )
     } else {
         post(
-            context, routineMsgId(), CH_ROUTINES, "$device didn't connect", "${r.name}: PLANR needs to be allowed to see nearby devices.",
+            context, routineMsgId(), channel(context, CH_ROUTINES, pastDnd), "$device didn't connect", "${r.name}: PLANR needs to be allowed to see nearby devices.",
             open = MainActivity.OPEN_ROUTINES,
         )
     }
@@ -163,23 +182,11 @@ object Notifier {
     fun aiDid(context: Context, suggestion: String, title: String, text: String, open: String?) = post(context, aiId(suggestion), CH_AI, title, text, open = open)
 
     /** Background apps can't open other apps, so a routine posts a tap-to-open notification instead. */
-    fun openApp(context: Context, packageName: String, launch: Intent) {
-        if (!canPost(context)) return
+    fun openApp(context: Context, packageName: String, launch: Intent, pastDnd: Boolean) {
         val label = runCatching {
             context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(packageName, 0)).toString()
         }.getOrDefault(packageName)
-        val pi = PendingIntent.getActivity(
-            context, packageName.hashCode(), launch,
-            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        val n = NotificationCompat.Builder(context, CH_ROUTINES)
-            .setSmallIcon(R.drawable.ic_stat_planr)
-            .setContentTitle("Open $label")
-            .setContentText("Tap to open, from your routine")
-            .setContentIntent(pi)
-            .setAutoCancel(true)
-            .build()
-        runCatching { context.getSystemService(NotificationManager::class.java)?.notify(routineMsgId(), n) }
+        post(context, routineMsgId(), channel(context, CH_ROUTINES, pastDnd), "Open $label", "Tap to open, from your routine", tap = launch)
     }
 
     private fun post(

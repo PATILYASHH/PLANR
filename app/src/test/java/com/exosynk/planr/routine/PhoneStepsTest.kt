@@ -1,15 +1,12 @@
 package com.exosynk.planr.routine
 
 import android.Manifest
-import android.app.ActivityManager
-import android.app.ActivityManager.RunningAppProcessInfo
 import android.app.Notification
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.media.AudioManager
 import android.net.wifi.WifiManager
 import android.os.Build
-import android.os.Process
 import android.provider.Settings
 import android.provider.Settings.System.ACCELEROMETER_ROTATION
 import android.provider.Settings.System.SCREEN_BRIGHTNESS
@@ -17,6 +14,7 @@ import android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE
 import androidx.test.core.app.ApplicationProvider
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.allowChangingSettings
+import com.exosynk.planr.onScreen
 import com.exosynk.planr.phone.FakeBluetooth
 import com.exosynk.planr.phone.FakeDevices
 import com.exosynk.planr.phone.FakeSound
@@ -40,6 +38,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.util.ReflectionHelpers
 import java.time.LocalDateTime
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeout
 
 /** What the steps do to Wi-Fi, Bluetooth, speakers and the screen, and how it goes back. */
 @RunWith(RobolectricTestRunner::class)
@@ -71,7 +73,7 @@ class PhoneStepsTest {
         FakeWifi.given.clear()
         wifi.isWifiEnabled = false
         volume = 10
-        onScreen(false)
+        app.onScreen(false)
     }
 
     @After fun theRealPhoneAgain() {
@@ -82,13 +84,6 @@ class PhoneStepsTest {
     private var volume: Int
         get() = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
         set(value) = audio.setStreamVolume(AudioManager.STREAM_MUSIC, value, 0)
-
-    /** Whether PLANR is what the person looks at. */
-    private fun onScreen(yes: Boolean) = shadowOf(app.getSystemService(ActivityManager::class.java)).setProcesses(
-        listOf(RunningAppProcessInfo(app.packageName, Process.myPid(), arrayOf(app.packageName)).apply {
-            importance = if (yes) RunningAppProcessInfo.IMPORTANCE_FOREGROUND else RunningAppProcessInfo.IMPORTANCE_CACHED
-        }),
-    )
 
     private suspend fun evening(vararg steps: Action, id: Long = 5, name: String = "Evening at home", undo: Boolean = true) {
         Routines.save(app, Routine.of(name, evening, steps.toList(), undo, id))
@@ -165,12 +160,12 @@ class PhoneStepsTest {
     /** With PLANR on the screen there is no need for a notification. */
     @Test fun runNowOpensTheSwitchAtOnce() = runBlocking {
         Routines.save(app, Routine.of("Evening at home", Trigger.Manual, listOf(Action.Wifi(true), Action.Bluetooth(false)), id = 5))
-        onScreen(true)
+        app.onScreen(true)
         RoutineEngine.handleNow(RoutineEvent.Manual(5))
         assertEquals(ComponentName(app, OneTapActivity::class.java), shadowOf(app).nextStartedActivity.component)
         assertNull("one at a time", shadowOf(app).nextStartedActivity)
         assertEquals(listOf("Evening at home" to "Tap to turn Bluetooth off"), asked())
-        onScreen(false)
+        app.onScreen(false)
         RoutineEngine.handleNow(RoutineEvent.Manual(5))
         assertNull(shadowOf(app).nextStartedActivity)
         assertEquals(setOf("Tap to turn Wi-Fi on", "Tap to turn Bluetooth off"), asked().map { it.second }.toSet())
@@ -178,7 +173,7 @@ class PhoneStepsTest {
 
     /** Someone who types in PLANR at 18:00 is not interrupted. */
     @Test fun itsTimeNeverOpensTheSwitch() = runBlocking {
-        onScreen(true)
+        app.onScreen(true)
         evening(Action.Wifi(true))
         assertNull(shadowOf(app).nextStartedActivity)
         assertEquals(1, asked().size)
@@ -248,6 +243,18 @@ class PhoneStepsTest {
         assertEquals(emptyList<Any>(), asked())
         time(23)
         assertEquals(listOf(14, 9), listOf(devices.volumeOf(jbl), volume))
+    }
+
+    /** Whoever says no to Android's question keeps no other routine waiting. */
+    @Test fun theOthersGoOnMeanwhile() = runBlocking {
+        devices.on = false
+        evening(connectJbl)
+        val tapped = launch(Dispatchers.Default) { RoutineEngine.handleNow(RoutineEvent.Tapped(5)) }
+        delay(100)
+        withTimeout(3_000) { evening(Action.Wifi(true), id = 6, name = "Work") }
+        assertTrue("it still waits for Bluetooth", tapped.isActive)
+        assertTrue("Work" to "Tap to turn Wi-Fi on" in asked())
+        tapped.cancel()
     }
 
     @Test fun oneQuestionForBluetoothAndItsDevice() = runBlocking {
