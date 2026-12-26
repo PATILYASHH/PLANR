@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -50,6 +51,8 @@ import com.exosynk.planr.ui.components.SwitchRow
 import com.exosynk.planr.ui.components.TimeSheet
 import com.exosynk.planr.ui.components.openSettings
 import com.exosynk.planr.ui.theme.Glyph
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import java.time.LocalTime
 
 // Where the conditions of a routine are chosen. Each page keeps what is chosen on it to itself until
@@ -69,6 +72,7 @@ internal fun ConditionList(others: Boolean, modifier: Modifier, onClose: () -> U
                     ConditionKind.PLACE, ConditionKind.NETWORK -> "Uses ExoMaps and CONECTR"
                     ConditionKind.DEVICE -> "Car, headphones or watch"
                     ConditionKind.CHARGER -> "Plugged in, or not"
+                    ConditionKind.TAG -> "In ORBTR, any tag or one you choose"
                     ConditionKind.HAND -> if (others) "With its button only, instead of the other conditions" else "With its button, whenever you like"
                 }
                 NavRow(kind.icon, kind.hue, kind.title, says, { onPick(kind) }, close = true)
@@ -100,6 +104,7 @@ internal fun ConditionSheet(kind: String?, old: Trigger?, alarms: List<Alarm>, t
         val now = if (old is Trigger.Power) (if (old.plugged) 0 else 1) else -1
         ChoiceSheet(ConditionKind.CHARGER.title, listOf("Plugged in", "Not plugged in"), now, { onPick(Trigger.Power(it == 0)) }, onDismiss)
     }
+    ConditionKind.TAG.name -> TagSheet(old as? Trigger.TagTapped, onPick, onDismiss)
     else -> SideEffect(onDismiss)
 }
 
@@ -292,3 +297,16 @@ internal fun NetworkName(name: String, onChange: (String) -> Unit, error: String
 @Composable
 internal fun AddButton(isNew: Boolean, enabled: Boolean = true, what: String = "condition", onAdd: () -> Unit) =
     PlanrButton(if (isNew) "Add this $what" else "Done", onAdd, Modifier.padding(top = 20.dp), wide = true, enabled = enabled)
+
+// ── An NFC tag in ORBTR ─────────────────────────────────────────────────
+
+/** The tags that tell PLANR, as ORBTR lists them. Without ORBTR or its yes there are none, and the form says why. */
+@Composable
+private fun TagSheet(old: Trigger.TagTapped?, onPick: (Trigger) -> Unit, onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val tags by produceState<List<Orbtr.Tag>?>(null) { value = withContext(Dispatchers.IO) { Orbtr.tags(context) } }
+    val list = tags ?: return
+    val picks = listOf(Trigger.TagTapped()) + list.map { Trigger.TagTapped(it.uid, it.name.orEmpty()) }
+    val now = if (old == null) -1 else picks.indexOfFirst { it.uid == old.uid }
+    ChoiceSheet(ConditionKind.TAG.title, listOf("Any tag that tells PLANR") + list.map { it.name ?: it.uid }, now, { onPick(picks[it]) }, onDismiss)
+}

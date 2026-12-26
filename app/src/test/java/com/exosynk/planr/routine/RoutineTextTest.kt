@@ -28,6 +28,9 @@ class RoutineTextTest {
         assertEquals("You stop any alarm", starts(Trigger.AlarmDismissed()))
         assertEquals("You stop the alarm Wake up, 07:00", starts(Trigger.AlarmDismissed(1)))
         assertEquals("You stop an alarm that is deleted", starts(Trigger.AlarmDismissed(2)))
+        assertEquals("You tap any tag that tells PLANR", starts(Trigger.TagTapped()))
+        assertEquals("You tap the tag Desk", starts(Trigger.TagTapped("04:A2", "Desk")))
+        assertEquals("You tap the tag 04:A2", starts(Trigger.TagTapped("04:A2")))
     }
 
     // ── Places, devices, networks, the charger ──────────────────────────
@@ -211,5 +214,14 @@ class RoutineTextTest {
         assertEquals("Running since yesterday at 23:00", since(now.minusDays(1).withHour(23)))
         assertEquals("Running since Monday at 18:12", since(now.minusDays(2).withHour(18).withMinute(12)))
         assertEquals("Running since 31 October at 18:12", since(LocalDateTime.of(2026, 10, 31, 18, 12)))
+    }
+
+    @Test fun anNfcTagAndTheComputer() {
+        assertEquals("You tap an NFC tag" to "Desk", row(Trigger.TagTapped("04:A2", "Desk")))
+        assertEquals("You tap an NFC tag" to "Any tag that tells PLANR", row(Trigger.TagTapped()))
+        assertEquals("You tap the tag Desk and the charger is plugged in", starts(all(Trigger.TagTapped("04:A2", "Desk"), Trigger.Power(true))))
+        assertEquals("Lock the screen" to "On your computer, through ORBTR", row(Action.OnDevice(DeviceCommand.LOCK)))
+        assertEquals("Do Not Disturb on, then on your computer, open Spotify", does(Action.Dnd(true), Action.OnDevice(DeviceCommand.OPEN_APP, "Spotify")))
+        assertEquals(null, RoutineText.putBack(listOf(Action.OnDevice(DeviceCommand.LOCK)), labels()))
     }
 }

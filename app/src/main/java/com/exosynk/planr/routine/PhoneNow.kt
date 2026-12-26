@@ -36,4 +36,6 @@ sealed interface Moment {
     /** The time a routine asked to be woken [at], which may be a little ago. */
     data class Clock(val at: LocalDateTime) : Moment
     data class AlarmStopped(val alarmId: Long) : Moment
+    /** ORBTR says the tag [uid] was tapped, and its own list agrees. */
+    data class TagTapped(val uid: String) : Moment
 }

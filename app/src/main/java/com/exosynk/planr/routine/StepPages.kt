@@ -61,6 +61,7 @@ import kotlinx.coroutines.withContext
 
 private val CONNECTIONS = listOf(StepKind.WIFI, StepKind.JOIN, StepKind.BLUETOOTH, StepKind.DEVICE)
 private val PLANNING = listOf(StepKind.PLAN, StepKind.MESSAGE, StepKind.GROUP, StepKind.APP)
+private val ELSEWHERE = listOf(StepKind.COMPUTER)
 
 @Composable
 internal fun StepList(modifier: Modifier, onClose: () -> Unit, onPick: (StepKind) -> Unit) = PartPage("Add a step", onClose, modifier, first = true) {
@@ -73,8 +74,9 @@ internal fun StepList(modifier: Modifier, onClose: () -> Unit, onPick: (StepKind
             else -> "By itself, if Bluetooth is on"
         }
     }
-    Kinds("Sound and screen", StepKind.entries - CONNECTIONS.toSet() - PLANNING.toSet(), 16.dp, onPick, plain = true)
+    Kinds("Sound and screen", StepKind.entries - CONNECTIONS.toSet() - PLANNING.toSet() - ELSEWHERE.toSet(), 16.dp, onPick, plain = true)
     Kinds("Planning", PLANNING, 16.dp, onPick)
+    Kinds("Other devices", ELSEWHERE, 16.dp, onPick) { "Through ORBTR: links, apps, music, lock" }
 }
 
 @Composable
@@ -166,6 +168,7 @@ internal fun StepSheet(
         StepKind.BRIGHTNESS -> LevelSheet(kind, "Brightness", (old as? Action.Brightness)?.percent ?: 50, { onPick(Action.Brightness(it)) }, onDismiss)
         StepKind.MESSAGE -> MessageSheet((old as? Action.Notify)?.text.orEmpty(), { onPick(Action.Notify(it)) }, onDismiss)
         StepKind.APP -> AppSheet((old as? Action.OpenApp)?.packageName, { onPick(Action.OpenApp(it)) }, onDismiss)
+        StepKind.COMPUTER -> ComputerSheet(old as? Action.OnDevice, onPick, onDismiss)
         StepKind.GROUP -> if (group == null) {
             GroupChoice(kind.title, groups, (old as? Action.AlarmGroupSwitch)?.groupId, { if (it != null) onGroup(it.id) }, onDismiss, none = null)
         } else {
@@ -251,5 +254,34 @@ private fun AppSheet(selected: String?, onPick: (String) -> Unit, onDismiss: () 
         items(found.orEmpty(), { it.packageName }) { app ->
             ChoiceRow(app.label, app.packageName == selected, pic = { AppIcon(app.packageName, 36.dp) }) { close { onPick(app.packageName) } }
         }
+    }
+}
+
+/** What ORBTR does on the paired computer. A link or an app name is asked for on the same sheet. */
+@Composable
+private fun ComputerSheet(old: Action.OnDevice?, onPick: (Action) -> Unit, onDismiss: () -> Unit) = PlanrSheet(StepKind.COMPUTER.title, onDismiss) { close ->
+    var chosen by rememberSaveable { mutableStateOf(old?.command?.takeIf { it.asks != null }?.name) }
+    var value by rememberSaveable { mutableStateOf(old?.value.orEmpty()) }
+    val asking = DeviceCommand.entries.firstOrNull { it.name == chosen }
+    if (asking == null) {
+        FormNote("ORBTR runs it on the computer paired with this phone.")
+        Column(Modifier.padding(top = 4.dp).selectableGroup()) {
+            DeviceCommand.entries.forEach { c ->
+                ChoiceRow(c.title, c == old?.command) {
+                    if (c.asks == null) close { onPick(Action.OnDevice(c)) } else { chosen = c.name; if (c != old?.command) value = "" }
+                }
+            }
+        }
+    } else {
+        val link = asking == DeviceCommand.OPEN_LINK
+        val ok = if (link) DeviceCommand.isLink(value) else value.isNotBlank()
+        FormNote(if (link) "It opens in the computer's browser." else "As it is called on the computer, like Spotify.")
+        PlanrField(
+            asking.asks.orEmpty(), value, { value = it.take(500) },
+            placeholder = if (link) "https://" else "Spotify",
+            error = if (link && value.isNotBlank() && !ok) "Begin it with https://" else null,
+            keyboard = if (link) KeyboardOptions(keyboardType = KeyboardType.Uri) else KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+        )
+        PlanrButton("Done", { close { onPick(Action.OnDevice(asking, value.trim())) } }, Modifier.padding(top = 16.dp), wide = true, enabled = ok)
     }
 }

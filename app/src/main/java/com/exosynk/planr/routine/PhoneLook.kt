@@ -140,12 +140,16 @@ internal fun rememberFix(look: () -> Unit, open: (String) -> Unit): (RoutineNeed
     val context = LocalContext.current
     val devices = rememberNearbyDevices(look)
     val notifications = rememberPermission(Manifest.permission.POST_NOTIFICATIONS, page = notificationSettings(context), onYes = look)
+    val tags = rememberPermission(Orbtr.READ_TAGS, hint = "Allow ORBTR tags under Permissions.", onYes = look)
+    val computer = rememberPermission(Orbtr.RUN_ON_DEVICE, hint = "Allow ORBTR under Permissions.", onYes = look)
     return { need, inside ->
         when (val fix = need.fix) {
             Fix.Places -> open("places")
             is Fix.Page -> context.openSettings(fix.intent)
             Fix.Ask.DEVICES -> devices.ask()
             Fix.Ask.NOTIFICATIONS -> notifications.ask()
+            Fix.Ask.ORBTR_TAGS -> tags.ask()
+            Fix.Ask.ORBTR_RUN -> computer.ask()
             is Fix.Condition, is Fix.Step -> inside(fix)
         }
     }

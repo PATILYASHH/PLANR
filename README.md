@@ -83,6 +83,7 @@ PLANR is made by **[ExoSynk Labs](https://exosynk.com/exosynk-labs)**, together 
 | **[XPENC](https://github.com/PATILYASHH/XPENC)** | Your money: accounts, budgets, dues | Bills and card dues show up as reminders |
 | **[FITNS](https://github.com/PATILYASHH/FITNS)** | Your fitness: workouts, food, water, steps | Workouts in your day are [planned](docs/exosynk-link.md) |
 | **[CONECTR](https://github.com/PATILYASHH/CONECTR)** | Goes online so that the others don't have to | Backs PLANR up, brings XPENC's dues, and lets the AI app you use suggest reminders and notes |
+| **[ORBTR](https://github.com/PATILYASHH/ORBTR)** | NFC tags, and your phone connected to your computers | A tag tap starts a routine, and a routine can run a step on your computer |
 
 Nothing is shared unless you turn it on, and an AI app's suggestion goes in only when you accept it.
 
