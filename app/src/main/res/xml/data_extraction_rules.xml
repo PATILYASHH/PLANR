@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Setting up a new phone from this one copies the files of every app, also of those that are left out
+  of backups. These stay: the Wi-Fi passwords, and what is only true for this phone.
+-->
+<data-extraction-rules>
+    <device-transfer>
+        <exclude domain="sharedpref" path="wifi_passwords.xml" />
+        <exclude domain="sharedpref" path="wifi_question.xml" />
+        <exclude domain="sharedpref" path="devices_heard.xml" />
+        <exclude domain="sharedpref" path="place_news.xml" />
+        <exclude domain="sharedpref" path="routine_state.xml" />
+    </device-transfer>
+</data-extraction-rules>

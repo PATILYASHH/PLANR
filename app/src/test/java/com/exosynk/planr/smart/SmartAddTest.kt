@@ -1,6 +1,7 @@
 package com.exosynk.planr.smart
 
 import com.exosynk.planr.reminder.Repeat
+import com.exosynk.planr.routine.Trigger
 import com.exosynk.planr.time.EVERY_DAY
 import com.exosynk.planr.time.TimeText
 import org.junit.Assert.assertEquals
@@ -115,6 +116,16 @@ class SmartAddTest {
         assertEquals("Things to ask.", SmartAdd.note(read(long)).title)
         assertEquals(long, SmartAdd.note(read(long)).body)
         assertEquals("Bedtime", SmartAdd.routine(read("bedtime")).name)
+    }
+
+    /** When it runs could be anything, so nothing is made up. */
+    @Test fun aRoutineHasTheTimeThatWasTypedOrNone() {
+        fun starts(text: String) = SmartAdd.routine(read(text)).parsedTrigger
+        assertEquals(Trigger.Several(true, emptyList()), starts(""))
+        assertEquals(Trigger.Several(true, emptyList()), starts("bedtime"))
+        assertEquals(Trigger.Several(true, emptyList()), starts("rent on monday"))
+        assertEquals(Trigger.Time(22 * 60), starts("bedtime at 10pm"))
+        assertEquals(Trigger.Time(7 * 60, days = 0b0000001), starts("gym every monday at 7am"))
     }
 
     private fun due(at: Long?): LocalDateTime = com.exosynk.planr.reminder.ReminderTime.toLocal(at!!)

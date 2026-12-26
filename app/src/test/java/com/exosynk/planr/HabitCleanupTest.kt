@@ -138,7 +138,7 @@ class HabitCleanupTest {
         update()
         assertNull(notifications.getNotificationChannel("reminders"))
         assertNull(notifications.getNotificationChannel("progress"))
-        assertEquals(setOf("alarms", "tasks", "routines"), notifications.notificationChannels.map { it.id }.toSet())
+        assertEquals(setOf("alarms", "tasks", "routines", "taps"), notifications.notificationChannels.map { it.id }.toSet())
     }
 
     // ── Once ────────────────────────────────────────────────────────────────
@@ -159,6 +159,6 @@ class HabitCleanupTest {
         PlanrApp.startUp(app)
         assertEquals(Trigger.Manual, app.db.routineDao().get(8)!!.parsedTrigger)
         assertFalse(app.db.routineDao().get(8)!!.trigger.contains("charging"))
-        RoutineEngine.post(RoutineEvent.Evaluate)
+        RoutineEngine.handleNow(RoutineEvent.Evaluate)
     }
 }

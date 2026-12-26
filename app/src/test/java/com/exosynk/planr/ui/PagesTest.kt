@@ -91,7 +91,7 @@ class PagesTest {
     }
 
     @Test fun theOtherPagesSurviveItToo() {
-        val names = listOf("settings", "notifications", "backup", "connected", "about", "search")
+        val names = listOf("settings", "notifications", "backup", "connected", "about", "search", "places")
         names.forEach { pages.open(it) }
         assertEquals(names, Pages.restore(pages.save()).all.map { it.name })
     }

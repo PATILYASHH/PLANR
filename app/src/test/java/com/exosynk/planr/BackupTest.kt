@@ -118,8 +118,20 @@ class BackupTest {
         assertThrows(BackupFormatException::class.java) { Backup.decode("{\"format\":\"other\"}") }
     }
 
+    /** An older PLANR would leave out what it doesn't know, and lose it. It is told that the file is newer, but only then. */
+    @Test fun aFileIsNewerOnlyWhenSomethingInItIs() {
+        fun version(vararg routines: Routine) =
+            JSONObject(Backup.encode(BackupData(look, planner.copy(routines = routines.toList())), 1L, "0.9.0")).getInt("version")
+        val old = planner.routines[0]
+        val starts = Routine.of("Car", Trigger.Bluetooth("00:11:22:33:44:55", "Car Audio"), listOf(Action.Dnd(true)), id = 10)
+        val does = Routine.of("Dim", Trigger.Manual, listOf(Action.Brightness(30)), id = 11)
+        assertEquals(listOf(3, 4, 4), listOf(version(old), version(old, starts), version(does, old)))
+        val written = Backup.encode(BackupData(look, planner.copy(routines = listOf(old, starts, does))), 1L, "0.9.0")
+        assertEquals(listOf(old, starts, does), Backup.decode(written).planner!!.routines)
+    }
+
     @Test fun aNewerFileAsksForAnUpdate() {
-        val e = assertThrows(BackupFormatException::class.java) { Backup.decode("{\"format\":\"planr-backup\",\"version\":4}") }
+        val e = assertThrows(BackupFormatException::class.java) { Backup.decode("{\"format\":\"planr-backup\",\"version\":5}") }
         assertEquals("This backup is from a newer PLANR. Update the app first.", e.message)
     }
 

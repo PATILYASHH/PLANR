@@ -91,11 +91,13 @@ internal fun Context.openSettings(page: Intent? = null) {
  * @param why what it is for, or what happens without it.
  * @param needed something doesn't work without it.
  * @param mark shows by a picture too how it is.
+ * @param verb what its button says.
  */
 @Composable
-internal fun AllowRow(title: String, why: String, allowed: Boolean, needed: Boolean, onAllow: () -> Unit, mark: Boolean = true) {
+internal fun AllowRow(
+    title: String, why: String, allowed: Boolean, needed: Boolean, onAllow: () -> Unit, mark: Boolean = true, verb: String = if (needed) "Fix" else "Allow",
+) {
     val look = PlanrTheme.look
-    val verb = if (needed) "Fix" else "Allow"
     GivingRow(
         Modifier.fillMaxWidth().heightIn(min = 64.dp).padding(horizontal = 16.dp, vertical = 10.dp),
         lead = if (!mark) null else ({

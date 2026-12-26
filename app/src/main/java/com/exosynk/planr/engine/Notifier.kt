@@ -9,17 +9,23 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.exosynk.planr.R
 import com.exosynk.planr.alarm.AlarmReceiver
+import com.exosynk.planr.phone.PairedDevices
+import com.exosynk.planr.phone.Radio
 import com.exosynk.planr.reminder.ContactActions
 import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.reminder.ReminderReceiver
 import com.exosynk.planr.reminder.ReminderTime
 import com.exosynk.planr.reminder.Reminders
 import com.exosynk.planr.reminder.said
+import com.exosynk.planr.routine.OneTapActivity
+import com.exosynk.planr.routine.Routine
+import com.exosynk.planr.routine.RoutineText
 import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.ui.MainActivity
 import java.time.LocalDateTime
@@ -30,12 +36,14 @@ object Notifier {
     const val CH_ALARMS = "alarms"
     private const val CH_TASKS = "tasks"
     private const val CH_ROUTINES = "routines"
+    private const val CH_TAPS = "taps"
 
     const val RINGING_ID = 900
     private const val ID_MISSED = 901
     private const val ID_TODAY = 902
     fun snoozedId(alarmId: Long) = 10_000 + (alarmId % 100_000).toInt()
     fun reminderId(id: Long) = 200_000 + (id % 100_000).toInt()
+    private fun tapId(routineId: Long, radio: Radio) = 400_000 + (routineId % 10_000).toInt() * 10 + radio.ordinal
     private fun routineMsgId() = 300_000 + (System.currentTimeMillis() % 10_000).toInt()
 
     fun createChannels(context: Context) {
@@ -53,17 +61,21 @@ object Notifier {
                     .apply { description = "Reminders you set in PLANR" },
                 NotificationChannel(CH_ROUTINES, "Routines", NotificationManager.IMPORTANCE_DEFAULT)
                     .apply { description = "Messages and summaries from your routines" },
+                // Someone waits for this one, and it is of no use later.
+                NotificationChannel(CH_TAPS, "One tap from you", NotificationManager.IMPORTANCE_HIGH)
+                    .apply { description = "When a routine needs you to turn Wi-Fi or Bluetooth on or off" },
             )
         )
     }
 
     /** True if PLANR may post notifications (runtime permission on Android 13+, app setting below). */
     fun canPost(context: Context): Boolean {
-        if (!NotificationManagerCompat.from(context).areNotificationsEnabled()) return false
-        return Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) ==
-            PackageManager.PERMISSION_GRANTED
+        return isAllowed(context) && NotificationManagerCompat.from(context).areNotificationsEnabled()
     }
+
+    /** Android's question about notifications was answered with yes, or this Android has none. */
+    fun isAllowed(context: Context): Boolean = Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
+        ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
     fun alarmSnoozed(context: Context, alarmId: Long, label: String, untilMs: Long) {
         val time = TimeText.of(context).time(ReminderTime.toLocal(untilMs).toLocalTime())
@@ -121,6 +133,28 @@ object Notifier {
     fun today(context: Context, text: String) =
         post(context, ID_TODAY, CH_ROUTINES, "Your day", text, open = MainActivity.OPEN_TODAY)
 
+    /** Android doesn't let PLANR switch [radio], so [r] asks for a tap that opens Android's own switch. */
+    fun tapTo(context: Context, r: Routine, radio: Radio, on: Boolean) = post(
+        context, tapId(r.id, radio), CH_TAPS, r.name, RoutineText.tapTo(radio, on, r.parsedActions),
+        tap = OneTapActivity.intent(context, r.id, radio, on),
+    )
+
+    fun noTap(context: Context, routineId: Long, radio: Radio) {
+        context.getSystemService(NotificationManager::class.java)?.cancel(tapId(routineId, radio))
+    }
+
+    fun didNotConnect(context: Context, r: Routine, device: String) = if (PairedDevices.allowed(context)) {
+        post(
+            context, routineMsgId(), CH_ROUTINES, "$device didn't connect", "${r.name}: check that it is switched on and near your phone.",
+            tap = Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+        )
+    } else {
+        post(
+            context, routineMsgId(), CH_ROUTINES, "$device didn't connect", "${r.name}: PLANR needs to be allowed to see nearby devices.",
+            open = MainActivity.OPEN_ROUTINES,
+        )
+    }
+
     /** Background apps can't open other apps, so a routine posts a tap-to-open notification instead. */
     fun openApp(context: Context, packageName: String, launch: Intent) {
         if (!canPost(context)) return
@@ -150,13 +184,13 @@ object Notifier {
         open: String? = null,
         ongoing: Boolean = false,
         actions: List<Pair<String, PendingIntent>> = emptyList(),
+        tap: Intent = Intent(context, MainActivity::class.java)
+            .apply { if (open != null) putExtra(MainActivity.EXTRA_OPEN, open) }
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
     ) {
         if (!canPost(context)) return
         val openPi = PendingIntent.getActivity(
-            context, id,
-            Intent(context, MainActivity::class.java)
-                .apply { if (open != null) putExtra(MainActivity.EXTRA_OPEN, open) }
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+            context, id, tap,
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
         val n = NotificationCompat.Builder(context, channel)

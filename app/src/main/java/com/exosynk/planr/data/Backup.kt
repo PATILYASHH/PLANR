@@ -38,11 +38,14 @@ class BackupFormatException(message: String) : Exception(message)
  *
  * Version 3 is version 2 without what Habit (removed in this version) kept: `shields`, `schedules`,
  * `progress` and `offGridSessions`. Older files still restore; those parts are left out.
+ *
+ * Version 4 has a routine that PLANR 0.9 doesn't know all of. It would leave that out and so lose it,
+ * and says instead that the file is newer. Every other file still says 3, for phones that have 0.9.
  */
 object Backup {
 
     const val FORMAT = "planr-backup"
-    const val VERSION = 3
+    const val VERSION = 4
 
     /** No backup is this large. A file that is isn't read into memory. */
     const val MAX_BYTES = 4 * 1024 * 1024
@@ -65,7 +68,7 @@ object Backup {
     ): String {
         val root = JSONObject()
         root.put("format", FORMAT)
-        root.put("version", VERSION)
+        root.put("version", if (data.planner?.routines.orEmpty().all { it.isKnownTo09 }) 3 else VERSION)
         root.put("appVersion", appVersion)
         root.put("exportedAt", exportedAt)
         if (device.isNotEmpty()) root.put("device", device)
@@ -287,16 +290,16 @@ object BackupManager {
             // Cancel what's registered for the alarms/reminders being replaced, then register the new set.
             app.db.alarmDao().getAll().forEach { com.exosynk.planr.alarm.AlarmScheduler.cancelAll(app, it.id) }
             app.db.reminderDao().getAll().forEach { com.exosynk.planr.reminder.Reminders.cancel(app, it.id) }
-            app.db.routineDao().getAll().forEach {
-                com.exosynk.planr.routine.RoutineScheduler.cancel(app, it.id)
-                com.exosynk.planr.routine.RoutineEngine.putBack(app, it)
+            val routines = app.db.routineDao().getAll()
+            routines.forEach { com.exosynk.planr.routine.RoutineScheduler.cancel(app, it.id) }
+            com.exosynk.planr.routine.RoutineEngine.exchange(app, routines, p.routines) {
+                app.db.alarmGroupDao().replaceAll(p.alarmGroups)
+                app.db.alarmDao().replaceAll(p.alarms)
+                app.db.reminderCategoryDao().replaceAll(p.categories)
+                app.db.noteDao().replaceAll(p.notes)
+                app.db.reminderDao().replaceAll(p.reminders)
+                app.db.routineDao().replaceAll(p.routines)
             }
-            app.db.alarmGroupDao().replaceAll(p.alarmGroups)
-            app.db.alarmDao().replaceAll(p.alarms)
-            app.db.reminderCategoryDao().replaceAll(p.categories)
-            app.db.noteDao().replaceAll(p.notes)
-            app.db.reminderDao().replaceAll(p.reminders)
-            app.db.routineDao().replaceAll(p.routines)
             com.exosynk.planr.PlanrApp.rescheduleEverything(app)
         }
         return data

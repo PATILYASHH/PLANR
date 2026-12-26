@@ -126,7 +126,7 @@ fun AddForm(day: LocalDate?, initialText: String, onAdd: (SmartResult, ReminderC
                     onOpen("note:0")
                 })
                 RowLine()
-                NavRow(Glyph.ROUTINE, Hue.GREEN, "Routine", "Runs by itself at a set time", {
+                NavRow(Glyph.ROUTINE, Hue.GREEN, "Routine", "Runs by itself, at a time or a place", {
                     Drafts.routine = SmartAdd.routine(read)
                     onOpen("routine:0")
                 })

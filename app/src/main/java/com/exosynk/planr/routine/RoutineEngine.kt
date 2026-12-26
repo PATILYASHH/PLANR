@@ -1,116 +1,193 @@
 package com.exosynk.planr.routine
 
-import android.app.ActivityManager
 import android.app.AlarmManager
 import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.content.SharedPreferences
-import android.media.AudioManager
 import android.net.Uri
-import android.provider.Settings
-import androidx.core.content.edit
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.AlarmScheduler
-import com.exosynk.planr.alarm.Alarms
+import com.exosynk.planr.alarm.AlarmTime
+import com.exosynk.planr.connect.PlaceNews
 import com.exosynk.planr.engine.Notifier
-import com.exosynk.planr.time.TimeText
-import com.exosynk.planr.today.TodaySummary
+import com.exosynk.planr.phone.Radio
+import com.exosynk.planr.phone.Radios
+import com.exosynk.planr.phone.WifiJoin
 import com.exosynk.planr.ui.components.Snack
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import org.json.JSONObject
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.LocalDateTime
 
-/** Things that can start (or end) a routine. */
+/** Something for the engine to do. */
 sealed interface RoutineEvent {
+    /** The "Run now" button: the steps once, whatever the conditions say. */
     data class Manual(val routineId: Long) : RoutineEvent
-    data class AlarmDismissed(val alarmId: Long) : RoutineEvent
-    /** Time boundary or periodic check: start and end time windows. */
+    /** The "Stop" button. */
+    data class Stop(val routineId: Long) : RoutineEvent
+    /** The person answered the question to turn Bluetooth on: what waited for it goes on. */
+    data class Tapped(val routineId: Long) : RoutineEvent
+    /** [moment] happened, for every routine or only for [routineId]. */
+    data class Happened(val moment: Moment, val routineId: Long? = null) : RoutineEvent
+    /** Something may have changed: look at the phone, and start and end what should. */
     data object Evaluate : RoutineEvent
-    data class TimeStart(val routineId: Long) : RoutineEvent
 }
 
 /**
- * Samsung-style "Modes & Routines": when a trigger happens, run the actions. Time windows
- * remember what they changed and put it back when they end, if "undo" is on.
+ * Looks at the phone whenever something may have changed, and starts and ends routines. A running
+ * one remembers what it changed and puts it back when it ends, unless the person doesn't want that.
  */
 object RoutineEngine {
 
-    private const val PREFS = "routine_state"
+    /** The phone as it is now. */
+    internal var look: (PlanrApp) -> PhoneNow = PhoneNow::read
+
     private val mutex = Mutex()
 
-    fun post(event: RoutineEvent) {
-        val app = PlanrApp.instance
-        app.appScope.launch { runCatching { mutex.withLock { handle(app, event) } } }
+    fun post(event: RoutineEvent): Job = PlanrApp.instance.appScope.launch { handleNow(event) }
+
+    suspend fun handleNow(event: RoutineEvent) {
+        runCatching { mutex.withLock { handle(PlanrApp.instance, event) } }
     }
 
     /** Runs a routine now, regardless of its trigger (the "Run" button). */
     fun runNow(routineId: Long) = post(RoutineEvent.Manual(routineId))
 
-    fun activeIds(app: PlanrApp): Set<Long> =
-        app.getSharedPreferences(PREFS, Context.MODE_PRIVATE).all.keys
-            .filter { it.startsWith("active:") }
-            .mapNotNull { it.removePrefix("active:").toLongOrNull() }
-            .toSet()
+    /** Ends it now. It stays off until its conditions have been false once. */
+    fun stop(routineId: Long) = post(RoutineEvent.Stop(routineId))
 
-    /** The routines that are running now, and again each time that changes. */
-    fun active(app: PlanrApp): Flow<Set<Long>> = callbackFlow {
-        val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, _ -> trySend(activeIds(app)) }
-        prefs(app).registerOnSharedPreferenceChangeListener(listener)
-        send(activeIds(app))
-        awaitClose { prefs(app).unregisterOnSharedPreferenceChangeListener(listener) }
-    }
+    fun activeIds(app: PlanrApp): Set<Long> = Running(app).since().keys
+
+    /** The routines that are running with when they started, and again each time that changes. */
+    fun running(app: PlanrApp): Flow<Map<Long, Long>> = callbackFlow {
+        val running = Running(app)
+        val stop = running.onChange { trySend(running.since()) }
+        send(running.since())
+        awaitClose(stop)
+    }.distinctUntilChanged()
 
     private suspend fun handle(app: PlanrApp, event: RoutineEvent) {
+        val running = Running(app)
         val routines = app.db.routineDao().getAll()
-        val enabled = routines.filter { it.enabled }
+        val now = look(app)
+        if (event is RoutineEvent.Stop) routines.firstOrNull { it.id == event.routineId }?.let { r ->
+            running.setStopped(r.id, true)
+            end(app, r, byHand = true)
+        }
+        val started = evaluate(app, routines, now)
         when (event) {
-            is RoutineEvent.Manual -> routines.firstOrNull { it.id == event.routineId }?.let { run(app, it) }
-            is RoutineEvent.TimeStart -> enabled.firstOrNull { it.id == event.routineId }?.let { r ->
-                val t = r.parsedTrigger
-                if (t is Trigger.Time && !t.isWindow) run(app, r)
+            is RoutineEvent.Manual -> routines.firstOrNull { it.id == event.routineId }?.let { doSteps(app, it, byHand = true) }
+            is RoutineEvent.Tapped -> if (Radios.becomes(app, Radio.BLUETOOTH, true)) {
+                routines.firstOrNull { it.id == event.routineId }?.let { doSteps(app, it, Steps.waitForBluetooth(it.parsedActions)) }
             }
-            is RoutineEvent.AlarmDismissed -> enabled.filter {
-                val t = it.parsedTrigger
-                t is Trigger.AlarmDismissed && (t.alarmId == null || t.alarmId == event.alarmId)
-            }.forEach { run(app, it) }
-            RoutineEvent.Evaluate -> Unit
+            is RoutineEvent.Happened -> routines
+                .filter { it.enabled && it.id !in started && !running.isStopped(it.id) && (event.routineId == null || event.routineId == it.id) }
+                .filter { RoutineLogic.startsAt(it.parsedTrigger, event.moment, now, running.waiting(it.id)) }
+                .forEach { doSteps(app, it) }
+            is RoutineEvent.Stop, RoutineEvent.Evaluate -> Unit
         }
-        evaluateWindows(app, routines)
+        Waking.sync(app, routines, now)
+        PlaceNews.watch(app, routines)
     }
 
-    /** Starts windows that are open now, and ends running ones that closed, were switched off or are no longer windows. */
-    private suspend fun evaluateWindows(app: PlanrApp, routines: List<Routine>) {
-        val prefs = prefs(app)
-        val now = LocalDateTime.now()
-        routines.forEach { r ->
+    /** Ends what shouldn't run any more, then starts what should. Returns the ones that just started. */
+    private suspend fun evaluate(app: PlanrApp, routines: List<Routine>, now: PhoneNow): Set<Long> {
+        val running = Running(app)
+        val (run, rest) = routines.partition { r ->
             val t = r.parsedTrigger
-            val want = r.enabled && t is Trigger.Time && RoutineTime.isInWindow(t, now)
-            val active = prefs.contains(key(r.id))
-            if (want && !active) {
-                val snapshot = run(app, r)
-                prefs.edit(commit = true) { putString(key(r.id), snapshot.toString()) }
-            } else if (!want && active) {
-                end(app, r)
-            }
+            running.setWaiting(r.id, RoutineLogic.stillWaits(t, now, running.waiting(r.id)))
+            r.enabled && RoutineLogic.shouldRun(t, now, running.waiting(r.id))
         }
+        rest.forEach { running.setStopped(it.id, false); end(app, it) }
+        val new = run.filter { !running.isStopped(it.id) && !running.isRunning(it.id) }
+        new.forEach { running.start(it.id) }
+        run.filter { running.isHalf(it.id) }.forEach {
+            doSteps(app, it)
+            running.started(it.id)
+        }
+        return new.map { it.id }.toSet()
     }
 
-    /** Ends [r] if it is running, whatever its trigger says now: puts back what it changed and forgets it. */
+    /** Does the steps. What a running routine changes is written down first, so that it can go back. */
+    private suspend fun doSteps(app: PlanrApp, r: Routine, which: List<Action> = r.parsedActions, byHand: Boolean = false) {
+        val running = Running(app)
+        val steps = Steps(app, r, byHand)
+        which.forEach { step ->
+            runCatching {
+                if (!steps.canDo(step)) return@forEach
+                running.before(r.id)?.let { before ->
+                    steps.remember(step, before)
+                    running.put(r.id, before)
+                }
+                steps.perform(step)
+            }
+        }
+        app.db.routineDao().markRun(r.id, System.currentTimeMillis())
+    }
+
+    /** Ends [r] if it is running, whatever its conditions say now: puts back what it changed and forgets it. */
     suspend fun putBack(app: PlanrApp, r: Routine) = mutex.withLock { end(app, r) }
 
-    private suspend fun end(app: PlanrApp, r: Routine) {
-        val saved = prefs(app).getString(key(r.id), null) ?: return
-        // Forgotten only once it's undone: if PLANR is stopped in between, the next check tries again.
-        if (r.undoOnEnd) runCatching { JSONObject(saved) }.getOrNull()?.let { undo(app, it) }
-        prefs(app).edit(commit = true) { remove(key(r.id)) }
+    private suspend fun end(app: PlanrApp, r: Routine, byHand: Boolean = false) {
+        val running = Running(app)
+        var before = running.before(r.id) ?: return
+        Radio.entries.forEach { Notifier.noTap(app, r.id, it) }
+        // Whether it leaves a network is a choice of its own, in the step that joins it.
+        if (!r.undoOnEnd) before = Steps.onlyNetworks(before)
+        running.laterThan(r.id).forEach { later ->
+            val theirs = running.before(later) ?: return@forEach
+            before = Steps.handOver(before, theirs)
+            running.put(later, theirs)
+            running.put(r.id, before)
+        }
+        Steps(app, r, byHand).putBack(before)
+        // Forgotten only once it's undone: if PLANR is stopped in between, the next look tries again.
+        running.forget(r.id)
+    }
+
+    /**
+     * Saves [r]. "You leave" and its like start to wait before anything can look at it, unless that
+     * condition was there before and has nothing left to wait for.
+     */
+    suspend fun save(app: PlanrApp, r: Routine): Long = mutex.withLock {
+        val old = app.db.routineDao().get(r.id)
+        val id = app.db.routineDao().upsert(r).let { new -> if (r.id != 0L) r.id else new }
+        begin(app, r.copy(id = id), old)
+        forgetNetworks(app)
+        id
+    }
+
+    /** Lets go of the phone for [old] and forgets them, before [change] puts [new] in their place. */
+    suspend fun exchange(app: PlanrApp, old: List<Routine>, new: List<Routine> = emptyList(), change: suspend () -> Unit) = mutex.withLock {
+        old.forEach { r ->
+            end(app, r)
+            Running(app).forgetAllOf(r.id)
+            Radio.entries.forEach { Notifier.noTap(app, r.id, it) }
+        }
+        change()
+        new.forEach { begin(app, it, old = null) }
+        forgetNetworks(app)
+    }
+
+    /** Networks that no routine joins any more. */
+    private suspend fun forgetNetworks(app: PlanrApp) =
+        WifiJoin.tidy(app, app.db.routineDao().getAll().flatMap { it.parsedActions }.filterIsInstance<Action.JoinWifi>().map { it.name }.toSet())
+
+    private fun begin(app: PlanrApp, r: Routine, old: Routine?) {
+        val running = Running(app)
+        val t = r.parsedTrigger
+        val known = old?.takeIf { it.enabled }?.parsedTrigger?.conditions.orEmpty()
+        val waited = running.waiting(r.id)
+        running.setWaiting(r.id, RoutineLogic.waitsAtFirst(t, look(app)).filter { i -> known.indexOf(t.conditions[i]).let { it < 0 || it in waited } }.toSet())
+        if (old?.enabled != r.enabled || old.trigger != r.trigger) running.setStopped(r.id, false)
     }
 
     /**
@@ -118,15 +195,13 @@ object RoutineEngine {
      * "it was already on". They now turn it off when they end. True if one of them will.
      */
     suspend fun takeOverSilence(app: PlanrApp): Boolean = mutex.withLock {
-        var willEnd = false
-        app.db.routineDao().getAll().filter { it.undoOnEnd }.forEach { r ->
-            val saved = prefs(app).getString(key(r.id), null)?.let { runCatching { JSONObject(it) }.getOrNull() }
-            if (saved?.optInt("dnd") != NotificationManager.INTERRUPTION_FILTER_PRIORITY) return@forEach
-            saved.put("dnd", NotificationManager.INTERRUPTION_FILTER_ALL)
-            prefs(app).edit(commit = true) { putString(key(r.id), saved.toString()) }
-            willEnd = true
-        }
-        willEnd
+        val running = Running(app)
+        app.db.routineDao().getAll().filter { r ->
+            val before = running.before(r.id)
+            if (!r.undoOnEnd || before?.optInt("dnd") != NotificationManager.INTERRUPTION_FILTER_PRIORITY) return@filter false
+            running.put(r.id, before.put("dnd", NotificationManager.INTERRUPTION_FILTER_ALL))
+            true
+        }.isNotEmpty()
     }
 
     /** Turns Do Not Disturb off, unless the person has chosen another mode since. */
@@ -134,82 +209,6 @@ object RoutineEngine {
         val nm = app.getSystemService(NotificationManager::class.java) ?: return
         if (nm.isNotificationPolicyAccessGranted && nm.currentInterruptionFilter == NotificationManager.INTERRUPTION_FILTER_PRIORITY) {
             nm.setInterruptionFilter(NotificationManager.INTERRUPTION_FILTER_ALL)
-        }
-    }
-
-    private fun prefs(app: PlanrApp) = app.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-
-    private fun key(id: Long) = "active:$id"
-
-    /** Runs every action; returns what they replaced, for undo. */
-    private suspend fun run(app: PlanrApp, r: Routine): JSONObject {
-        val snapshot = JSONObject()
-        r.parsedActions.forEach { a -> runCatching { perform(app, a, snapshot) } }
-        app.db.routineDao().markRun(r.id, System.currentTimeMillis())
-        return snapshot
-    }
-
-    private suspend fun perform(app: PlanrApp, a: Action, snap: JSONObject) {
-        val nm = app.getSystemService(NotificationManager::class.java)
-        val am = app.getSystemService(AudioManager::class.java)
-        when (a) {
-            is Action.Dnd -> if (nm?.isNotificationPolicyAccessGranted == true) {
-                if (!snap.has("dnd")) snap.put("dnd", nm.currentInterruptionFilter)
-                nm.setInterruptionFilter(
-                    if (a.on) NotificationManager.INTERRUPTION_FILTER_PRIORITY else NotificationManager.INTERRUPTION_FILTER_ALL
-                )
-            }
-            is Action.Ringer -> if (am != null) {
-                if (!snap.has("ringer")) snap.put("ringer", am.ringerMode)
-                am.ringerMode = when (a.mode) {
-                    RingerMode.SOUND -> AudioManager.RINGER_MODE_NORMAL
-                    RingerMode.VIBRATE -> AudioManager.RINGER_MODE_VIBRATE
-                    RingerMode.SILENT -> AudioManager.RINGER_MODE_SILENT
-                }
-            }
-            is Action.MediaVolume -> if (am != null) {
-                if (!snap.has("media")) snap.put("media", am.getStreamVolume(AudioManager.STREAM_MUSIC))
-                val max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, max * a.percent / 100, 0)
-            }
-            is Action.AlarmGroupSwitch -> {
-                val group = app.db.alarmGroupDao().getAll().firstOrNull { it.id == a.groupId } ?: return
-                val groups = snap.optJSONObject("groups") ?: JSONObject().also { snap.put("groups", it) }
-                if (!groups.has(a.groupId.toString())) groups.put(a.groupId.toString(), group.enabled)
-                Alarms.setGroupEnabled(app, a.groupId, a.on)
-            }
-            is Action.Notify -> Notifier.routine(app, a.text)
-            Action.TodayBrief -> LocalDateTime.now().let { Notifier.today(app, TodaySummary.text(TodaySummary.load(it), it, TimeText.of(app))) }
-            is Action.OpenApp -> {
-                val launch = app.apps.launchIntent(a.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
-                if (mayOpenApps(app)) app.startActivity(launch) else Notifier.openApp(app, a.packageName, launch)
-            }
-        }
-    }
-
-    /**
-     * Android lets an app open another one only while it is on screen itself, or with the
-     * "display over other apps" permission PLANR's alarms ask for. Otherwise nothing would
-     * happen, so a notification to tap takes its place.
-     */
-    private fun mayOpenApps(app: PlanrApp): Boolean {
-        if (Settings.canDrawOverlays(app)) return true
-        val me = ActivityManager.RunningAppProcessInfo().also { ActivityManager.getMyMemoryState(it) }
-        return me.importance == ActivityManager.RunningAppProcessInfo.IMPORTANCE_FOREGROUND
-    }
-
-    private suspend fun undo(app: PlanrApp, snap: JSONObject) {
-        val nm = app.getSystemService(NotificationManager::class.java)
-        val am = app.getSystemService(AudioManager::class.java)
-        runCatching {
-            if (snap.has("dnd") && nm?.isNotificationPolicyAccessGranted == true) nm.setInterruptionFilter(snap.getInt("dnd"))
-        }
-        runCatching { if (snap.has("ringer")) am?.ringerMode = snap.getInt("ringer") }
-        runCatching { if (snap.has("media")) am?.setStreamVolume(AudioManager.STREAM_MUSIC, snap.getInt("media"), 0) }
-        snap.optJSONObject("groups")?.let { groups ->
-            groups.keys().forEach { k ->
-                k.toLongOrNull()?.let { id -> runCatching { Alarms.setGroupEnabled(app, id, groups.getBoolean(k)) } }
-            }
         }
     }
 }
@@ -221,67 +220,86 @@ object RoutineScheduler {
         val now = LocalDateTime.now()
         PlanrApp.instance.db.routineDao().getAll().forEach { r ->
             val t = r.parsedTrigger
-            val at = if (r.enabled && t is Trigger.Time) RoutineTime.nextBoundary(t, now) else null
-            val pi = pending(context, r.id)
+            val at = if (r.enabled) RoutineTime.nextBoundary(t, now) else null
+            val pi = pending(context, r.id, at)
             if (at == null) {
                 context.getSystemService(AlarmManager::class.java)?.cancel(pi)
             } else {
-                AlarmScheduler.setExact(context, com.exosynk.planr.alarm.AlarmTime.toMillis(at), pi)
+                AlarmScheduler.setExact(context, AlarmTime.toMillis(at), pi)
             }
         }
         RoutineEngine.post(RoutineEvent.Evaluate)
     }
 
     fun cancel(context: Context, id: Long) {
-        context.getSystemService(AlarmManager::class.java)?.cancel(pending(context, id))
+        context.getSystemService(AlarmManager::class.java)?.cancel(pending(context, id, null))
     }
 
-    private fun pending(context: Context, id: Long): PendingIntent =
+    private fun pending(context: Context, id: Long, at: LocalDateTime?): PendingIntent =
         PendingIntent.getBroadcast(
             context, 0,
             Intent(context, RoutineReceiver::class.java)
                 .setAction(RoutineReceiver.ACTION_TIME)
                 .setData(Uri.parse("planr://routine/$id"))
-                .putExtra(RoutineReceiver.EXTRA_ID, id),
+                .putExtra(RoutineReceiver.EXTRA_ID, id)
+                .putExtra(RoutineReceiver.EXTRA_AT, at?.let(AlarmTime::toMillis) ?: 0L),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
 }
 
 class RoutineReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action == ACTION_LOOK) return stayAwake { RoutineEngine.handleNow(RoutineEvent.Evaluate) }
+        if (intent.action == ACTION_NEWS) return stayAwake { PlaceNews.refresh(context); RoutineEngine.handleNow(RoutineEvent.Evaluate) }
         val id = intent.getLongExtra(EXTRA_ID, -1)
         if (id < 0) return
         when (intent.action) {
             ACTION_TIME -> {
-                RoutineEngine.post(RoutineEvent.TimeStart(id))
-                val pending = goAsync()
-                PlanrApp.instance.appScope.launch {
-                    try { RoutineScheduler.rescheduleAll(context) } finally { pending.finish() }
+                // The phone may be late. An alarm that PLANR 0.9.0 set doesn't say when it was meant.
+                val at = intent.getLongExtra(EXTRA_AT, 0).takeIf { it > 0 }?.let(AlarmTime::toLocal) ?: LocalDateTime.now()
+                stayAwake {
+                    RoutineEngine.handleNow(RoutineEvent.Happened(Moment.Clock(at), id))
+                    RoutineScheduler.rescheduleAll(context)
                 }
             }
-            ACTION_RUN -> RoutineEngine.runNow(id)
+            ACTION_RUN -> stayAwake { RoutineEngine.handleNow(RoutineEvent.Manual(id)) }
+            ACTION_TAPPED -> stayAwake { RoutineEngine.handleNow(RoutineEvent.Tapped(id)) }
         }
     }
 
     companion object {
         const val ACTION_TIME = "com.exosynk.planr.routine.TIME"
         const val ACTION_RUN = "com.exosynk.planr.routine.RUN"
+        const val ACTION_TAPPED = "com.exosynk.planr.routine.TAPPED"
+        const val ACTION_LOOK = "com.exosynk.planr.routine.LOOK"
+        /** CONECTR has news about places. */
+        const val ACTION_NEWS = "com.exosynk.planr.routine.NEWS"
         const val EXTRA_ID = "id"
+        /** When it was meant to come, in milliseconds. */
+        const val EXTRA_AT = "at"
+    }
+}
+
+/**
+ * Keeps the phone awake until [work] is done, but not longer than Android likes: it gives a receiver in the
+ * background a minute. A speaker may take eight seconds to connect. The work goes on either way.
+ */
+internal fun BroadcastReceiver.stayAwake(work: suspend () -> Unit) {
+    val pending: BroadcastReceiver.PendingResult? = goAsync()
+    val scope = PlanrApp.instance.appScope
+    val job = scope.launch { work() }
+    scope.launch {
+        withTimeoutOrNull(25_000) { job.join() }
+        pending?.finish()
     }
 }
 
 /** Repository for routine writes (keeps time triggers registered). */
 object Routines {
     suspend fun save(context: Context, routine: Routine): Long {
-        val rowId = PlanrApp.instance.db.routineDao().upsert(routine)
+        val id = RoutineEngine.save(PlanrApp.instance, routine)
         RoutineScheduler.rescheduleAll(context)
-        return if (routine.id != 0L) routine.id else rowId
-    }
-
-    suspend fun addWithUndo(context: Context, routine: Routine) {
-        val id = save(context, routine)
-        val app = context.applicationContext
-        Snack.show("Added: ${routine.name}", "Undo") { PlanrApp.instance.appScope.launch { delete(app, id) } }
+        return id
     }
 
     suspend fun deleteWithUndo(context: Context, id: Long) {
@@ -294,29 +312,7 @@ object Routines {
     suspend fun delete(context: Context, id: Long) {
         val app = PlanrApp.instance
         RoutineScheduler.cancel(context, id)
-        app.db.routineDao().get(id)?.let { RoutineEngine.putBack(app, it) }
-        app.db.routineDao().delete(id)
+        RoutineEngine.exchange(app, listOfNotNull(app.db.routineDao().get(id))) { app.db.routineDao().delete(id) }
         RoutineEngine.post(RoutineEvent.Evaluate)
     }
-
-    /** Ready-made routines to start from. */
-    fun templates(): List<Routine> = listOf(
-        Routine.of(
-            "Good morning",
-            Trigger.AlarmDismissed(),
-            listOf(Action.Dnd(false), Action.Ringer(RingerMode.SOUND), Action.TodayBrief),
-            undo = false,
-        ),
-        Routine.of(
-            "Bedtime",
-            Trigger.Time(start = 23 * 60, end = 7 * 60),
-            listOf(Action.Dnd(true), Action.MediaVolume(20)),
-        ),
-        Routine.of(
-            "Pack for tomorrow",
-            Trigger.Time(start = 20 * 60, days = 0b0011111),
-            listOf(Action.Notify("Pack your bag")),
-            undo = false,
-        ),
-    )
 }
