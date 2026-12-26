@@ -138,7 +138,7 @@ class HabitCleanupTest {
         update()
         assertNull(notifications.getNotificationChannel("reminders"))
         assertNull(notifications.getNotificationChannel("progress"))
-        assertEquals(setOf("alarms", "tasks", "routines"), notifications.notificationChannels.map { it.id }.toSet())
+        assertEquals(setOf("alarms", "tasks", "routines", "taps"), notifications.notificationChannels.map { it.id }.toSet())
     }
 
     // ── Once ────────────────────────────────────────────────────────────────

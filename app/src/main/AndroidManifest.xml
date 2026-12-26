@@ -28,6 +28,28 @@
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <!-- Routines: media volume -->
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- Routines: see which paired devices are connected, and connect one (asked as "Nearby devices") -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- The same up to Android 11, where nobody is asked -->
+    <uses-permission
+        android:name="android.permission.BLUETOOTH"
+        android:maxSdkVersion="30" />
+    <uses-permission
+        android:name="android.permission.BLUETOOTH_ADMIN"
+        android:maxSdkVersion="30" />
+    <!-- Routines: whether Wi-Fi is on, and suggesting a network to join. Not which network it is: that needs your location -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <!-- Routines: brightness and auto-rotate, only after the user allows it in Android's settings -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+
+    <!-- A phone or tablet without these can still plan -->
+    <uses-feature
+        android:name="android.hardware.bluetooth"
+        android:required="false" />
+    <uses-feature
+        android:name="android.hardware.wifi"
+        android:required="false" />
 
     <!-- Package visibility without QUERY_ALL_PACKAGES -->
     <queries>
@@ -114,6 +136,14 @@
             android:turnScreenOn="true"
             android:taskAffinity="${applicationId}.alarm"
             android:theme="@style/Theme.Planr.Lock" />
+
+        <!-- Behind "Tap to turn Wi-Fi on": opens Android's own switch, with nothing of its own to see -->
+        <activity
+            android:name=".routine.OneTapActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="${applicationId}.tap"
+            android:theme="@style/Theme.Planr.Tap" />
 
         <!-- Plays the alarm. systemExempted: allowed for apps with USE_EXACT_ALARM that ring alarms. -->
         <service

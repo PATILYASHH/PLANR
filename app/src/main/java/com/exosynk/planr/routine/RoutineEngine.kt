@@ -10,6 +10,10 @@ import android.net.Uri
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.alarm.AlarmTime
+import com.exosynk.planr.engine.Notifier
+import com.exosynk.planr.phone.Radio
+import com.exosynk.planr.phone.Radios
+import com.exosynk.planr.phone.WifiJoin
 import com.exosynk.planr.ui.components.Snack
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.awaitClose
@@ -28,6 +32,8 @@ sealed interface RoutineEvent {
     data class Manual(val routineId: Long) : RoutineEvent
     /** The "Stop" button. */
     data class Stop(val routineId: Long) : RoutineEvent
+    /** The person answered the question to turn Bluetooth on: what waited for it goes on. */
+    data class Tapped(val routineId: Long) : RoutineEvent
     /** [moment] happened, for every routine or only for [routineId]. */
     data class Happened(val moment: Moment, val routineId: Long? = null) : RoutineEvent
     /** Something may have changed: look at the phone, and start and end what should. */
@@ -73,11 +79,14 @@ object RoutineEngine {
         val now = look(app)
         if (event is RoutineEvent.Stop) routines.firstOrNull { it.id == event.routineId }?.let { r ->
             running.setStopped(r.id, true)
-            end(app, r)
+            end(app, r, byHand = true)
         }
         val started = evaluate(app, routines, now)
         when (event) {
-            is RoutineEvent.Manual -> routines.firstOrNull { it.id == event.routineId }?.let { doSteps(app, it) }
+            is RoutineEvent.Manual -> routines.firstOrNull { it.id == event.routineId }?.let { doSteps(app, it, byHand = true) }
+            is RoutineEvent.Tapped -> if (Radios.becomes(app, Radio.BLUETOOTH, true)) {
+                routines.firstOrNull { it.id == event.routineId }?.let { doSteps(app, it, Steps.waitForBluetooth(it.parsedActions)) }
+            }
             is RoutineEvent.Happened -> routines
                 .filter { it.enabled && it.id !in started && !running.isStopped(it.id) && (event.routineId == null || event.routineId == it.id) }
                 .filter { RoutineLogic.startsAt(it.parsedTrigger, event.moment, now, running.waiting(it.id)) }
@@ -104,16 +113,18 @@ object RoutineEngine {
         return new.map { it.id }.toSet()
     }
 
-    /** Does every step. What a running routine changes is written down first, so that it can go back. */
-    private suspend fun doSteps(app: PlanrApp, r: Routine) {
+    /** Does the steps. What a running routine changes is written down first, so that it can go back. */
+    private suspend fun doSteps(app: PlanrApp, r: Routine, which: List<Action> = r.parsedActions, byHand: Boolean = false) {
         val running = Running(app)
-        r.parsedActions.forEach { step ->
+        val steps = Steps(app, r, byHand)
+        which.forEach { step ->
             runCatching {
+                if (!steps.canDo(step)) return@forEach
                 running.before(r.id)?.let { before ->
-                    Steps.remember(app, step, before)
+                    steps.remember(step, before)
                     running.put(r.id, before)
                 }
-                Steps.perform(app, step)
+                steps.perform(step)
             }
         }
         app.db.routineDao().markRun(r.id, System.currentTimeMillis())
@@ -122,9 +133,10 @@ object RoutineEngine {
     /** Ends [r] if it is running, whatever its conditions say now: puts back what it changed and forgets it. */
     suspend fun putBack(app: PlanrApp, r: Routine) = mutex.withLock { end(app, r) }
 
-    private suspend fun end(app: PlanrApp, r: Routine) {
+    private suspend fun end(app: PlanrApp, r: Routine, byHand: Boolean = false) {
         val running = Running(app)
         var before = running.before(r.id) ?: return
+        Radio.entries.forEach { Notifier.noTap(app, r.id, it) }
         if (r.undoOnEnd) {
             running.laterThan(r.id).forEach { later ->
                 val theirs = running.before(later) ?: return@forEach
@@ -132,7 +144,7 @@ object RoutineEngine {
                 running.put(later, theirs)
                 running.put(r.id, before)
             }
-            Steps.putBack(app, before)
+            Steps(app, r, byHand).putBack(before)
         }
         // Forgotten only once it's undone: if PLANR is stopped in between, the next look tries again.
         running.forget(r.id)
@@ -146,15 +158,25 @@ object RoutineEngine {
         val old = app.db.routineDao().get(r.id)
         val id = app.db.routineDao().upsert(r).let { new -> if (r.id != 0L) r.id else new }
         begin(app, r.copy(id = id), old)
+        forgetNetworks(app)
         id
     }
 
     /** Lets go of the phone for [old] and forgets them, before [change] puts [new] in their place. */
     suspend fun exchange(app: PlanrApp, old: List<Routine>, new: List<Routine> = emptyList(), change: suspend () -> Unit) = mutex.withLock {
-        old.forEach { end(app, it); Running(app).forgetAllOf(it.id) }
+        old.forEach { r ->
+            end(app, r)
+            Running(app).forgetAllOf(r.id)
+            Radio.entries.forEach { Notifier.noTap(app, r.id, it) }
+        }
         change()
         new.forEach { begin(app, it, old = null) }
+        forgetNetworks(app)
     }
+
+    /** Networks that no routine joins any more. */
+    private suspend fun forgetNetworks(app: PlanrApp) =
+        WifiJoin.tidy(app, app.db.routineDao().getAll().flatMap { it.parsedActions }.filterIsInstance<Action.JoinWifi>().map { it.name }.toSet())
 
     private fun begin(app: PlanrApp, r: Routine, old: Routine?) {
         val running = Running(app)
@@ -236,25 +258,30 @@ class RoutineReceiver : BroadcastReceiver() {
                 }
             }
             ACTION_RUN -> stayAwake { RoutineEngine.handleNow(RoutineEvent.Manual(id)) }
+            ACTION_TAPPED -> stayAwake { RoutineEngine.handleNow(RoutineEvent.Tapped(id)) }
         }
     }
 
     companion object {
         const val ACTION_TIME = "com.exosynk.planr.routine.TIME"
         const val ACTION_RUN = "com.exosynk.planr.routine.RUN"
+        const val ACTION_TAPPED = "com.exosynk.planr.routine.TAPPED"
         const val EXTRA_ID = "id"
         /** When it was meant to come, in milliseconds. */
         const val EXTRA_AT = "at"
     }
 }
 
-/** Keeps the phone awake until [work] is done, or as long as Android allows a receiver. The work goes on either way. */
+/**
+ * Keeps the phone awake until [work] is done, but not longer than Android likes: it gives a receiver in the
+ * background a minute. A speaker may take eight seconds to connect. The work goes on either way.
+ */
 internal fun BroadcastReceiver.stayAwake(work: suspend () -> Unit) {
     val pending: BroadcastReceiver.PendingResult? = goAsync()
     val scope = PlanrApp.instance.appScope
     val job = scope.launch { work() }
     scope.launch {
-        withTimeoutOrNull(9_000) { job.join() }
+        withTimeoutOrNull(25_000) { job.join() }
         pending?.finish()
     }
 }

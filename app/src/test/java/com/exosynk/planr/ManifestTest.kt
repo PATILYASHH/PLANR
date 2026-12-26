@@ -29,6 +29,12 @@ class ManifestTest {
         assertTrue(permissions.none { it == "android.permission.INTERNET" || it == "android.permission.ACCESS_NETWORK_STATE" })
     }
 
+    /** Places come from ExoMaps, through CONECTR. PLANR itself doesn't know where you are. */
+    @Test
+    fun neverAsksWhereYouAre() {
+        assertEquals(emptyList<String>(), permissions.filter { "LOCATION" in it || "NEARBY_WIFI" in it || "BLUETOOTH_SCAN" in it })
+    }
+
     @Test
     fun doesNotAskToWatchThePhone() {
         val watching = setOf("android.permission.PACKAGE_USAGE_STATS", "android.permission.READ_PHONE_STATE")

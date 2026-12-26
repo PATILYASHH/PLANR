@@ -159,6 +159,7 @@ class RoutineEngineTest {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         phone = PhoneNow(at(12))
         save(several(false, Trigger.AlarmDismissed(), evening), louder(40), Action.Notify("Hello"))
+        app.settle() // Saving also asks for a look of its own, which must not find the evening.
         phone = PhoneNow(at(18))
         happens(Moment.AlarmStopped(1))
         assertTrue(runs())

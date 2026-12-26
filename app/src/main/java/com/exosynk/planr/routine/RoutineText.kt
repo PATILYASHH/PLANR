@@ -1,5 +1,6 @@
 package com.exosynk.planr.routine
 
+import com.exosynk.planr.phone.Radio
 import com.exosynk.planr.time.EVERY_DAY
 import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.ui.theme.Glyph
@@ -178,6 +179,15 @@ object RoutineText {
             else -> RowText(step(a, l).capitalised(), how)
         }
     }
+
+    /** What a notification asks for: "Tap to turn Bluetooth on and connect JBL Flip". */
+    fun tapTo(radio: Radio, on: Boolean, steps: List<Action>): String = "Tap to turn ${radio.title} ${onOff(on)}" + steps.filter { on }.mapNotNull {
+        when {
+            it is Action.JoinWifi && radio == Radio.WIFI -> " and join ${it.name}"
+            it is Action.ConnectDevice && radio == Radio.BLUETOOTH -> " and connect ${it.name}"
+            else -> null
+        }
+    }.joinToString("")
 
     /** What becomes of what the steps changed: "Volume goes back by itself, Wi-Fi with one more tap". Null if there is nothing. */
     fun putBack(steps: List<Action>, l: RoutineLabels): String? {

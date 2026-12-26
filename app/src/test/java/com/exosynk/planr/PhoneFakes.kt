@@ -1,6 +1,7 @@
 package com.exosynk.planr
 
 import android.Manifest
+import android.app.AppOpsManager
 import android.app.Application
 import android.app.NotificationManager
 import android.content.ComponentName
@@ -17,6 +18,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Looper
 import android.os.PowerManager
+import android.os.Process
 import android.provider.CalendarContract
 import android.provider.CalendarContract.Instances
 import android.provider.ContactsContract.CommonDataKinds.Phone
@@ -72,6 +74,10 @@ fun Application.allowAlarms(yes: Boolean) {
     ShadowSettings.setCanDrawOverlays(yes)
     shadowOf(getSystemService(PowerManager::class.java)).setIgnoringBatteryOptimizations(packageName, yes)
 }
+
+/** What a person answers in Android's settings, under "Modify system settings". */
+fun Application.allowChangingSettings(yes: Boolean) =
+    shadowOf(getSystemService(AppOpsManager::class.java)).setMode("android:write_settings", Process.myUid(), packageName, if (yes) AppOpsManager.MODE_ALLOWED else AppOpsManager.MODE_ERRORED)
 
 /** Android 14's permission to fill the screen of a locked phone, which Robolectric doesn't know. */
 @Implements(NotificationManager::class)
