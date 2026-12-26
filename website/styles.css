@@ -110,6 +110,7 @@ h1 { font-size: clamp(3.1rem, 1.7rem + 6.4vw, 6.6rem); line-height: .96; }
 h2 { font-size: clamp(2.1rem, 1.35rem + 3vw, 3.9rem); line-height: 1.03; }
 h3 { font-size: clamp(1.45rem, 1.25rem + .9vw, 1.95rem); line-height: 1.14; letter-spacing: calc(var(--title-spacing) * .6); }
 p { text-wrap: pretty; }
+.whole { white-space: nowrap; }
 a { color: var(--link); text-underline-offset: .18em; text-decoration-thickness: .08em; }
 b, dt, summary { font-weight: var(--bold); }
 img { display: block; max-width: 100%; height: auto; }
@@ -138,6 +139,8 @@ html:not(.js) .needs-js { display: none; }
   font-weight: var(--bold); font-size: .98rem; line-height: 1.2; text-decoration: none;
   transition: transform .18s var(--ease), background-color .18s, opacity .18s;
 }
+/* The button itself is pressed, never its label: a label may change under the finger, and Safari then loses the click. */
+.btn > * { pointer-events: none; }
 .btn:active { transform: scale(.97); }
 .btn:disabled { opacity: .45; cursor: default; transform: none; }
 .btn-fill { background: var(--primary); color: var(--on-primary); }
@@ -637,7 +640,7 @@ html:not(.js) .now { display: none; }
   .agenda { display: block; position: relative; margin-top: 14px; padding-block: 6px; }
   .agenda a { display: flex; align-items: center; min-height: 48px; padding-inline: 18px; color: var(--muted); text-decoration: none; font-weight: var(--medium); }
   .agenda a[aria-current] { color: var(--text); font-weight: var(--bold); }
-  .agenda time { width: 5.1em; flex: none; font-feature-settings: "tnum"; font-size: .95rem; }
+  .agenda time { width: 5.7em; flex: none; font-feature-settings: "tnum"; font-size: .95rem; }
   .h24 .agenda time { width: 4em; }
   .agenda-now { position: absolute; left: 0; right: 0; top: 6px; height: 2.4px; background: var(--link); transform: translateY(var(--at, 0)); }
   .agenda-now::before { content: ""; position: absolute; left: -5px; top: -4.3px; width: 11px; height: 11px; border-radius: 50%; background: inherit; }
