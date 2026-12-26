@@ -163,7 +163,12 @@ private val Routine.isByHand: Boolean get() = parsedTrigger == Trigger.Manual
 private fun tile(t: Trigger): Pair<Glyph, Hue?> = when (t) {
     Trigger.Manual -> Glyph.ROUTINE to null
     is Trigger.AlarmDismissed -> Glyph.SUN to Hue.ORANGE
-    is Trigger.Time -> if (t.isWindow && t.end < t.start) Glyph.BEDTIME to Hue.PURPLE else Glyph.SCHEDULE to Hue.BLUE
+    is Trigger.Time -> if (t.lasts && t.end < t.start && !t.allDay) Glyph.BEDTIME to Hue.PURPLE else Glyph.SCHEDULE to Hue.BLUE
+    is Trigger.Place -> Glyph.PLACE to Hue.GREEN
+    is Trigger.Bluetooth -> Glyph.BLUETOOTH to Hue.BLUE
+    is Trigger.Wifi -> Glyph.WIFI to Hue.PURPLE
+    is Trigger.Power -> Glyph.CHARGING to Hue.GREEN
+    is Trigger.Several -> t.parts.firstOrNull()?.let(::tile) ?: (Glyph.ROUTINE to null)
 }
 
 // ── What the form needs too ─────────────────────────────────────────────
@@ -177,6 +182,7 @@ internal fun rememberLabels(alarms: List<Alarm>?, groups: List<AlarmGroup>): Rou
             t, app = PlanrApp.instance.apps::labelOf,
             alarm = { id -> if (alarms == null) "" else alarms.firstOrNull { it.id == id }?.said(t) },
             group = { id -> groups.firstOrNull { it.id == id }?.name },
+            bySelf = { it != Action.Wifi(true) && it != Action.Wifi(false) && it != Action.Bluetooth(true) && it != Action.Bluetooth(false) },
         )
     }
 }

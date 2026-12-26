@@ -71,7 +71,7 @@ private val Trigger.starts: Starts
     get() = when (this) {
         is Trigger.Time -> Starts.TIME
         is Trigger.AlarmDismissed -> Starts.ALARM
-        Trigger.Manual -> Starts.HAND
+        else -> Starts.HAND
     }
 
 /** Makes a routine, or changes the one with [routineId]. */
@@ -126,10 +126,10 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
             when (trigger) {
                 is Trigger.Time -> {
                     RowLine()
-                    PickRow(if (trigger.isWindow) "From" else "At", labels.t.time(trigger.start), choose(Choosing.AT))
+                    PickRow(if (trigger.lasts) "From" else "At", labels.t.time(trigger.start), choose(Choosing.AT))
                     RowLine()
-                    SwitchRow("Ends at a set time", trigger.isWindow, { on -> set(trigger.copy(end = if (on) (trigger.start + 8 * 60) % DAY else Trigger.NO_END)) })
-                    if (trigger.isWindow) {
+                    SwitchRow("Ends at a set time", trigger.lasts, { on -> set(trigger.copy(end = if (on) (trigger.start + 8 * 60) % DAY else Trigger.NO_END)) })
+                    if (trigger.lasts) {
                         RowLine()
                         PickRow("Until", labels.t.time(trigger.end), choose(Choosing.UNTIL))
                         RowLine()
@@ -145,7 +145,7 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
                     RowLine()
                     PickRow("Alarm", trigger.alarmId?.let { labels.alarm(it) ?: "Deleted" } ?: "Any alarm", choose(Choosing.ALARM))
                 }
-                Trigger.Manual -> Unit
+                else -> Unit
             }
         }
         refused?.let { FormNote(it, warn = true) }
@@ -191,7 +191,7 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
         }
         Choosing.ALARM -> alarms?.let { AlarmChoice(it, (trigger as? Trigger.AlarmDismissed)?.alarmId, labels, { id -> set(Trigger.AlarmDismissed(id)) }, done) }
         Choosing.STEP -> PlanrSheet("Add a step", done) { close ->
-            StepKind.entries.forEach { kind ->
+            StepKind.entries.filter { it.sheet != null || it == StepKind.PLAN }.forEach { kind ->
                 NavRow(kind.icon, null, kind.title, null, { close { kind.sheet?.let { choosing = it.name } ?: put(Action.TodayBrief) } })
             }
         }
@@ -231,14 +231,22 @@ private val StepKind.sheet: Choosing?
         StepKind.VOLUME -> Choosing.VOLUME
         StepKind.GROUP -> Choosing.GROUP
         StepKind.MESSAGE -> Choosing.MESSAGE
-        StepKind.PLAN -> null
         StepKind.APP -> Choosing.APP
+        else -> null
     }
 
 @Composable
 private fun StepRow(step: Action, l: RoutineLabels, onChange: () -> Unit, onRemove: () -> Unit) {
     val title = step.kind.title
-    val value = RoutineText.value(step, l)
+    val value = when (step) {
+        is Action.Dnd -> if (step.on) "On" else "Off"
+        is Action.Ringer -> step.mode.title
+        is Action.MediaVolume -> "${step.percent}%"
+        is Action.AlarmGroupSwitch -> (l.group(step.groupId) ?: "A deleted group,") + if (step.on) " on" else " off"
+        is Action.Notify -> step.text
+        is Action.OpenApp -> l.app(step.packageName)
+        else -> null
+    }
     Row(Modifier.fillMaxWidth().padding(end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) { if (value != null) PickRow(title, value, onChange) else ItemRow(title, onClick = null) }
         IconAction(Glyph.CLOSE, "Remove: $title", onRemove, tint = PlanrTheme.look.muted)

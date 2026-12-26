@@ -75,7 +75,7 @@ object RoutineEngine {
             is RoutineEvent.Manual -> routines.firstOrNull { it.id == event.routineId }?.let { run(app, it) }
             is RoutineEvent.TimeStart -> enabled.firstOrNull { it.id == event.routineId }?.let { r ->
                 val t = r.parsedTrigger
-                if (t is Trigger.Time && !t.isWindow) run(app, r)
+                if (t is Trigger.Time && !t.lasts) run(app, r)
             }
             is RoutineEvent.AlarmDismissed -> enabled.filter {
                 val t = it.parsedTrigger
@@ -184,6 +184,7 @@ object RoutineEngine {
                 val launch = app.apps.launchIntent(a.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
                 if (mayOpenApps(app)) app.startActivity(launch) else Notifier.openApp(app, a.packageName, launch)
             }
+            else -> Unit
         }
     }
 

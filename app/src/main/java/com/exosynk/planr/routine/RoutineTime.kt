@@ -7,18 +7,18 @@ import java.time.LocalDateTime
 /** Pure time math for time-triggered routines (unit-tested). */
 object RoutineTime {
 
-    private val Trigger.Time.window get() = MinuteWindow(start, end, days)
+    private val Trigger.Time.window get() = if (allDay) MinuteWindow(0, 0, days) else MinuteWindow(start, end, days)
 
     /** True while a time *window* is running. */
     fun isInWindow(t: Trigger.Time, now: LocalDateTime): Boolean =
-        t.isWindow && t.window.isActiveAt(now)
+        t.lasts && t.window.isActiveAt(now)
 
     /** Next start strictly after [now]. */
     fun nextStart(t: Trigger.Time, now: LocalDateTime): LocalDateTime? {
         for (i in 0L..8L) {
             val day = now.toLocalDate().plusDays(i)
             if (t.days and dayBit(day.dayOfWeek) == 0) continue
-            val at = day.atStartOfDay().plusMinutes(t.start.toLong())
+            val at = day.atStartOfDay().plusMinutes(if (t.allDay) 0 else t.start.toLong())
             if (at.isAfter(now)) return at
         }
         return null
