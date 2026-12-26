@@ -3,6 +3,7 @@ package com.exosynk.planr.connect
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.alarm.AlarmGroup
+import com.exosynk.planr.alarm.said
 import com.exosynk.planr.data.InstalledApp
 import com.exosynk.planr.data.ThemeMode
 import com.exosynk.planr.data.ThemeStyle
@@ -12,8 +13,12 @@ import com.exosynk.planr.phone.Radio
 import com.exosynk.planr.phone.Radios
 import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.reminder.ReminderCategory
+import com.exosynk.planr.routine.Action
 import com.exosynk.planr.routine.Routine
+import com.exosynk.planr.routine.RoutineLabels
 import com.exosynk.planr.routine.Running
+import com.exosynk.planr.routine.Trigger
+import com.exosynk.planr.time.TimeText
 import java.security.MessageDigest
 import java.util.Locale
 
@@ -45,6 +50,24 @@ class AiWorld(
     val appName: (String) -> String = { it },
     apps: () -> List<InstalledApp> = { emptyList() },
 ) {
+    /** The networks that PLANR has heard of: those in its routines. Android doesn't tell which ones the phone knows. */
+    val networks: List<String> = routines.flatMap { it.networks }.distinct()
+
+    /** Why a routine can't use a place yet, in words. */
+    val whyNoPlaces: String? = when (placesMissing) {
+        PlaceNews.Missing.CONECTR -> "Places need CONECTR, which isn't on this phone"
+        PlaceNews.Missing.NEWER_CONECTR -> "Places need a newer CONECTR"
+        PlaceNews.Missing.REFUSED -> "CONECTR doesn't know this PLANR, so it tells it no places"
+        PlaceNews.Missing.EXOMAPS -> "Places need ExoMaps, which isn't on this phone"
+        PlaceNews.Missing.YES -> "Places need your yes in ExoMaps first"
+        null -> null
+    }
+
+    /** How its routines are said. How a step happens isn't part of that. */
+    fun labels(t: TimeText) = RoutineLabels(
+        t, app = appName, alarm = { id -> alarms.firstOrNull { it.id == id }?.said(t) }, group = { id -> groups.firstOrNull { it.id == id }?.name }, bySelf = { true },
+    )
+
     /** Only read when a suggestion opens one: there are many, and AI apps never see them. */
     val apps: List<InstalledApp> by lazy(apps)
 
@@ -82,3 +105,7 @@ class AiWorld(
         }
     }
 }
+
+/** Every network it asks for or joins. */
+internal val Routine.networks: List<String>
+    get() = parsedTrigger.conditions.filterIsInstance<Trigger.Wifi>().map { it.name } + parsedActions.filterIsInstance<Action.JoinWifi>().map { it.name }

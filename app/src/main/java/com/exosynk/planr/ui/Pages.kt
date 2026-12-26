@@ -65,7 +65,7 @@ class Pages private constructor(open: List<OpenPage>, unsaved: List<OpenPage>) {
 
     companion object {
         private val FORMS = setOf("reminder", "alarm", "note", "routine")
-        private val KNOWN = FORMS + setOf("settings", "notifications", "backup", "connected", "about", "search", "places")
+        private val KNOWN = FORMS + setOf("settings", "notifications", "backup", "connected", "ai", "about", "search", "places")
         private const val UNSAVED = " unsaved"
 
         private fun isNewForm(name: String) = name.split(':').let { it[0] in FORMS && (it.getOrNull(1)?.toLongOrNull() ?: 0) <= 0 }

@@ -178,7 +178,7 @@ private fun Pick(title: String, usual: List<Int>, now: Int, say: (Int) -> String
     ChoiceSheet(title, all.map(say), all.indexOf(now), { onPick(all[it]) }, onDismiss)
 }
 
-private fun often(times: Int) = when (times) {
+internal fun often(times: Int) = when (times) {
     0 -> "As often as you like"
     1 -> "Once"
     else -> "$times times"

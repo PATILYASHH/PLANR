@@ -229,9 +229,7 @@ private fun Editor(was: Routine, first: Routine, alarms: List<Alarm>, groups: Li
 private suspend fun save(app: PlanrApp, r: Routine, was: Routine, passwords: Map<String, String>) {
     passwords.forEach { (name, password) -> WifiJoin.setPassword(app, name, password) }
     r.parsedActions.filterIsInstance<Action.JoinWifi>().forEach { WifiJoin.askAndroid(app, it.name) }
-    // One that was run by hand had no switch, so nobody could see that it was off.
-    val on = r.enabled || (r.parsedTrigger != Trigger.Manual && was.parsedTrigger == Trigger.Manual)
-    Routines.save(app, r.copy(name = r.name.trim(), enabled = on))
+    Routines.save(app, r.copy(name = r.name.trim(), enabled = r.enabled || was.isOnWith(r.parsedTrigger)))
 }
 
 @Composable

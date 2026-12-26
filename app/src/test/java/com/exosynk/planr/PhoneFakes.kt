@@ -11,6 +11,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageInfo
+import android.content.pm.PackageManager
 import android.content.pm.ProviderInfo
 import android.database.Cursor
 import android.database.MatrixCursor
@@ -50,6 +51,7 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.fakes.RoboCursor
 import org.robolectric.shadows.ShadowAlarmManager
+import org.robolectric.shadows.ShadowApplicationPackageManager
 import org.robolectric.shadows.ShadowNotificationManager
 import org.robolectric.shadows.ShadowSettings
 import java.io.ByteArrayOutputStream
@@ -227,6 +229,8 @@ class FakeConectr : FakeProvider() {
         }
         "aiSnapshot" -> Bundle().apply { snapshots += arg; putBoolean("ok", true) }
         "aiSync" -> Bundle().apply { putBoolean("ok", true) }
+        // Its notification carries a word that only it knows.
+        "aiConfirmAccept" -> Bundle().apply { putBoolean("ok", extras!!.getString("token") == "token") }
         "dues" -> if (refuses) throw SecurityException("Who are you?") else Bundle().apply { putString("json", dues) }
         "places" -> if (refuses) throw SecurityException("Who are you?") else if (!carriesPlaces) null else Bundle().apply { asked++; putString("json", places); putString("watch", watched.lastOrNull()) }
         "watch" -> if (!carriesPlaces) null else Bundle().apply { watched += arg!!; putBoolean("ok", true) }
@@ -259,8 +263,9 @@ class FakeConectr : FakeProvider() {
         val watched = mutableListOf<String>()
         var asked = 0
 
-        fun suggestion(id: String, action: String, payload: JSONObject, summary: String = "Something") =
-            JSONObject().put("id", id).put("action", action).put("payload", payload).put("summary", summary)
+        /** @param from the AI app, if CONECTR knows its name. */
+        fun suggestion(id: String, action: String, payload: JSONObject, summary: String = "Something", from: String? = null) =
+            JSONObject().put("id", id).put("action", action).put("payload", payload).put("summary", summary).apply { if (from != null) put("clientName", from) }
 
         /** Without [talks] it is one from before it knew PLANR. */
         fun installApp(app: Application, talks: Boolean = true) {
@@ -280,13 +285,30 @@ class FakeConectr : FakeProvider() {
 
         /** With "Share with AI" turned on in PLANR. */
         fun install(app: Application, vararg suggestions: JSONObject) {
-            waiting = suggestions.toList()
             installApp(app)
-            runBlocking { PlanrAi.setOn(app, true); PlanrAi.refresh(app) }
+            brings(*suggestions)
+            runBlocking { PlanrAi.setOn(app, true); PlanrAi.takeIn(app) }
+        }
+
+        /** What is in its list from now on. PLANR doesn't know until it looks. */
+        fun brings(vararg suggestions: JSONObject) {
+            waiting = suggestions.toList()
         }
 
         /** What PLANR remembers of it outlives a test. */
         fun remove(app: Application) = runBlocking { PlanrAi.setOn(app, false); PlanrAi.forget(); XpencDues.clear(app) }
+    }
+}
+
+/** Which certificate an app is signed with. The test library can't answer that by itself. */
+@Implements(className = "android.app.ApplicationPackageManager", isInAndroidSdk = false)
+class FakeSignatures : ShadowApplicationPackageManager() {
+    @Implementation fun hasSigningCertificate(app: String, certificate: ByteArray, type: Int): Boolean =
+        type == PackageManager.CERT_INPUT_SHA256 && signed[app] == certificate.joinToString("") { "%02x".format(it) }
+
+    companion object {
+        /** SHA-256 of the certificate, by the app's package. */
+        val signed = mutableMapOf<String, String>()
     }
 }
 

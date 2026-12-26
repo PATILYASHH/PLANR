@@ -136,7 +136,7 @@ fun AlarmScreen(room: PaddingValues, top: @Composable () -> Unit, open: (String)
 }
 
 /** What happens to the alarms of a group that is deleted. Those it kept quiet may ring again. */
-private fun whatStays(alarms: Int, groupOn: Boolean): String = when {
+internal fun whatStays(alarms: Int, groupOn: Boolean): String = when {
     alarms == 0 -> "There are no alarms in it."
     alarms == 1 -> if (groupOn) "Its alarm stays, without a group." else "Its alarm stays, and rings again if its own switch is on."
     else -> if (groupOn) "Its $alarms alarms stay, without a group." else "Its $alarms alarms stay, and ring again if their own switch is on."

@@ -1,7 +1,6 @@
 package com.exosynk.planr.ui.settings
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -12,7 +11,6 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -25,13 +23,13 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.connect.Conectr
 import com.exosynk.planr.connect.PlanrAi
-import com.exosynk.planr.connect.SuggestionsSheet
 import com.exosynk.planr.connect.XpencDues
 import com.exosynk.planr.reminder.ReminderTime
 import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.ui.components.ButtonKind
 import com.exosynk.planr.ui.components.GivingRow
 import com.exosynk.planr.ui.components.HueTile
+import com.exosynk.planr.ui.components.NavRow
 import com.exosynk.planr.ui.components.PlanrButton
 import com.exosynk.planr.ui.components.PlanrCard
 import com.exosynk.planr.ui.components.PlanrPage
@@ -41,28 +39,34 @@ import com.exosynk.planr.ui.components.rememberNow
 import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.Hue
 import com.exosynk.planr.ui.theme.PlanrTheme
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.LocalDateTime
 
 /** CONECTR, the one ExoSynk app that goes online, and what it may pass on: XPENC's dues, and what AI apps suggest. */
 @Composable
-fun ConnectedAppsPage(modifier: Modifier, onBack: () -> Unit, clock: () -> LocalDateTime = LocalDateTime::now) = PlanrPage("Connected apps", onBack, modifier) {
-    val context = LocalContext.current
-    var conectr by remember { mutableStateOf(Conectr.status(context)) }
-    // It may have been installed or updated meanwhile.
-    LifecycleResumeEffect(Unit) {
-        conectr = Conectr.status(context)
-        onPauseOrDispose { }
-    }
+fun ConnectedAppsPage(modifier: Modifier, open: (String) -> Unit, onBack: () -> Unit, clock: () -> LocalDateTime = LocalDateTime::now) = PlanrPage("Connected apps", onBack, modifier) {
+    val conectr = conectrNow()
     val ready = conectr == Conectr.Status.OK
-    Companion(conectr)
+    CompanionCard(conectr)
     Dues(ready, rememberNow(clock))
-    Ai(ready)
+    Ai(ready) { open("ai") }
 }
 
+/** Looked at again when PLANR is back in front: it may have been installed or updated meanwhile. */
 @Composable
-private fun Companion(status: Conectr.Status) {
+internal fun conectrNow(): Conectr.Status {
+    val context = LocalContext.current
+    var status by remember { mutableStateOf(Conectr.status(context)) }
+    LifecycleResumeEffect(Unit) {
+        status = Conectr.status(context)
+        onPauseOrDispose { }
+    }
+    return status
+}
+
+/** What CONECTR is for, whether it is there, and the way to it. */
+@Composable
+internal fun CompanionCard(status: Conectr.Status) {
     val context = LocalContext.current
     val look = PlanrTheme.look
     val ready = status == Conectr.Status.OK
@@ -91,21 +95,6 @@ private fun Companion(status: Conectr.Status) {
     }
 }
 
-/** What a switch lets through, and below it how that is going. */
-@Composable
-private fun Shared(
-    name: String, what: String, on: Boolean, ready: Boolean, onChange: (Boolean) -> Unit, icon: Glyph, hue: Hue,
-    more: (@Composable ColumnScope.() -> Unit)?,
-) = PlanrCard(Modifier.padding(top = 12.dp)) {
-    // What is on can be turned off, also without CONECTR.
-    val can = ready || on
-    SwitchRow(name, on, onChange, detail = if (can) what else "Needs CONECTR. $what", enabled = can, lead = { HueTile(icon, hue) })
-    if (more != null) {
-        RowLine()
-        Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp), content = more)
-    }
-}
-
 @Composable
 private fun Dues(ready: Boolean, now: LocalDateTime) {
     val app = PlanrApp.instance
@@ -126,28 +115,35 @@ private fun Dues(ready: Boolean, now: LocalDateTime) {
     }
     LaunchedEffect(ready) { if (ready && on) sync() }
 
-    Shared(
-        "XPENC dues as reminders", "Bills, card bills and money lent or borrowed come into a list called XPENC, with names, amounts and dates only",
-        on, ready,
-        { yes ->
-            app.settings.edit { it.copy(xpencDues = yes) }
-            if (yes) {
-                XpencDues.watch(app)
-                sync()
-            } else {
-                app.appScope.launch { XpencDues.clear(app) }
+    PlanrCard(Modifier.padding(top = 12.dp)) {
+        // What is on can be turned off, also without CONECTR.
+        val can = ready || on
+        val what = "Bills, card bills and money lent or borrowed come into a list called XPENC, with names, amounts and dates only"
+        SwitchRow(
+            "XPENC dues as reminders", on,
+            { yes ->
+                app.settings.edit { it.copy(xpencDues = yes) }
+                if (yes) {
+                    XpencDues.watch(app)
+                    sync()
+                } else {
+                    app.appScope.launch { XpencDues.clear(app) }
+                }
+            },
+            detail = if (can) what else "Needs CONECTR. $what", enabled = can, lead = { HueTile(Glyph.WALLET, Hue.TEAL) },
+        )
+        if (on && ready) {
+            RowLine()
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                Text(howDuesAre(dues, now), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = look.type.body, color = look.text)
+                PlanrButton(if (syncing) "Syncing…" else "Sync now", ::sync, Modifier.padding(vertical = 10.dp), kind = ButtonKind.TONAL, icon = Glyph.SYNC, enabled = !syncing)
+                Text(
+                    "A paid bill moves to its next date, and a cleared due goes. Ticking one off here doesn't pay it in XPENC.",
+                    style = look.type.detail, color = look.muted,
+                )
             }
-        },
-        Glyph.WALLET, Hue.TEAL,
-        more = if (!on || !ready) null else ({
-            Text(howDuesAre(dues, now), Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = look.type.body, color = look.text)
-            PlanrButton(if (syncing) "Syncing…" else "Sync now", ::sync, Modifier.padding(vertical = 10.dp), kind = ButtonKind.TONAL, icon = Glyph.SYNC, enabled = !syncing)
-            Text(
-                "A paid bill moves to its next date, and a cleared due goes. Ticking one off here doesn't pay it in XPENC.",
-                style = look.type.detail, color = look.muted,
-            )
-        }),
-    )
+        }
+    }
 }
 
 @Composable
@@ -165,36 +161,17 @@ private fun howDuesAre(dues: XpencDues.State, now: LocalDateTime): String {
     }
 }
 
+/** AI apps have a page of their own. This says how things stand there. */
 @Composable
-private fun Ai(ready: Boolean) {
-    val app = PlanrApp.instance
-    val look = PlanrTheme.look
+private fun Ai(ready: Boolean, onOpen: () -> Unit) {
     val stored by PlanrAi.on.collectAsState()
-    val on = stored ?: PlanrAi.isOn(app)
+    val on = stored ?: PlanrAi.isOn(PlanrApp.instance)
     val waiting by PlanrAi.suggestions.collectAsState()
-    var reviewing by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(on) { if (on) app.appScope.launch { runCatching { PlanrAi.onOpen(app) } } }
-
-    Shared(
-        "Share with AI through CONECTR",
-        "AI apps you connect there, like Claude or ChatGPT, can read your lists, reminders and notes, and suggest new ones. Nothing changes until you accept it.",
-        on, ready, { yes -> app.appScope.launch(Dispatchers.IO) { runCatching { PlanrAi.setOn(app, yes) } } },
-        Glyph.SPARKLE, Hue.PURPLE,
-        more = if (!on) null else ({
-            GivingRow(
-                Modifier.fillMaxWidth(), gap = 10.dp,
-                side = if (waiting.isEmpty()) null else ({ PlanrButton("Review", { reviewing = true }, kind = ButtonKind.TONAL, name = "Review AI suggestions") }),
-            ) {
-                Text(
-                    when (waiting.size) {
-                        0 -> "No suggestions are waiting"
-                        1 -> "1 suggestion is waiting"
-                        else -> "${waiting.size} suggestions are waiting"
-                    },
-                    Modifier.semantics { liveRegion = LiveRegionMode.Polite }, style = look.type.item, color = look.text,
-                )
-            }
-        }),
-    )
-    if (reviewing) SuggestionsSheet { reviewing = false }
+    val what = "Apps like Claude or ChatGPT can set alarms and routines for you, and add reminders and notes."
+    PlanrCard(Modifier.padding(top = 12.dp)) {
+        NavRow(
+            Glyph.SPARKLE, Hue.PURPLE, "Share with AI through CONECTR",
+            if (on) "On. ${suggestionsWaiting(waiting.size)}." else if (ready) "Off. $what" else "Needs CONECTR. $what", onOpen,
+        )
+    }
 }

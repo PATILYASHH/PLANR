@@ -77,6 +77,7 @@ import com.exosynk.planr.ui.components.isBehind
 import com.exosynk.planr.ui.components.rememberBackdrop
 import com.exosynk.planr.ui.search.SearchScreen
 import com.exosynk.planr.ui.settings.AboutPage
+import com.exosynk.planr.ui.settings.AiAppsPage
 import com.exosynk.planr.ui.settings.BackupPage
 import com.exosynk.planr.ui.settings.ConnectedAppsPage
 import com.exosynk.planr.ui.settings.NotificationsPage
@@ -246,7 +247,8 @@ private fun Page(name: String, open: (String) -> Unit, leave: () -> Unit, modifi
         "settings" -> SettingsScreen(modifier, open, leave)
         "notifications" -> NotificationsPage(modifier, leave)
         "backup" -> BackupPage(modifier, leave)
-        "connected" -> ConnectedAppsPage(modifier, leave)
+        "connected" -> ConnectedAppsPage(modifier, open, leave)
+        "ai" -> AiAppsPage(modifier, leave)
         "about" -> AboutPage(modifier, leave)
         "search" -> SearchScreen(modifier, open, leave)
         "alarm" -> AlarmEditor(modifier, id, leave)

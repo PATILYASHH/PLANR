@@ -18,9 +18,17 @@ class DestinationTest {
         assertEquals(Destination(Tab.TODAY, suggestions = true), destinationFor("ai-suggestions"))
     }
 
+    /** What an AI app changed opens when its notification is tapped, over the list it is in. */
+    @Test fun oneThingOpensToo() {
+        assertEquals(Destination(Tab.ALARMS, page = "alarm:3"), destinationFor("alarm:3"))
+        assertEquals(Destination(Tab.REMINDERS, page = "reminder:5"), destinationFor("reminder:5"))
+        assertEquals(Destination(Tab.ALARMS, page = "routine:2", routines = true), destinationFor("routine:2"))
+        assertEquals(Destination(Tab.NOTES, page = "note:7"), destinationFor("note:7"))
+    }
+
     /** Widgets and tiles that are already on a home screen keep asking for what they always did. */
     @Test fun shortcutsToWhatIsGoneOpenToday() {
-        for (open in listOf("habit", "focus", "offgrid", "today", "anything", "", null)) {
+        for (open in listOf("habit", "focus", "offgrid", "today", "anything", "habit:3", "alarm:", "alarm:x", ":", "", null)) {
             assertEquals("$open", Destination(Tab.TODAY), destinationFor(open))
         }
     }

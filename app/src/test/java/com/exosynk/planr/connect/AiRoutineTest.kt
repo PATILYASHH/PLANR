@@ -125,10 +125,10 @@ class AiRoutineTest {
 
     /** What the phone lets PLANR do by itself, it does. */
     @Test fun aSwitchNeedsNoTapWhereAndroidAllowsIt() {
-        val old = world(bySelf = { it == Radio.BLUETOOTH })
-        assertEquals(listOf(Action.Bluetooth(true, bySelf = true), Action.Wifi(true)), steps("""[{"type":"bluetooth","on":true},{"type":"wifi","on":true}]""", old))
-        val was = Routine.of("Car", Trigger.Manual, listOf(Action.Bluetooth(false, bySelf = false)))
-        assertEquals("the person wants to be asked", listOf(Action.Bluetooth(true)), steps("""[{"type":"bluetooth","on":true}]""", old, was))
+        val both = """[{"type":"bluetooth","on":true},{"type":"wifi","on":true}]"""
+        assertEquals(listOf(Action.Bluetooth(true, bySelf = true), Action.Wifi(true)), steps(both, world(bySelf = { it == Radio.BLUETOOTH })))
+        val was = Routine.of("Car", Trigger.Manual, listOf(Action.Bluetooth(false, bySelf = false), Action.Wifi(false, bySelf = false)))
+        assertEquals("the person wants to be asked", listOf(Action.Bluetooth(true), Action.Wifi(true)), steps(both, world(bySelf = { true }), was))
     }
 
     // ── Names that stay here ────────────────────────────────────────────
@@ -199,6 +199,8 @@ class AiRoutineTest {
         val mine = AiRoutine(now, was)
         assertEquals(was.parsedTrigger, mine.readConditions(mine.conditions(was.parsedTrigger, names = true), true))
         assertEquals(was.parsedActions, mine.readSteps(mine.steps(was.parsedActions, names = true)))
+        val twins = world(devices = listOf(car.copy(address = "00:11:22:33:44:77"), car))
+        assertEquals("the one of two that it knows", was.parsedActions.last(), AiRoutine(twins, was).readSteps(JSONArray("""[{"type":"connect_device","device":"Car Audio"}]""")).single())
         assertEquals("one that another routine uses", Trigger.Bluetooth(car.address, "Car Audio"), read("""[{"type":"device","device":"Car Audio"}]""", w = now))
     }
 
@@ -235,6 +237,8 @@ class AiRoutineTest {
     }
 
     @Test fun aLongMessageIsCut() {
-        assertEquals(200, (steps("""[{"type":"message","text":"${"x".repeat(500)}"}]""").single() as Action.Notify).text.length)
+        fun said(text: String) = (steps("""[{"type":"message","text":"$text"}]""").single() as Action.Notify).text
+        assertEquals("x".repeat(200), said("x".repeat(500)))
+        assertEquals("a picture that takes two places isn't cut in half", "x".repeat(199), said("x".repeat(199) + "🎂🎂"))
     }
 }

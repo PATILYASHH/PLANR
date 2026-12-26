@@ -163,6 +163,9 @@
         <receiver
             android:name=".routine.RoutineReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".connect.AiReceiver"
+            android:exported="false" />
         <!-- CONECTR knocks here when it has news. It answers CONECTR alone and takes nothing in: PLANR wakes up
              and reads the news from CONECTR itself. -->
         <provider

@@ -143,16 +143,7 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
         fun among(all: List<PlaceNews.Place>) = find(said, all, "places", { it.id }, { placeSign(it.id) }) { it.name }
         among(asked<Trigger.Place>().map { PlaceNews.Place(it.id, it.name) })?.let { return it }
         among(w.places)?.let { return it }
-        throw Refused(
-            when (w.placesMissing) {
-                PlaceNews.Missing.CONECTR -> "Places need CONECTR, which isn't on this phone"
-                PlaceNews.Missing.NEWER_CONECTR -> "Places need a newer CONECTR"
-                PlaceNews.Missing.REFUSED -> "CONECTR doesn't know this PLANR, so it tells it no places"
-                PlaceNews.Missing.EXOMAPS -> "Places need ExoMaps, which isn't on this phone"
-                PlaceNews.Missing.YES -> "Places need your yes in ExoMaps first"
-                null -> if (said.isSign) "That place isn't there any more" else "There is no place called $said in ExoMaps"
-            },
-        )
+        throw Refused(w.whyNoPlaces ?: if (said.isSign) "That place isn't there any more" else "There is no place called $said in ExoMaps")
     }
 
     private data class Device(val address: String, val name: String)
@@ -169,7 +160,7 @@ class AiRoutine(private val w: AiWorld, private val was: Routine? = null) {
 
     /** Android doesn't tell which networks the phone knows, so any name may be right. */
     private fun network(said: String): String {
-        val known = (listOfNotNull(was) + w.routines).flatMap { r -> asked<Trigger.Wifi>(r).map { it.name } + used<Action.JoinWifi>(r).map { it.name } }.distinct()
+        val known = was?.networks.orEmpty() + w.networks
         (known.firstOrNull { it == said } ?: known.firstOrNull { it.isCalled(said) } ?: known.firstOrNull { networkSign(it) == said })?.let { return it }
         if (said.isSign) throw Refused("That network isn't there any more")
         WifiJoin.wrong(said, password = "")?.let { throw Refused(it.removeSuffix(".")) }

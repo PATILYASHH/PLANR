@@ -230,7 +230,7 @@ private fun timeOn(day: LocalDate, now: LocalDateTime): LocalTime {
 }
 
 /** "10 min before", "1 day before". */
-private fun beforehand(minutes: Int): String = when {
+internal fun beforehand(minutes: Int): String = when {
     minutes <= 0 -> "No"
     minutes % (24 * 60) == 0 -> (minutes / (24 * 60)).let { if (it == 1) "1 day before" else "$it days before" }
     minutes % 60 == 0 -> (minutes / 60).let { if (it == 1) "1 hour before" else "$it hours before" }

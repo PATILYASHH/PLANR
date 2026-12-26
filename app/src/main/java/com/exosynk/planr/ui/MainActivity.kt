@@ -89,8 +89,8 @@ class MainActivity : ComponentActivity() {
         if (id != null && token != null) {
             PlanrApp.instance.appScope.launch {
                 val outcome = runCatching { PlanrAi.acceptFromNotification(applicationContext, id, token) }
-                    .getOrElse { PlanrAi.AcceptOutcome("Couldn't accept it: ${it.message ?: it.javaClass.simpleName}", false) }
-                outcome?.let { Snack.show(it.message) }
+                    .getOrElse { PlanrAi.Outcome("Couldn't accept it: ${it.message ?: it.javaClass.simpleName}") }
+                outcome?.let { Snack.show(it.said) }
                 // Anything short of applied: show the suggestions, where it can be answered by hand.
                 if (outcome?.applied != true) asked.value = destinationFor(OPEN_AI)
             }

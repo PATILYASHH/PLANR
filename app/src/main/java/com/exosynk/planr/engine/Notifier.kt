@@ -37,6 +37,7 @@ object Notifier {
     private const val CH_TASKS = "tasks"
     private const val CH_ROUTINES = "routines"
     private const val CH_TAPS = "taps"
+    private const val CH_AI = "ai"
 
     const val RINGING_ID = 900
     private const val ID_MISSED = 901
@@ -44,6 +45,7 @@ object Notifier {
     fun snoozedId(alarmId: Long) = 10_000 + (alarmId % 100_000).toInt()
     fun reminderId(id: Long) = 200_000 + (id % 100_000).toInt()
     private fun tapId(routineId: Long, radio: Radio) = 400_000 + (routineId % 10_000).toInt() * 10 + radio.ordinal
+    private fun aiId(suggestion: String) = 500_000 + (suggestion.hashCode() and 0xffff)
     private fun routineMsgId() = 300_000 + (System.currentTimeMillis() % 10_000).toInt()
 
     fun createChannels(context: Context) {
@@ -64,6 +66,8 @@ object Notifier {
                 // Someone waits for this one, and it is of no use later.
                 NotificationChannel(CH_TAPS, "One tap from you", NotificationManager.IMPORTANCE_HIGH)
                     .apply { description = "When a routine needs you to turn Wi-Fi or Bluetooth on or off" },
+                NotificationChannel(CH_AI, "AI apps", NotificationManager.IMPORTANCE_DEFAULT)
+                    .apply { description = "What an AI app changed without asking you first" },
             )
         )
     }
@@ -154,6 +158,9 @@ object Notifier {
             open = MainActivity.OPEN_ROUTINES,
         )
     }
+
+    /** An AI app did something the person lets it do without asking. [open] shows it. */
+    fun aiDid(context: Context, suggestion: String, title: String, text: String, open: String?) = post(context, aiId(suggestion), CH_AI, title, text, open = open)
 
     /** Background apps can't open other apps, so a routine posts a tap-to-open notification instead. */
     fun openApp(context: Context, packageName: String, launch: Intent) {
