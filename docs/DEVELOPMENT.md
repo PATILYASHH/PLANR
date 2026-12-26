@@ -14,7 +14,7 @@ Releases must be signed with the ExoSynk Labs key: see [SIGNING.md](SIGNING.md).
 
 `versionCode` comes from the version: `MAJOR*10000 + MINOR*100 + PATCH`.
 
-`website/` goes live with every push to `main` that changes it, so change it together with the release it describes.
+The website picks up the new version, its size and its download link by itself, once the release is out.
 
 ## Build
 
@@ -48,6 +48,24 @@ PLANR_SHOTS="$PWD/build/shots" ./gradlew :app:testDebugUnitTest --rerun --tests 
 
 What a test can't show is how a phone behaves: ringing over the lock screen, exact timing and
 TalkBack by ear. Try those on a phone, with **Settings → Notifications → Ring a test alarm**.
+
+## Website
+
+`website/` is [planr.exosynk.com](https://planr.exosynk.com): plain HTML, CSS and JavaScript, with
+no build step and nothing loaded from elsewhere. It goes live with every push to `main` that changes it.
+
+```bash
+python3 -m http.server -d website       # then open http://localhost:8000
+node --test website-tests/*.test.mjs
+```
+
+- `parser.js` reads what a visitor types as the app does: it is `smart/` in JavaScript.
+  `app/src/test/resources/typed-plans.tsv` lists typed plans and what comes of them, and both sides
+  are tested against it. When you change how PLANR reads plans, add a line there and change both.
+- `demo.js` is the small PLANR beside the title, `moments.js` the six moments of the day, and
+  `main.js` the themes, the text size and the box to type in.
+- `screens/` holds the app's own screens, drawn with `PLANR_SHOTS` as above. Draw them again when
+  the look of a tab changes.
 
 ## How it works
 
