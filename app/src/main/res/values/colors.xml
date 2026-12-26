@@ -1,5 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="planr_bg">#F6F7FB</color>
-    <color name="planr_accent">#7C9CFF</color>
+    <!-- Classic's colours (ui/theme/Look.kt), for what the phone draws before PLANR can: its first moment, and widgets not written yet. -->
+    <color name="planr_bg">#F2F2F5</color>
+    <color name="widget_card">#FFFFFF</color>
+    <color name="widget_edge">#DBDBE1</color>
+    <color name="widget_text">#0A0A0B</color>
+    <color name="widget_muted">#626267</color>
+    <color name="widget_link">#2563EB</color>
+    <color name="widget_track">#E5E5EA</color>
+    <color name="widget_accent">#2563EB</color>
 </resources>

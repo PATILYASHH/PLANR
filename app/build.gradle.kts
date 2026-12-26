@@ -4,9 +4,12 @@ plugins {
     alias(libs.plugins.google.devtools.ksp)
 }
 
-// Release CI passes -PplanrVersionName=1.2.3 -PplanrVersionCode=10203 from the git tag.
-val planrVersionName = (findProperty("planrVersionName") as String?) ?: "0.7.0"
-val planrVersionCode = (findProperty("planrVersionCode") as String?)?.toInt() ?: 700
+// The version is in the VERSION file. Release CI may pass another one, from the git tag:
+// -PplanrVersionName=1.2.3 -PplanrVersionCode=10203
+val planrVersionName = (findProperty("planrVersionName") as String?)
+    ?: providers.fileContents(rootProject.layout.projectDirectory.file("VERSION")).asText.get().trim()
+val planrVersionCode = (findProperty("planrVersionCode") as String?)?.toInt()
+    ?: planrVersionName.split('.').map { it.toInt() }.let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
 
 // Release signing comes from environment variables (GitHub secrets). See
 // docs/SIGNING.md and scripts/create-release-key.sh.
@@ -39,6 +42,11 @@ android {
     }
 
     buildTypes {
+        debug {
+            // A test version with its own ID and name (src/debug): it installs beside the
+            // real PLANR, so trying a change never touches anyone's saved data.
+            applicationIdSuffix = ".debug"
+        }
         release {
             // Signed only with the ExoSynk Labs release key. Without it the release APK is
             // left unsigned (F-Droid signs its own builds); it never falls back to the
@@ -58,6 +66,14 @@ android {
     }
     buildFeatures {
         compose = true
+    }
+    testOptions {
+        // Robolectric runs tests against real Android code, resources and drawing, without a phone.
+        unitTests.isIncludeAndroidResources = true
+        unitTests.all {
+            it.maxHeapSize = "3g"
+            it.maxParallelForks = (Runtime.getRuntime().availableProcessors() / 2).coerceAtLeast(1)
+        }
     }
 }
 
@@ -81,7 +97,15 @@ dependencies {
     implementation(libs.androidx.room.ktx)
     implementation(libs.kotlinx.coroutines.android)
     debugImplementation(libs.androidx.compose.ui.tooling)
+    // Gives screen tests an empty activity to draw in.
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
     testImplementation(libs.junit)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core.ktx)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    // Compose brings an older one that doesn't know Android 16.
+    testImplementation(libs.androidx.test.espresso.core)
     // Android's org.json is a stub in local unit tests; use the real one there.
     testImplementation(libs.org.json)
     "ksp"(libs.androidx.room.compiler)

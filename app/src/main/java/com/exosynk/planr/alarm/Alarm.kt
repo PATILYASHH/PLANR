@@ -25,8 +25,8 @@ enum class VibrationPattern(val title: String, val timings: LongArray) {
 }
 
 enum class DismissChallenge(val title: String) {
-    NONE("None"),
-    MATH("Solve 3 math problems"),
+    NONE("Tap Stop"),
+    MATH("Solve 3 sums"),
 }
 
 @Entity(tableName = "alarms")
@@ -57,7 +57,7 @@ data class Alarm(
     /** Read the time and alarm name aloud before the sound starts. */
     val readAloud: Boolean = false,
     val dismissChallenge: String = DismissChallenge.NONE.name,
-    /** Show today's reminders, habits and routines after dismissing. */
+    /** Show today's reminders, next alarm and running routines after dismissing. */
     val morningBrief: Boolean = false,
 ) {
     val isRepeating: Boolean get() = daysMask != 0

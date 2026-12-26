@@ -7,8 +7,11 @@ import android.content.Intent
 import android.net.Uri
 import androidx.core.content.edit
 import com.exosynk.planr.PlanrApp
+import com.exosynk.planr.time.TimeText
 import com.exosynk.planr.ui.MainActivity
+import com.exosynk.planr.ui.components.Snack
 import com.exosynk.planr.ui.widget.PlanrWidget
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.LocalDateTime
@@ -152,9 +155,59 @@ object Alarms {
         AlarmScheduler.rescheduleAll(context)
     }
 
-    suspend fun undoSkip(context: Context, alarm: Alarm) {
-        app.db.alarmDao().upsert(alarm.copy(skippedAt = 0))
+    suspend fun skipNextWithUndo(context: Context, alarm: Alarm) {
+        val now = LocalDateTime.now()
+        val next = AlarmTime.next(alarm.copy(skippedAt = 0), now) ?: return
+        skipNext(context, alarm)
+        val app = context.applicationContext
+        Snack.show("Skips ${TimeText.of(app).at(next, allDay = false, now, inSentence = true)}: ${alarm.name}", "Undo") {
+            PlanrApp.instance.appScope.launch { undoSkip(app, alarm) }
+        }
+    }
+
+    suspend fun undoSkip(context: Context, alarm: Alarm) = change(context, alarm) { it.copy(skippedAt = 0) }
+
+    /** Saves [alarm] and says when it rings. */
+    suspend fun saveAndSay(context: Context, alarm: Alarm) = sayWhen(context, save(context, alarm))
+
+    /** Turns [alarm] on or off, and says when it rings. */
+    suspend fun turn(context: Context, alarm: Alarm, on: Boolean) {
+        setEnabled(context, alarm, on)
+        if (on) sayWhen(context, alarm.id)
+    }
+
+    private suspend fun sayWhen(context: Context, id: Long) {
+        val alarm = app.db.alarmDao().get(id) ?: return
+        val group = app.db.alarmGroupDao().getAll().firstOrNull { it.id == alarm.groupId }
+        val now = LocalDateTime.now()
+        if (group?.enabled == false) {
+            val app = context.applicationContext
+            Snack.show("${group.name} is off, so this alarm won't ring", "Turn on ${group.name}") {
+                PlanrApp.instance.appScope.launch { setGroupEnabled(app, group.id, true) }
+            }
+        } else {
+            AlarmTime.next(alarm, now)?.let { Snack.show(AlarmTime.untilText(now, it)) }
+        }
+    }
+
+    suspend fun moveTo(context: Context, alarm: Alarm, group: AlarmGroup?) {
+        change(context, alarm) { it.copy(groupId = group?.id) }
+        Snack.show((if (group != null) "Moved to ${group.name}: " else "In no group now: ") + alarm.said(TimeText.of(context)))
+    }
+
+    /** For what leaves a snooze alone. */
+    private suspend fun change(context: Context, alarm: Alarm, how: (Alarm) -> Alarm) {
+        app.db.alarmDao().get(alarm.id)?.let { app.db.alarmDao().upsert(how(it)) }
         AlarmScheduler.rescheduleAll(context)
+    }
+
+    suspend fun deleteWithUndo(context: Context, alarm: Alarm) {
+        val alarm = app.db.alarmDao().get(alarm.id) ?: return
+        delete(context, alarm.id)
+        val app = context.applicationContext
+        Snack.show("Deleted: ${alarm.said(TimeText.of(app))}", "Undo") {
+            PlanrApp.instance.appScope.launch { save(app, alarm) }
+        }
     }
 
     suspend fun delete(context: Context, id: Long) {

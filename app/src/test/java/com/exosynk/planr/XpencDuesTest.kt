@@ -48,6 +48,8 @@ class XpencDuesTest {
         assertEquals(listOf("Home loan EMI", "Save for Trip", "Pay Car loan EMI", "Netflix auto-pay"), titles)
         assertTrue(XpencDues.notesFor(feed.dues[0]).contains("keep the money in the account"))
         assertTrue(XpencDues.notesFor(feed.dues[2]).contains("Mark it paid in XPENC"))
+        assertEquals("₹15000", XpencDues.amountIn(XpencDues.notesFor(feed.dues[0])))
+        assertNull(XpencDues.amountIn(XpencDues.notesFor(feed.dues[0].copy(amount = null))))
         // An EMI with no Auto rule isn't posted by itself: past its day it stays open.
         val past = Due("emi:7", Kind.EMI, "Car loan", null, false, LocalDate.of(2026, 11, 20), 3)
         assertEquals(1, plan(emptyList(), listOf(past)).upserts.size)

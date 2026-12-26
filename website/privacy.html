@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Privacy Policy — PLANR</title>
   <meta name="description" content="PLANR privacy policy. PLANR has no internet permission and collects no personal data. Everything stays on your device.">
+  <meta name="author" content="ExoSynk Labs">
   <link rel="canonical" href="https://planr.exosynk.com/privacy.html">
   <meta name="theme-color" content="#0b0c10" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
@@ -37,25 +38,24 @@
   <article class="doc">
     <p class="eyebrow">Legal</p>
     <h1>Privacy Policy</h1>
-    <p class="meta">Effective 29 November 2026 · Applies to the PLANR Android app (<code>com.exosynk.planr</code>)</p>
+    <p class="meta">Effective 26 December 2026 · Applies to PLANR 0.9 and newer for Android (<code>com.exosynk.planr</code>)</p>
 
-    <div class="callout"><p><b>In short:</b> PLANR does not collect, store on a server, share or sell any personal data. The app does not have Android's <code>INTERNET</code> permission, so it cannot send anything off your device. Everything you create in PLANR stays on your phone.</p></div>
+    <div class="callout"><p><b>In short:</b> PLANR does not collect, store on a server, share or sell any personal data. The app does not have Android's <code>INTERNET</code> permission, so it cannot go online itself. Everything you create in PLANR stays on your phone, unless you choose to pass it on.</p></div>
 
     <h2>Who we are</h2>
     <p>PLANR is developed and published by <b>ExoSynk Labs</b> (developer: Yash Patil). The app is open source under the Apache License 2.0, and its full source code is public at <a href="https://github.com/PATILYASHH/PLANR">github.com/PATILYASHH/PLANR</a>, so anyone can verify the statements in this policy.</p>
 
     <h2>Data we collect</h2>
-    <p><b>None.</b> We do not operate any server for PLANR. There is no account, sign-in, analytics, advertising, crash-reporting service or third-party SDK that transmits data. We never receive your information.</p>
+    <p><b>None.</b> We do not operate any server for PLANR. There is no account, sign-in, analytics, advertising, crash-reporting service or third-party SDK that transmits data. We never receive your information, unless you turn on "Share with AI through CONECTR", described below.</p>
 
     <h2>Data stored on your device</h2>
-    <p>To work, PLANR keeps the following in its private app storage on your phone. Other apps can't read it, and it is never transmitted:</p>
+    <p>To work, PLANR keeps the following in its private app storage on your phone. Other apps can't read it, and PLANR itself never transmits it:</p>
     <ul>
       <li>Alarms, reminders, notes, checklists and routines you create</li>
-      <li>Shields, schedules, Focus, Wind Down and Off-Grid settings and history</li>
-      <li>Daily screen-time totals per app (from Android's Usage Access), XP, streaks and achievements</li>
       <li>App settings and preferences</li>
       <li>Crash reports, kept on the device only</li>
     </ul>
+    <p>PLANR 0.8 and older also kept app limits, Focus and Off-Grid sessions, points and daily screen-time totals. Version 0.9 no longer has these features, and updating to it deletes what they had saved.</p>
     <p>Uninstalling PLANR, or clearing its storage in Android Settings, permanently deletes all of this data. Because we hold no copy, there is nothing for us to delete on our side.</p>
 
     <h2>Permissions and why PLANR uses them</h2>
@@ -63,30 +63,34 @@
       <table>
         <thead><tr><th>Permission</th><th>What it's used for</th></tr></thead>
         <tbody>
-          <tr><td><b>Accessibility service</b></td><td>Detecting <b>which app is in the foreground</b>, so PLANR can show a mindful pause, enforce limits, schedules and Focus blocks, and keep Off-Grid Mode locked. It does <b>not</b> read screen content, text you type, passwords or notifications, and nothing it observes leaves the device. You turn it on yourself, after an in-app explanation.</td></tr>
-          <tr><td><b>Usage access</b></td><td>Calculating screen-time totals and daily limits for Insights and Shields.</td></tr>
-          <tr><td><b>Notifications, exact alarms, full-screen intent, display over other apps, wake lock, foreground service</b></td><td>Making alarms and reminders ring on time and fill the screen, and keeping Off-Grid and Focus running.</td></tr>
-          <tr><td><b>Run at startup</b></td><td>Restoring alarms, reminders and an active Off-Grid session after a reboot.</td></tr>
+          <tr><td><b>Notifications, exact alarms, full-screen intent, display over other apps</b></td><td>Making alarms and reminders ring on time and fill the screen.</td></tr>
+          <tr><td><b>Run at startup, wake lock, vibrate, change the volume, foreground service</b></td><td>Setting your alarms again after a restart, and ringing them.</td></tr>
           <tr><td><b>Ignore battery optimisations</b> (optional)</td><td>Stopping aggressive battery savers from delaying alarms.</td></tr>
           <tr><td><b>Contacts</b> (optional)</td><td>Matching names in smart input (for example "call Parth") to a contact, to offer a Call, Message or WhatsApp button. Read on-device only, after you allow it.</td></tr>
-          <tr><td><b>Calendar</b> (optional)</td><td>Showing your phone's calendar events on the Today screen. Read-only, on-device, and only after you turn it on.</td></tr>
-          <tr><td><b>Phone state</b> (optional)</td><td>Bringing the full-screen call screen forward when a call rings during Off-Grid. PLANR never reads phone numbers or call history.</td></tr>
-          <tr><td><b>Do Not Disturb access</b> (optional)</td><td>Wind Down and routines that turn Do Not Disturb on or off.</td></tr>
-          <tr><td><b>Device admin</b> (optional)</td><td>Uninstall protection, so PLANR can't be removed on impulse. It uses no admin policies.</td></tr>
+          <tr><td><b>Calendar</b> (optional)</td><td>Showing your phone's calendar events on the Today screen and in the widgets. Read-only, on-device, and only after you turn it on.</td></tr>
+          <tr><td><b>Do Not Disturb access</b> (optional)</td><td>Routines that turn Do Not Disturb on or off.</td></tr>
         </tbody>
       </table>
     </div>
+    <p>PLANR has <b>no</b> Accessibility service, usage access, phone or device-admin permission. It doesn't see which apps you use, what is on your screen or who calls you.</p>
 
     <h2>Backups and files you choose</h2>
     <ul>
-      <li><b>Backups</b> are JSON files written only to a location you pick: when you export manually, or automatically to a folder you chose for auto-backup or sync. What happens to those files afterwards (for example, if a cloud-sync app you use uploads that folder) is controlled by you and that app.</li>
+      <li><b>Backups</b> are JSON files written only to a location you pick: when you save one yourself, or after every change to a folder you chose for auto-backup. What happens to those files afterwards (for example, if a cloud-sync app you use uploads that folder) is controlled by you and that app.</li>
       <li><b>Shared text</b> (Share → PLANR, or the text-selection menu) is parsed on the device and saved only if you tap Add.</li>
-      <li><b>Crash reports</b> leave the device only if you tap Share in About and choose where to send them.</li>
+      <li><b>Crash reports</b> leave the device only if you tap Share reports in About and choose where to send them.</li>
       <li><b>Links</b> in the app (source code, website) open in your browser. PLANR itself makes no network connection.</li>
     </ul>
 
+    <h2>Through CONECTR</h2>
+    <p>CONECTR is a separate app from ExoSynk Labs that does go online. PLANR talks to it only on your phone, only if it is installed, and only for what is turned on in Settings → Connected apps:</p>
+    <ul>
+      <li><b>XPENC dues as reminders.</b> If you turn on "Send dues to PLANR" in XPENC, CONECTR passes XPENC's upcoming dues (a name, an amount and a date for each) to PLANR. PLANR keeps them as reminders and sends nothing back. Turning either switch off removes the open ones.</li>
+      <li><b>Share with AI through CONECTR</b> (off by default). PLANR gives CONECTR a copy of your lists, reminders and notes. CONECTR uploads it to your own CONECTR account, where the AI apps you connected there can read it. Turning it off deletes that copy. What an AI app suggests goes in only if you accept it.</li>
+    </ul>
+
     <h2>Sharing and selling</h2>
-    <p>We do not share, sell, rent or trade any data, because we never have any. PLANR contains no advertising and no tracking.</p>
+    <p>We do not sell, rent or trade any data, and share none on our own: what leaves PLANR is only what you pass on yourself, as described above. PLANR contains no advertising and no tracking.</p>
 
     <h2>Children</h2>
     <p>PLANR is a general-audience productivity app and is not directed at children under 13. It collects no personal information from anyone, children included.</p>
@@ -95,7 +99,7 @@
     <p>Data stays in Android's app-private storage, protected by your device's security. Releases are signed with the ExoSynk Labs key, and every GitHub release includes SHA-256 checksums. To report a vulnerability, see our <a href="https://github.com/PATILYASHH/PLANR/blob/main/SECURITY.md">security policy</a>.</p>
 
     <h2>Future features</h2>
-    <p>We plan to let other ExoSynk apps (XPENC, FITNS, CONECTR) show their items in PLANR. This will happen on-device only, and only after you approve it. If any future feature changes how data is handled, we will update this policy and say so in the app's release notes before it ships.</p>
+    <p>We plan to let FITNS show its workouts in PLANR. This will happen on-device only, and only after you approve it. If any future feature changes how data is handled, we will update this policy and say so in the app's release notes before it ships.</p>
 
     <h2>Changes to this policy</h2>
     <p>If this policy changes, we will update the effective date above and publish the change here and in the <a href="https://github.com/PATILYASHH/PLANR/commits/main/website/privacy.html">public change history</a>.</p>

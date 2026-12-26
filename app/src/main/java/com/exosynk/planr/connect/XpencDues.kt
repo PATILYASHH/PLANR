@@ -138,6 +138,9 @@ object XpencDues {
         return "$what\nFrom XPENC, through CONECTR. $hint"
     }
 
+    /** The amount that [notesFor] put into a reminder's notes, if XPENC sent one. */
+    fun amountIn(notes: String): String? = notes.lineSequence().first().substringBefore(" · ", "").ifBlank { null }
+
     /** What one sync writes: reminders to save, and ids to delete. */
     data class Plan(val upserts: List<Reminder>, val deletes: List<Long>) {
         val isEmpty get() = upserts.isEmpty() && deletes.isEmpty()

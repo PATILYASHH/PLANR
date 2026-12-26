@@ -4,11 +4,11 @@ import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.alarm.AlarmGroup
 import com.exosynk.planr.alarm.AlarmScheduler
 import com.exosynk.planr.alarm.AlarmTime
-import com.exosynk.planr.data.db.dayBit
 import com.exosynk.planr.notes.Note
 import com.exosynk.planr.reminder.Reminder
 import com.exosynk.planr.reminder.ReminderTime
 import com.exosynk.planr.reminder.Repeat
+import com.exosynk.planr.time.dayBit
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -17,14 +17,6 @@ import java.time.ZoneId
 
 /** A reminder on one calendar day (repeating reminders appear on every day they recur). */
 data class ReminderOccurrence(val reminder: Reminder, val at: LocalDateTime, val isNext: Boolean)
-
-data class DayAgenda(
-    val alarms: List<Pair<Alarm, LocalTime>> = emptyList(),
-    val reminders: List<ReminderOccurrence> = emptyList(),
-    val notes: List<Note> = emptyList(),
-) {
-    val isEmpty get() = alarms.isEmpty() && reminders.isEmpty() && notes.isEmpty()
-}
 
 /** Pure calendar math (unit-tested): what happens on which day. */
 object CalendarModel {

@@ -7,3 +7,9 @@ It uses the following open-source software, each under the Apache License 2.0:
 - Kotlin and kotlinx.coroutines (JetBrains s.r.o. and contributors)
 - Android Jetpack: Compose, Material 3, Material Icons, Core, Activity, Lifecycle, Room
   (The Android Open Source Project)
+
+It includes these fonts, each under the SIL Open Font License 1.1 (full texts in
+app/src/main/assets/licenses):
+- Sora (The Sora Project Authors, https://github.com/sora-xor/sora-font)
+- Manrope (The Manrope Project Authors, https://github.com/googlefonts/manrope)
+- Inter (The Inter Project Authors, https://github.com/rsms/inter)

@@ -1,14 +1,17 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">PLANR</string>
-    <string name="accessibility_description">PLANR uses this service to see which app is in the foreground so it can show mindful pauses, enforce your schedules and keep Off-Grid Mode locked. PLANR does not read what you type, does not collect screen content and has no internet access.</string>
-    <string name="widget_description">Screen time, Off-Grid status, level and streak</string>
-    <string name="widget_today_description">Today: next alarm and what\'s due</string>
-    <string name="widget_quick_add_description">Quick add a reminder, alarm or note</string>
-    <string name="widget_add">+ Add</string>
-    <string name="widget_nothing_due">Nothing due today 🎉</string>
-    <string name="widget_qa_reminder">✨\nReminder</string>
-    <string name="widget_qa_alarm">⏰\nAlarm</string>
-    <string name="widget_qa_note">📝\nNote</string>
-    <string name="widget_qa_focus">🎯\nFocus</string>
+    <string name="share_label">Add to PLANR</string>
+    <string name="widget_next">What\'s next</string>
+    <string name="widget_next_description">What\'s next today, and how much is left</string>
+    <string name="widget_today">Your day</string>
+    <string name="widget_today_description">Your day: what\'s due, your events and the next alarm</string>
+    <string name="widget_quick_add_description">Add a reminder, an alarm or a note</string>
+    <string name="widget_add">Add to your day</string>
+    <string name="widget_reminder">Reminder</string>
+    <string name="widget_alarm">Alarm</string>
+    <string name="widget_note">Note</string>
+    <string name="widget_new_reminder">New reminder</string>
+    <string name="widget_new_alarm">New alarm</string>
+    <string name="widget_new_note">New note</string>
 </resources>

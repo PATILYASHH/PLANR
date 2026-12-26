@@ -16,13 +16,14 @@ data class ReminderCategory(
     val color: Int,
 )
 
-enum class Repeat(val title: String) {
-    NONE("Doesn't repeat"),
-    DAILY("Every day"),
-    WEEKDAYS("Weekdays"),
-    WEEKLY("Every week"),
-    MONTHLY("Every month"),
-    YEARLY("Every year"),
+/** @param often how it reads after a time: "18:00, weekly". */
+enum class Repeat(val title: String, val often: String) {
+    NONE("Doesn't repeat", ""),
+    DAILY("Every day", "daily"),
+    WEEKDAYS("Weekdays", "on weekdays"),
+    WEEKLY("Every week", "weekly"),
+    MONTHLY("Every month", "monthly"),
+    YEARLY("Every year", "yearly"),
 }
 
 enum class ContactAction(val verb: String) {
@@ -33,9 +34,9 @@ enum class ContactAction(val verb: String) {
 
 data class ReminderContact(val name: String, val number: String, val action: ContactAction = ContactAction.CALL)
 
-enum class AlertStyle(val title: String) {
-    NOTIFICATION("Notification"),
-    ALARM("Alarm (full screen, rings)"),
+enum class AlertStyle(val title: String, val detail: String) {
+    NOTIFICATION("Notification", "A message with a sound"),
+    ALARM("Alarm", "Fills the screen and rings until you stop it"),
 }
 
 @Entity(tableName = "reminders")
@@ -122,8 +123,8 @@ interface ReminderDao {
     @Query("UPDATE reminders SET noteId = NULL WHERE noteId = :noteId")
     suspend fun unlinkNote(noteId: Long)
 
-    @Query("DELETE FROM reminders WHERE completed = 1")
-    suspend fun deleteCompleted()
+    @Query("UPDATE reminders SET noteId = :noteId WHERE id IN (:ids) AND noteId IS NULL")
+    suspend fun linkNote(noteId: Long, ids: List<Long>)
 
     @Query("DELETE FROM reminders")
     suspend fun deleteAll()

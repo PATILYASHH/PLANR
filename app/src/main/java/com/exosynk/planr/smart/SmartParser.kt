@@ -2,6 +2,7 @@ package com.exosynk.planr.smart
 
 import com.exosynk.planr.reminder.ContactAction
 import com.exosynk.planr.reminder.Repeat
+import com.exosynk.planr.time.dayBit
 import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -24,9 +25,11 @@ data class SmartResult(
     /** A date but no time: an all-day reminder. */
     val allDay: Boolean = false,
     val repeat: Repeat = Repeat.NONE,
-    /** Alarm repeat days (bit 0 = Monday); 0 = once. */
+    /** The days it repeats on, for an alarm (bit 0 = Monday); 0 = once. */
     val alarmDays: Int = 0,
     val contact: ContactIntent? = null,
+    /** The words as they were typed. */
+    val typed: String = "",
 )
 
 /**
@@ -56,17 +59,16 @@ object SmartParser {
         "today", "tomorrow", "tonight", "asap", "now", "later", "again", "please",
     )
 
-    fun parse(input: String, now: LocalDateTime = LocalDateTime.now()): SmartResult {
+    /** @param day what a text that names no day is for; null is as soon as it can be. */
+    fun parse(input: String, now: LocalDateTime = LocalDateTime.now(), day: LocalDate? = null): SmartResult {
+        val typed = input.replace(Regex("\\s+"), " ").trim()
         val text = Hinglish.normalize(input).replace(Regex("\\s+"), " ")
-        if (text.isEmpty()) return SmartResult(SmartKind.REMINDER, "")
+        if (text.isEmpty()) return SmartResult(SmartKind.REMINDER, "", at = day?.atStartOfDay(), allDay = day != null)
 
         // ---- notes: "note: …" / "jot …" ----
         Regex("^(note|notes|jot|jot down|write down|idea)\\s*[:\\-]?\\s+(.+)$", opt).find(text)?.let { m ->
-            val content = m.groupValues[2].trim()
-            val lines = content.split(Regex("(?<=[.!?])\\s+|\\n"), limit = 2)
-            val title = if (content.length <= 60) content else lines.first().take(60)
-            val body = if (content.length <= 60) "" else content
-            return SmartResult(SmartKind.NOTE, title.capitalizeFirst(), body = body)
+            val (title, body) = asNote(m.groupValues[2].trim())
+            return SmartResult(SmartKind.NOTE, title, body = body, typed = typed)
         }
 
         var w = " $text "
@@ -162,6 +164,8 @@ object SmartParser {
             }
         }
         if (date == null && repeatWeekday != null) date = today.with(TemporalAdjusters.nextOrSame(repeatWeekday!!))
+        val dayNamed = date != null || at != null
+        if (!dayNamed) date = day
 
         // ---- time ----
         var time: LocalTime? = null
@@ -230,7 +234,9 @@ object SmartParser {
             when {
                 tm != null -> {
                     var candidate = (d ?: today).atTime(tm)
-                    if (d == null && !candidate.isAfter(now)) candidate = candidate.plusDays(1)
+                    if (!candidate.isAfter(now)) {
+                        if (d == null) candidate = candidate.plusDays(1) else if (repeatWeekday != null) candidate = candidate.plusWeeks(1)
+                    }
                     at = candidate
                 }
                 d != null && kind != SmartKind.ALARM -> {
@@ -238,6 +244,11 @@ object SmartParser {
                     allDay = true
                 }
             }
+        }
+
+        // "Weekdays at 7", said on a Friday evening, starts on Monday.
+        if (alarmDays != 0 && !dayNamed) {
+            at = at?.let { first -> generateSequence(first) { it.plusDays(1) }.first { alarmDays and dayBit(it.dayOfWeek) != 0 } }
         }
 
         // ---- contact: "call (to) parth", "message mom", "whatsapp rahul sharma" ----
@@ -266,10 +277,17 @@ object SmartParser {
             title = title,
             at = at,
             allDay = allDay,
-            repeat = if (kind == SmartKind.ALARM) Repeat.NONE else repeat,
-            alarmDays = if (kind == SmartKind.ALARM) alarmDays else 0,
+            repeat = repeat,
+            alarmDays = alarmDays,
             contact = contact,
+            typed = typed,
         )
+    }
+
+    /** Short words are a title; anything longer gets its first sentence as one and is kept whole below it. */
+    internal fun asNote(words: String): Pair<String, String> {
+        if (words.length <= 60) return words.capitalizeFirst() to ""
+        return words.split(Regex("(?<=[.!?])\\s+"), limit = 2).first().take(60).capitalizeFirst() to words
     }
 
     private fun toTime(hour: Int, minute: Int, meridiem: String): LocalTime? {

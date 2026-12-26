@@ -2,6 +2,18 @@
 
 All notable changes to PLANR. Full notes for each release are in [release-notes/](release-notes/) and on the [Releases](https://github.com/PATILYASHH/PLANR/releases) page.
 
+## 0.9.0 (2026-12-26)
+- **PLANR now does one thing: it plans your day.** Habit is gone: app limits and pauses, Focus, Off-Grid, screen time, streaks, Wind Down and Eye Care. **The update deletes its history from your phone.** Alarms, reminders, notes and routines stay.
+- **Far fewer permissions.** No Accessibility service, no usage access, no device admin.
+- **New design.** Today, Reminders, Alarms (with Routines) and Notes, with their names always showing; ➕, Search and Settings on every tab. Today lists what is overdue first, then all-day things, then your day in time order.
+- **Three themes:** Classic, Noir and Glass. Classic and Noir come in light and dark. Wallpaper colours (Material You) are gone.
+- **For everyone:** large things to tap, readable colours, names and states for screen readers, room for the largest text, and nothing that only works by swiping or by colour.
+- **AI suggestions are on Today** too, each with Accept and Reject.
+- **Routines** start at a set time, when you stop an alarm, or by hand. Those that started with a charger, low battery, headphones or an app are kept and are now run by hand.
+- **Widgets and the ringing screen** follow your theme. Stop asks for a second tap, so that a sleepy touch doesn't switch an alarm off.
+- **Backups** from older versions still restore, without Habit. PLANR 0.8 and older can't read a backup from 0.9.
+- Fixed: routines that were edited, deleted or replaced by a restore while they ran left the phone silent; a change made while a backup was being written could be taken for saved; "weekdays at 7" typed on a Friday evening landed on Saturday; "sunscreen" was read as Sunday; lists forgot how far you had scrolled.
+
 ## 0.8.2 (2026-12-24)
 - AI suggestions from CONECTR go in once, even if CONECTR missed your answer; missed answers are sent again when PLANR opens, and a suggestion PLANR can't save is reported as failed.
 

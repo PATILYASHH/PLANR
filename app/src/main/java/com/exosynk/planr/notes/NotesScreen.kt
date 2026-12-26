@@ -1,167 +1,161 @@
 package com.exosynk.planr.notes
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
 import androidx.compose.foundation.lazy.staggeredgrid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Notifications
-import androidx.compose.material.icons.outlined.PushPin
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.text
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.exosynk.planr.PlanrApp
-import com.exosynk.planr.ui.components.Gap
-import com.exosynk.planr.ui.components.ModuleHeader
+import com.exosynk.planr.reminder.Reminder
+import com.exosynk.planr.smart.Drafts
+import com.exosynk.planr.time.TimeText
+import com.exosynk.planr.ui.components.ChipRow
+import com.exosynk.planr.ui.components.EmptyCard
+import com.exosynk.planr.ui.components.Pic
+import com.exosynk.planr.ui.components.PlanrCard
+import com.exosynk.planr.ui.components.PlanrChip
+import com.exosynk.planr.ui.components.SectionHead
+import com.exosynk.planr.ui.components.besideLine
+import com.exosynk.planr.ui.components.onceRead
+import com.exosynk.planr.ui.components.rememberNow
+import com.exosynk.planr.ui.components.withMargins
+import com.exosynk.planr.ui.theme.Glyph
+import com.exosynk.planr.ui.theme.PlanrTheme
+import com.exosynk.planr.ui.theme.noteTint
+import kotlinx.coroutines.flow.combine
+import java.time.LocalDateTime
+import java.time.ZoneId
 
-/** Card colours (index 0 = default surface). Muted so they work on the dark theme. */
-val NOTE_COLORS = listOf(
-    0x00000000, 0xFF2A3354, 0xFF1F3B30, 0xFF3D3320, 0xFF402626, 0xFF33264A, 0xFF1C3A40, 0xFF3A3A3A,
-).map { it.toInt() }
+/** Which notes are shown. */
+private enum class Show(val title: String) { ALL("All"), CHECKLISTS("Checklists"), ARCHIVED("Archived") }
 
-/** The same eight choices, as light pastels for the light theme. */
-private val NOTE_COLORS_LIGHT = listOf(
-    0x00000000, 0xFFDDE3FF, 0xFFD6F5E5, 0xFFFFF1CC, 0xFFFFDAD6, 0xFFEADCFF, 0xFFD3F2F7, 0xFFE6E7EB,
-).map { it.toInt() }
+private class Saved(val notes: List<Note>, val reminders: Map<Long?, List<Reminder>>)
 
-@Composable
-fun noteColor(index: Int): Color {
-    if (index <= 0 || index >= NOTE_COLORS.size) return MaterialTheme.colorScheme.surfaceContainer
-    return Color(if (com.exosynk.planr.ui.theme.isLightScheme()) NOTE_COLORS_LIGHT[index] else NOTE_COLORS[index])
+private val GAP = 12.dp
+
+/** Two columns, unless the text is so large that only a word or two would fit on a line. */
+private object Columns : StaggeredGridCells {
+    override fun Density.calculateCrossAxisCellSizes(availableSize: Int, spacing: Int): IntArray {
+        val half = (availableSize - spacing) / 2
+        return if (half >= 120.dp.toPx() * fontScale) intArrayOf(half, half) else intArrayOf(availableSize)
+    }
 }
 
-/** [onOpen] gets a note id, 0 for a new text note or -1 for a new checklist. */
+/** The notes as cards, pinned ones first. */
 @Composable
-fun NotesScreen(modifier: Modifier, onOpen: (Long) -> Unit) {
+fun NotesScreen(room: PaddingValues, top: @Composable () -> Unit, open: (String) -> Unit, clock: () -> LocalDateTime = LocalDateTime::now) {
     val app = PlanrApp.instance
-    val notes by app.db.noteDao().observeAll().collectAsState(initial = emptyList())
-    val reminders by app.db.reminderDao().observeAll().collectAsState(initial = emptyList())
-    var query by rememberSaveable { mutableStateOf("") }
-    var archived by rememberSaveable { mutableStateOf(false) }
+    val t = TimeText.of(LocalContext.current)
+    val now = rememberNow(clock)
+    // Null until it is read: an empty tab would flash by first.
+    val saved = remember {
+        combine(app.db.noteDao().observeAll(), app.db.reminderDao().observeAll()) { notes, reminders -> Saved(notes, reminders.groupBy { it.noteId }) }
+    }.collectAsState(null).value
+    var picked by rememberSaveable { mutableStateOf(Show.ALL.name) }
+    val show = Show.entries.firstOrNull { it.name == picked } ?: Show.ALL
 
-    val withReminder = reminders.filter { !it.completed }.mapNotNull { it.noteId }.toSet()
-    val shown = notes.filter { it.archived == archived }.filter { n ->
-        query.isBlank() || n.title.contains(query, true) || n.preview.contains(query, true)
+    val shown = saved?.notes.orEmpty().filter { it.archived == (show == Show.ARCHIVED) && (it.isChecklist || show != Show.CHECKLISTS) }
+    val (pinned, others) = shown.partition { it.pinned }
+    val card = @Composable { n: Note ->
+        NoteCard(n, n.foot(t, now, saved?.reminders?.get(n.id).orEmpty(), ZoneId.systemDefault())) { open("note:${n.id}") }
     }
 
-    Box(modifier.fillMaxSize()) {
-        LazyVerticalStaggeredGrid(
-            columns = StaggeredGridCells.Fixed(2),
-            contentPadding = PaddingValues(20.dp, 24.dp, 20.dp, 120.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalItemSpacing = 10.dp,
-        ) {
-            item(span = StaggeredGridItemSpan.FullLine) {
-                Column {
-                    ModuleHeader("Notes", "Ideas, lists and anything worth keeping.")
-                    Gap(12.dp)
-                    OutlinedTextField(
-                        value = query,
-                        onValueChange = { query = it },
-                        leadingIcon = { Icon(Icons.Default.Search, null) },
-                        placeholder = { Text("Search notes") },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                    Gap(8.dp)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilterChip(selected = !archived, onClick = { archived = false }, label = { Text("Notes") })
-                        FilterChip(selected = archived, onClick = { archived = true }, label = { Text("Archived") })
+    val wide = StaggeredGridItemSpan.FullLine
+    LazyVerticalStaggeredGrid(
+        Columns, Modifier.fillMaxSize(), onceRead(saved != null) { rememberLazyStaggeredGridState() },
+        contentPadding = room.withMargins(), horizontalArrangement = Arrangement.spacedBy(GAP),
+    ) {
+        item("top", span = wide) { top() }
+        if (saved == null) return@LazyVerticalStaggeredGrid
+        item("chips", span = wide) {
+            ChipRow(Modifier.padding(top = 4.dp, bottom = if (pinned.isEmpty()) GAP else 0.dp)) {
+                Show.entries.forEach { PlanrChip(it.title, { picked = it.name }, selected = it == show) }
+            }
+        }
+        if (shown.isEmpty()) {
+            item("nothing", span = wide) {
+                when (show) {
+                    Show.ALL -> EmptyCard("No notes yet", "For whatever has no time: ideas, lists, things to look up.", "Add a note") { open("note:0") }
+                    Show.CHECKLISTS -> EmptyCard("No checklists yet", "A checklist is a note with lines to tick off.", "Add a checklist") {
+                        Drafts.note = Note(isChecklist = true)
+                        open("note:0")
                     }
-                    if (shown.isEmpty()) {
-                        com.exosynk.planr.ui.components.EmptyState(
-                            Icons.Outlined.Checklist,
-                            when {
-                                query.isNotBlank() -> "No notes match “$query”"
-                                archived -> "No archived notes"
-                                else -> "No notes yet"
-                            },
-                            if (query.isBlank() && !archived) "Tip: during Off-Grid you can jot thoughts from the lock screen." else "",
-                        )
-                    }
+                    Show.ARCHIVED -> EmptyCard("Nothing archived", "Archive a note to put it away without deleting it.")
                 }
             }
-            items(shown, key = { it.id }) { n -> NoteCard(n, n.id in withReminder) { onOpen(n.id) } }
         }
-        Column(Modifier.align(Alignment.BottomEnd).padding(20.dp), horizontalAlignment = Alignment.End) {
-            SmallFloatingActionButton(onClick = { onOpen(NEW_CHECKLIST) }) {
-                Icon(Icons.Outlined.Checklist, contentDescription = "New checklist")
+        if (pinned.isNotEmpty()) {
+            item("pinned", span = wide) { SectionHead("Pinned") }
+            items(pinned, key = { it.id }, span = { wide }) { card(it) }
+            if (others.isNotEmpty()) item("others", span = wide) { SectionHead("Other notes", top = 20.dp - GAP) }
+        }
+        items(others, key = { it.id }) { card(it) }
+    }
+}
+
+/** How many lines of a list are on its card. One more takes no more room than saying that there is one. */
+private const val LINES = 5
+
+@Composable
+private fun NoteCard(n: Note, foot: String, onClick: () -> Unit) {
+    val look = PlanrTheme.look
+    PlanrCard(Modifier.padding(bottom = GAP), onClick, tint = look.noteTint(n.color), padding = PaddingValues(horizontal = 16.dp, vertical = 14.dp)) {
+        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            if (n.title.isNotBlank() || n.pinned) {
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val style = look.type.cardTitle.copy(fontSize = 16.sp)
+                    if (n.title.isNotBlank()) Text(n.title, Modifier.weight(1f).alignByBaseline(), style = style, color = look.text)
+                    else Spacer(Modifier.weight(1f))
+                    // The head above says it in words.
+                    if (n.pinned) Pic(Glyph.PIN, besideLine(style), size = 18.dp, tint = look.text)
+                }
             }
-            Gap(12.dp)
-            ExtendedFloatingActionButton(
-                onClick = { onOpen(0L) },
-                icon = { Icon(Icons.Default.Add, null) },
-                text = { Text("New note") },
-            )
+            if (n.isChecklist) {
+                val items = n.items
+                val few = if (items.size <= LINES + 1) items else items.take(LINES)
+                few.forEach { Line(it) }
+                if (few.size < items.size) Text("and ${items.size - few.size} more", style = look.type.body, color = look.text)
+            } else if (n.body.isNotBlank()) {
+                Text(shortened(n.body), style = look.type.body, color = look.text)
+            }
+            Text(foot, Modifier.padding(top = 2.dp), style = look.type.small, color = if (n.color == 0) look.muted else look.text)
         }
     }
 }
 
-const val NEW_CHECKLIST = -1L
-
 @Composable
-private fun NoteCard(n: Note, hasReminder: Boolean, onClick: () -> Unit) {
-    Card(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = noteColor(n.color)),
-    ) {
-        Column(Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.Top) {
-                if (n.title.isNotBlank()) {
-                    Text(
-                        n.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f),
-                    )
-                } else {
-                    Box(Modifier.weight(1f))
-                }
-                if (n.pinned) Icon(Icons.Outlined.PushPin, "Pinned", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                if (hasReminder) Icon(Icons.Outlined.Notifications, "Has a reminder", Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            if (n.preview.isNotBlank()) {
-                if (n.title.isNotBlank()) Gap(4.dp)
-                Text(
-                    n.preview,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 10,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-        }
+private fun Line(item: ChecklistItem) {
+    val look = PlanrTheme.look
+    val words = shortened(item.text, most = 60, lines = 1)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Pic(if (item.done) Glyph.CHECKBOX else Glyph.CHECKBOX_EMPTY, besideLine(look.type.body), size = 20.dp, tint = look.text, line = true)
+        Text(
+            words, Modifier.alignByBaseline().semantics { if (item.done) text = AnnotatedString("$words, done") },
+            style = look.type.body, color = look.text,
+        )
     }
 }

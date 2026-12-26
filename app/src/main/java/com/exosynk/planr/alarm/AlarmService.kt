@@ -27,12 +27,11 @@ import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.R
-import com.exosynk.planr.data.Progression
 import com.exosynk.planr.engine.Notifier
-import com.exosynk.planr.engine.PlanrAccessibilityService
 import com.exosynk.planr.reminder.Reminders
 import com.exosynk.planr.routine.RoutineEngine
 import com.exosynk.planr.routine.RoutineEvent
+import com.exosynk.planr.time.TimeText
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -43,8 +42,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
+import java.time.LocalTime
 
 /** Receives AlarmManager fires and notification buttons, and hands them to [AlarmService]. */
 class AlarmReceiver : BroadcastReceiver() {
@@ -78,7 +76,7 @@ class AlarmReceiver : BroadcastReceiver() {
 /**
  * Rings an alarm or an alarm-style reminder: sound on the alarm stream (per-alarm
  * volume, optional fade-in), vibration pattern, optional read-aloud, a full-screen
- * notification, snooze/dismiss and a 5-minute auto-silence.
+ * notification, Snooze and Stop, and silence after 5 minutes.
  */
 class AlarmService : Service() {
 
@@ -131,6 +129,7 @@ class AlarmService : Service() {
 
     private suspend fun ring(kind: Kind, id: Long, isSnooze: Boolean) {
         val app = PlanrApp.instance
+        val time = TimeText.of(this).time(LocalTime.now())
         val ring: Ring
         when (kind) {
             Kind.ALARM -> {
@@ -149,8 +148,8 @@ class AlarmService : Service() {
                 ring = Ring(
                     kind = kind,
                     id = id,
-                    title = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date()),
-                    subtitle = alarm.label.ifBlank { "Alarm" },
+                    title = time,
+                    subtitle = alarm.name,
                     canSnooze = alarm.snoozeEnabled && (left == null || left > 0),
                     snoozeMinutes = alarm.snoozeMinutes,
                     snoozesLeft = left,
@@ -158,7 +157,7 @@ class AlarmService : Service() {
                     morningBrief = alarm.morningBrief,
                 )
                 val speech = if (alarm.readAloud) {
-                    "It's ${DateFormat.getTimeInstance(DateFormat.SHORT).format(Date())}." +
+                    "It's $time." +
                         (if (alarm.label.isNotBlank()) " ${alarm.label}." else "")
                 } else null
                 show(ring)
@@ -168,7 +167,7 @@ class AlarmService : Service() {
                 ring = Ring(
                     kind = kind,
                     id = 0,
-                    title = DateFormat.getTimeInstance(DateFormat.SHORT).format(Date()),
+                    title = time,
                     subtitle = "Test alarm",
                     canSnooze = false,
                     snoozeMinutes = 5,
@@ -218,18 +217,10 @@ class AlarmService : Service() {
      * Opens the full-screen alarm right away. The notification's full-screen intent does
      * this when the phone is locked or the screen is off; launching directly also covers
      * an unlocked phone in use, and phones where the full-screen intent is denied.
-     * Android allows the direct launch when "Display over other apps" is granted or the
-     * PLANR accessibility service is on.
+     * Android allows the direct launch when "Display over other apps" is granted.
      */
     private fun launchRingScreen() {
-        val canLaunch = Settings.canDrawOverlays(this)
-        val svc = PlanrAccessibilityService.instance
-        runCatching {
-            when {
-                canLaunch -> startActivity(AlarmRingActivity.intent(this))
-                svc != null -> svc.startActivity(AlarmRingActivity.intent(svc))
-            }
-        }
+        if (Settings.canDrawOverlays(this)) runCatching { startActivity(AlarmRingActivity.intent(this)) }
     }
 
     /** Turns the screen on for the alarm (the ring screen then keeps it on). */
@@ -278,14 +269,12 @@ class AlarmService : Service() {
         val app = PlanrApp.instance
         when (ring.kind) {
             Kind.ALARM -> {
-                val noSnooze = AlarmScheduler.snoozesUsed(this, ring.id) == 0
                 AlarmScheduler.cancelSnooze(this, ring.id)
                 AlarmScheduler.resetSnoozes(this, ring.id)
                 getSystemService(NotificationManager::class.java)?.cancel(Notifier.snoozedId(ring.id))
                 if (missed) {
                     Notifier.missedAlarm(this, ring.subtitle)
                 } else {
-                    app.progress.update { Progression.wokeUp(it, noSnooze) }
                     RoutineEngine.post(RoutineEvent.AlarmDismissed(ring.id))
                     if (ring.morningBrief) _briefFor.value = ring.id
                 }
@@ -466,7 +455,7 @@ class AlarmService : Service() {
             b.addAction(0, "Snooze", servicePending(this, ACTION_SNOOZE, 2))
         }
         if (ring.challenge == DismissChallenge.NONE) {
-            b.addAction(0, if (ring.kind == Kind.REMINDER) "Complete" else "Dismiss", servicePending(this, ACTION_DISMISS, 3))
+            b.addAction(0, if (ring.kind == Kind.REMINDER) "Done" else "Stop", servicePending(this, ACTION_DISMISS, 3))
         }
         return b.build()
     }

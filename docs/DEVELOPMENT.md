@@ -6,57 +6,84 @@ Build, release and architecture notes. Start with [CONTRIBUTING.md](../CONTRIBUT
 
 Releases must be signed with the ExoSynk Labs key: see [SIGNING.md](SIGNING.md).
 
-
-1. Write `release-notes/vX.Y.Z.md`.
+1. Write `release-notes/vX.Y.Z.md` and add the version to `CHANGELOG.md`.
 2. Set `VERSION` to `X.Y.Z` and push to `main`. You can also use **Actions → Release APK →
    Run workflow**, or push a `vX.Y.Z` tag.
 3. The **Release APK** workflow builds `PLANR-X.Y.Z.apk`, signs it with the
-   ExoSynk Labs key from repo secrets, and publishes the GitHub Release. 0.x
-   versions are marked pre-release.
+   ExoSynk Labs key from repo secrets, and publishes the GitHub Release.
 
-`versionCode` comes from the tag: `MAJOR*10000 + MINOR*100 + PATCH`.
+`versionCode` comes from the version: `MAJOR*10000 + MINOR*100 + PATCH`.
+
+`website/` goes live with every push to `main` that changes it, so change it together with the release it describes.
 
 ## Build
 
-Every push to `main` builds a debug APK on GitHub Actions. Download it from the
-latest run's **Artifacts** section.
+Every pull request and every push to `main` builds a debug APK on GitHub Actions. Download it
+from the run's **Artifacts** section.
 
 Local build requirements: Android Studio (latest), JDK 21, Android SDK 36.
 
 ```bash
 ./gradlew assembleDebug        # app/build/outputs/apk/debug/
-./gradlew testDebugUnitTest    # schedules, lockdown, XP, alarms, reminders, routines, smart parser, calendar, backup
+./gradlew testDebugUnitTest    # everything below, without a phone
 ```
 
-## First run
+A debug APK is a **test version**: it has its own app ID (`com.exosynk.planr.debug`) and name
+(**PLANR Test**), so it installs beside the real PLANR and never touches its data. CONECTR only
+talks to the signed PLANR, so XPENC dues and AI suggestions can't be tried in the test version.
 
-1. Open PLANR → **Finish setup**.
-2. Turn on **PLANR** under Accessibility.
-3. Grant **Usage access**.
-4. Add a shield, create a schedule, or go Off-Grid.
-5. In **Alarm**, allow notifications and full-screen alarms if PLANR asks.
+## Tests, and pictures of the screens
 
-## How Off-Grid works
+The unit tests cover the logic (times, repeats, smart input, routines, backups old and new) and
+the screens. The screens run on real Android code through [Robolectric](https://robolectric.org),
+in all five looks, at normal text size and with everything enlarged. A test fails when something
+to tap has no name, is smaller than 48 dp, or when text is cut off. `LookTest` measures the contrast of
+every theme's colours.
 
-An `AccessibilityService` listens only for window-state changes (which app is
-in front). While a session is active, any package outside the allow-list makes
-PLANR bring `LockActivity` to the front. Session state is stored in
-SharedPreferences, so it survives process death and reboot. When the service
-reconnects after boot, it re-locks right away.
+To see the screens, name a folder and draw them:
+
+```bash
+PLANR_SHOTS="$PWD/build/shots" ./gradlew :app:testDebugUnitTest --rerun --tests '*InEvery*'
+```
+
+What a test can't show is how a phone behaves: ringing over the lock screen, exact timing and
+TalkBack by ear. Try those on a phone, with **Settings → Notifications → Ring a test alarm**.
+
+## How it works
+
+- **Screens.** `ui/PlanrRoot.kt` holds the four tabs and the pages on top of them; there is no
+  navigation library. A theme is a `Look` (`ui/theme/`): colours, shapes and type that the parts in
+  `ui/components/` draw with. Screens use those parts, so a new screen is accessible and themed
+  by using them too.
+- **Alarms and reminders.** `AlarmScheduler` and `ReminderScheduler` set the next exact alarm for
+  each. `AlarmReceiver` starts `AlarmService`, which rings, and `AlarmRingActivity` fills the
+  screen. Everything is set again when the phone starts, the clock or time zone changes, or PLANR is updated.
+- **Routines.** `RoutineEngine` runs the steps, remembers how things were, and puts them back when
+  the routine ends.
+- **About once an hour** `HourlyJob` saves the day's backup, brings in XPENC's dues, writes the
+  widgets again and looks whether a routine should have started or ended.
+- **Backups.** `data/Backup.kt` writes format version 3. Versions 1 and 2 can still be restored;
+  what they hold about Habit is left out. PLANR 0.8 and older refuse a version 3 backup.
+- **Database.** Room, version 7. Every change needs a `Migration` and the exported schema in
+  `app/schemas/`. `MigrationTest` runs the update on a database from an older version.
+- **Update from 0.8.** `HabitCleanup` runs once: it ends what Habit had left switched on, keeps its
+  routines as far as they can still run, and deletes what it had saved.
 
 ## Project layout
 
 ```
 app/src/main/java/com/exosynk/planr/
-├── PlanrApp.kt                  service locator, reschedules everything on start
-├── alarm/                       alarms & groups: scheduler, ringing service, ring screen, editor
-├── reminder/                    reminders & categories: scheduler, receiver, screens
+├── PlanrApp.kt                  service locator, sets everything again on start
+├── HabitCleanup.kt              the first start after updating from 0.8 or older
+├── today/                       Today: the order of a day, day picker, the phone's calendar
+├── reminder/                    reminders & lists: scheduler, receiver, screens
+├── alarm/                       alarms & groups: scheduler, ringing service, ringing screen, screens
+├── routine/                     routines: model/codec, engine (start, steps, put back), screens
 ├── notes/                       notes & checklists
-├── routine/                     routines: model/codec, engine (triggers, actions, undo), screens
-├── today/                       Today hub: calendar model and screen, cross-module summary
-├── smart/                       smart input parser, contact lookup, smart bar and contact bar
-├── data/                        Room DB, Off-Grid/settings/progress stores, stats, backup
-├── admin/                       optional uninstall protection
-├── engine/                      accessibility service, Enforcer, Off-Grid scheduler, routines, notifications
-└── ui/                          Compose: screens, lock, intercept, widget, components
+├── smart/                       smart input, contact lookup, Add sheet, share target
+├── connect/                     CONECTR: XPENC dues, AI suggestions, pulled backups
+├── data/                        Room database, settings, backup, auto-backup, crash log
+├── engine/                      notifications, hourly job, start after a restart, Quick add tile
+├── time/                        times and dates in words, time windows
+└── ui/                          Compose: tabs and pages, theme, components, settings, search, first run, widgets
 ```
