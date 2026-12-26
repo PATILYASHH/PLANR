@@ -3,8 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>PLANR — Plan your day. Guard your attention.</title>
-  <meta name="description" content="PLANR is a free, open-source, offline-first day planner and habit guard for Android. Alarms, reminders, notes, routines, Focus and Off-Grid Mode — with no internet permission. Launching on Google Play 5 December 2026.">
+  <title>PLANR — Plan your day, all on your phone.</title>
+  <meta name="description" content="PLANR by ExoSynk Labs is a free, open-source, offline-first day planner for Android. Reminders, alarms, routines and notes on one Today screen, in three themes, with no internet permission.">
+  <meta name="author" content="ExoSynk Labs">
   <link rel="canonical" href="https://planr.exosynk.com/">
   <meta name="theme-color" content="#0b0c10" media="(prefers-color-scheme: dark)">
   <meta name="theme-color" content="#f6f7fb" media="(prefers-color-scheme: light)">
@@ -14,8 +15,8 @@
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="PLANR">
   <meta property="og:url" content="https://planr.exosynk.com/">
-  <meta property="og:title" content="PLANR — Plan your day. Guard your attention.">
-  <meta property="og:description" content="Offline-first day planner and habit guard for Android. No internet permission. Free and open source. Out 5 December 2026.">
+  <meta property="og:title" content="PLANR — Plan your day, all on your phone.">
+  <meta property="og:description" content="Offline-first day planner for Android: reminders, alarms, routines and notes. No internet permission. Free and open source, by ExoSynk Labs.">
   <meta property="og:image" content="https://planr.exosynk.com/og.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
@@ -28,10 +29,10 @@
     "name": "PLANR",
     "operatingSystem": "Android 11+",
     "applicationCategory": "ProductivityApplication",
-    "description": "Offline-first day planner and habit guard for Android: alarms, reminders, notes, routines, Focus and Off-Grid Mode. No internet permission.",
+    "description": "Offline-first day planner for Android: reminders, alarms, routines and notes on one Today screen. No internet permission.",
     "url": "https://planr.exosynk.com/",
     "downloadUrl": "https://github.com/PATILYASHH/PLANR/releases/latest",
-    "softwareVersion": "0.6.0",
+    "softwareVersion": "0.9.0",
     "license": "https://www.apache.org/licenses/LICENSE-2.0",
     "offers": { "@type": "Offer", "price": "0", "priceCurrency": "USD" },
     "publisher": { "@type": "Organization", "name": "ExoSynk Labs", "url": "https://exosynk.com" }
@@ -55,7 +56,7 @@
     </a>
     <nav class="nav-links" aria-label="Main">
       <a href="#features">Features</a>
-      <a href="#off-grid">Off-Grid</a>
+      <a href="#themes">Themes</a>
       <a href="#privacy">Privacy</a>
       <a href="#faq">FAQ</a>
       <a href="https://github.com/PATILYASHH/PLANR">GitHub</a>
@@ -76,8 +77,8 @@
     <div class="wrap hero-grid">
       <div>
         <span class="pill" id="launchPill"><span class="dot" aria-hidden="true"></span><span id="launchPillText">Launching on Google Play · 5 December 2026</span></span>
-        <h1 id="hero-title">Plan your day.<br><span class="soft">Guard your attention.</span></h1>
-        <p class="lede">PLANR is the day planner that also protects the time you planned. Alarms, reminders, notes and routines, plus a mindful pause before distracting apps and an Off-Grid Mode that locks your phone down to calls. It all stays on your phone.</p>
+        <h1 id="hero-title">Plan your day.<br><span class="soft">All on your phone.</span></h1>
+        <p class="lede">Reminders, alarms, routines, notes and your phone's calendar, on one Today screen. PLANR doesn't have the internet permission, so your day stays with you.</p>
 
         <div class="countdown" id="countdown" aria-label="Time until launch" hidden>
           <div><b id="cd-d">00</b><span>days</span></div>
@@ -103,28 +104,12 @@
         </div>
       </div>
 
-      <div class="phone-stage" aria-hidden="true">
-        <div class="float-card a"><b>🌙 Off-Grid tonight</b><span>11 PM – 7 AM · calls only</span></div>
-        <div class="float-card b"><b>🛡️ Instagram</b><span>Breathe first. 12 of 30 min used.</span></div>
+      <div class="phone-stage">
         <div class="phone">
           <div class="screen">
-            <div class="notch"></div>
-            <div class="status"><span>9:41</span><span>● ● ▮</span></div>
-            <div class="head"><small>Saturday, 5 December</small><h4>Today</h4></div>
-            <div class="week">
-              <span>M</span><span>T</span><span>W</span><span>T</span><span>F</span><span>S</span><span>S</span>
-              <b>30</b><b class="mk">1</b><b>2</b><b class="mk">3</b><b>4</b><b class="on">5</b><b class="mk">6</b>
-            </div>
-            <div class="input" id="phoneInput"><span id="phoneTyped"></span><span class="caret"></span></div>
-            <div class="agenda" id="agenda">
-              <div class="item"><div class="ic" style="background:#2a2140">⏰</div><div class="t"><b>Wake up</b><span>6:30 AM · Weekdays</span></div><span class="chip">On</span></div>
-              <div class="item"><div class="ic" style="background:#1d2a3d">📅</div><div class="t"><b>PLANR launch 🚀</b><span>10:00 AM · Calendar</span></div></div>
-              <div class="item"><div class="ic" style="background:#1d3330">🎯</div><div class="t"><b>Focus block</b><span>2:00 PM · 50 min</span></div></div>
-              <div class="item"><div class="ic" style="background:#2b2433">📝</div><div class="t"><b>Groceries</b><span>Checklist · 2 of 5</span></div></div>
-            </div>
-            <div class="tabbar">
-              <span class="on"><i></i>Today</span><span><i></i>Alarm</span><span><i></i>Remind</span><span><i></i>Notes</span><span><i></i>Habit</span>
-            </div>
+            <div class="notch" aria-hidden="true"></div>
+            <div class="status" aria-hidden="true"><span>09:41</span><span>● ● ▮</span></div>
+            <img src="app-noir.webp" width="600" height="1298" fetchpriority="high" alt="PLANR's Today screen. An overdue electricity bill comes first, then the day in time order: a dentist's appointment at 10:30, an invoice to send at 13:00 and a call to Mum at 18:00.">
           </div>
         </div>
       </div>
@@ -135,18 +120,18 @@
   <section class="alt" aria-labelledby="why-title">
     <div class="wrap">
       <p class="eyebrow reveal">Why PLANR</p>
-      <h2 id="why-title" class="reveal">Plans you keep, not just plans you make.</h2>
-      <p class="section-lede reveal">Most planners only remind you. PLANR puts your day, your alarms and your screen-time habits in one app, so it can keep the time you set aside for what you set it aside for.</p>
+      <h2 id="why-title" class="reveal">One day, one place.</h2>
+      <p class="section-lede reveal">A reminder app, an alarm clock, a notes app and a calendar each know a part of your day. PLANR puts it all on one screen, in the order it happens.</p>
       <div class="pillars">
         <div class="pillar reveal">
           <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="3"/><path d="M3 9h18M8 2v4M16 2v4"/></svg></div>
           <h3>Plan</h3>
-          <p>Type it the way you'd say it. Reminders, alarms, notes and your phone's calendar all show up on one Today screen.</p>
+          <p>Type it the way you'd say it. Today shows what's overdue first, then your day in time order, with your phone's calendar in it.</p>
         </div>
         <div class="pillar reveal">
-          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/></svg></div>
-          <h3>Guard</h3>
-          <p>A breathing pause before distracting apps, daily limits, Focus blocks, and Off-Grid Mode for when you really mean it.</p>
+          <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M5 3L2 6M22 6l-3-3"/></svg></div>
+          <h3>Ring</h3>
+          <p>Alarms and reminders ring on time, over the lock screen and after a restart. Nothing has to reach a server first.</p>
         </div>
         <div class="pillar reveal">
           <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 018 0v4"/></svg></div>
@@ -166,8 +151,8 @@
         <p class="section-lede reveal" style="margin-bottom:24px">PLANR reads the time, the date, the repeat and the contact, entirely on your phone. It understands Hinglish too.</p>
         <ul class="ticks reveal">
           <li><span><b>Share into PLANR.</b> Share or select "Dentist Tue 4pm" in any app and it becomes a reminder.</span></li>
-          <li><span><b>One-tap actions.</b> "Call Parth" adds a Call, Message or WhatsApp button that's ready when the reminder goes off.</span></li>
-          <li><span><b>Quick Settings tiles and widgets</b> for adding something in a second.</span></li>
+          <li><span><b>One-tap actions.</b> "Call Parth" adds a Call button that's ready when the reminder goes off. Messages and WhatsApp work too.</span></li>
+          <li><span><b>A Quick Settings tile and three widgets</b> for adding something in a second.</span></li>
         </ul>
       </div>
       <div class="reveal">
@@ -190,47 +175,48 @@
     <div class="wrap">
       <div class="center">
         <p class="eyebrow reveal">Everything in one app</p>
-        <h2 id="feat-title" class="reveal">Five planners and a habit guard.</h2>
-        <p class="section-lede reveal">One app instead of five, all working together. Your alarm can start a routine, a routine can turn on Focus, and one backup covers everything.</p>
+        <h2 id="feat-title" class="reveal">What your day needs, in four tabs.</h2>
+        <p class="section-lede reveal">Today, Reminders, Alarms and Notes work together. Your alarm can start a routine, a note can remind you, and one backup covers everything.</p>
       </div>
       <div class="features">
-        <div class="feature reveal"><div class="em">📅</div><h3>Today</h3><p>A week and month calendar of reminders, notes, alarms and your phone's calendar events, with search across all of it.</p></div>
-        <div class="feature reveal"><div class="em">⏰</div><h3>Alarm</h3><p>Alarm groups, skip next, fade-in volume, snooze rules, math-to-dismiss and a morning brief. Full screen, even during Off-Grid.</p></div>
-        <div class="feature reveal"><div class="em">✅</div><h3>Reminders</h3><p>Repeats, early alerts, alarm-style alerts, categories, and swipe to complete with Undo.</p></div>
-        <div class="feature reveal"><div class="em">📝</div><h3>Notes</h3><p>Text and checklists, colours, pins, archive, and "remind me" to link a note to a reminder.</p></div>
-        <div class="feature reveal"><div class="em">🔁</div><h3>Routines</h3><p>If this, then that, undone when it ends. For example, "when I plug in at night, turn on DND and start Off-Grid."</p></div>
-        <div class="feature reveal"><div class="em">🛡️</div><h3>Shields</h3><p>A breathing pause and "why are you opening this?", daily time and open limits, and emergency passes.</p></div>
-        <div class="feature reveal"><div class="em">🎯</div><h3>Focus</h3><p>25, 50 or 90-minute blocks. Distracting apps are blocked during focus and open again on breaks.</p></div>
-        <div class="feature reveal"><div class="em">🛏️</div><h3>Wind Down &amp; Eye Care</h3><p>A bedtime nudge with automatic Do Not Disturb, and 20-20-20 eye breaks.</p></div>
-        <div class="feature reveal"><div class="em">📊</div><h3>Insights &amp; XP</h3><p>A five-week heatmap, top apps, streaks, levels and achievements for days you stayed on plan.</p></div>
+        <div class="feature reveal"><div class="em" aria-hidden="true">📅</div><h3>Today</h3><p>What's overdue, what lasts all day, then everything else in time order. Open any other day from the week or the month.</p></div>
+        <div class="feature reveal"><div class="em" aria-hidden="true">✅</div><h3>Reminders</h3><p>Repeats, early alerts, alerts that ring like an alarm, and your own lists in colours. Undo brings back what you ticked off or deleted.</p></div>
+        <div class="feature reveal"><div class="em" aria-hidden="true">⏰</div><h3>Alarms</h3><p>Groups with one switch, skip next, a quiet start, snooze rules, sums to stop it, and today's plan when you're up.</p></div>
+        <div class="feature reveal"><div class="em" aria-hidden="true">🔁</div><h3>Routines</h3><p>Do Not Disturb, sound, volume and more in one go: at a set time, when you stop an alarm, or with a tap. Put back when the routine ends.</p></div>
+        <div class="feature reveal"><div class="em" aria-hidden="true">📝</div><h3>Notes</h3><p>Text and checklists, colours, pins, an archive, and "Remind me" to link a note to a reminder.</p></div>
+        <div class="feature reveal"><div class="em" aria-hidden="true">🔎</div><h3>Search</h3><p>One search through your reminders, notes, alarms and routines, from every tab.</p></div>
+        <div class="feature reveal"><div class="em" aria-hidden="true">🧩</div><h3>Widgets</h3><p>The next thing, your whole day, or three buttons to add something. They follow your theme.</p></div>
+        <div class="feature reveal"><div class="em" aria-hidden="true">💾</div><h3>Backup</h3><p>Save one file, or pick a folder that PLANR saves to after every change. A second phone can use the same folder.</p></div>
+        <div class="feature reveal"><div class="em" aria-hidden="true">💡</div><h3>AI suggestions</h3><p>If you connect your AI app through CONECTR, it can suggest reminders and notes. Nothing goes in until you accept it.</p></div>
       </div>
     </div>
   </section>
 
-  <!-- ============ OFF-GRID ============ -->
-  <section id="off-grid" aria-labelledby="og-title">
-    <div class="wrap split rev">
-      <div>
-        <p class="eyebrow reveal">Off-Grid Mode</p>
-        <h2 id="og-title" class="reveal">Turn your smartphone into a calm phone.</h2>
-        <p class="section-lede reveal" style="margin-bottom:24px">Lock the whole phone for anywhere from 15 minutes to 24 hours. Home, Recents, Settings and every other app bounce back to the lock screen.</p>
-        <ul class="ticks reveal">
-          <li><span><b>Calls always work.</b> The dialer and emergency calls are never blocked, and incoming calls come through full screen.</span></li>
-          <li><span><b>Keep what you need.</b> Camera, plus up to five apps you choose, like Maps or your banking app.</span></li>
-          <li><span><b>Hard to break.</b> It survives reboots. Leaving early takes a typing challenge, a 10-minute cooldown or 10 math problems.</span></li>
-          <li><span><b>Bedtime template.</b> Lock the phone from 11 PM to 7 AM every night, automatically.</span></li>
-        </ul>
+  <!-- ============ THEMES ============ -->
+  <section id="themes" aria-labelledby="themes-title">
+    <div class="wrap">
+      <p class="eyebrow reveal">Three themes</p>
+      <h2 id="themes-title" class="reveal">Easy to read, in the look you like.</h2>
+      <p class="section-lede reveal">Every theme has the same screens in the same places, readable colours and large things to tap. Switch in Settings whenever you like.</p>
+      <div class="looks reveal" role="group" aria-label="The Today screen in each theme" tabindex="0">
+        <figure>
+          <div class="phone"><div class="screen"><img src="app-classic.webp" width="600" height="1298" loading="lazy" alt="Today in Classic: white cards on light grey, with blue buttons."></div></div>
+          <figcaption><b>Classic</b>Calm and plain. Light and dark.</figcaption>
+        </figure>
+        <figure>
+          <div class="phone"><div class="screen"><img src="app-noir.webp" width="600" height="1298" loading="lazy" alt="Today in Noir: outlined cards on near-black, with orange buttons."></div></div>
+          <figcaption><b>Noir</b>Bold, with outlines. Light and dark.</figcaption>
+        </figure>
+        <figure>
+          <div class="phone"><div class="screen"><img src="app-glass.webp" width="600" height="1298" loading="lazy" alt="Today in Glass: see-through cards on black, with blue buttons."></div></div>
+          <figcaption><b>Glass</b>See-through cards. Dark.</figcaption>
+        </figure>
       </div>
-      <div class="reveal" aria-hidden="true">
-        <div class="lock">
-          <div class="ring">
-            <svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" fill="none" stroke="#1f2436" stroke-width="8"/><circle id="ogRing" cx="60" cy="60" r="52" fill="none" stroke="#7c9cff" stroke-width="8" stroke-linecap="round" stroke-dasharray="326.7" stroke-dashoffset="98"/></svg>
-            <div class="time"><b id="ogTime">1:24:07</b><span>Off-Grid</span></div>
-          </div>
-          <div class="lock-apps"><span>📞</span><span>📷</span><span>🗺️</span><span>💬</span></div>
-          <small>Calls, camera and the apps you picked. That's all until 11:00 AM.</small>
-        </div>
-      </div>
+      <ul class="ticks three reveal">
+        <li><span><b>For your eyes.</b> Text grows as large as you set it on your phone. Overdue, off and done are written in words, not only coloured.</span></li>
+        <li><span><b>For your hands.</b> What a swipe or a long press does is also in a button or a menu.</span></li>
+        <li><span><b>For your ears.</b> TalkBack reads names, states and headings. Nothing moves if you turn animations off.</span></li>
+      </ul>
     </div>
   </section>
 
@@ -238,7 +224,7 @@
   <section class="alt" id="privacy" aria-labelledby="priv-title">
     <div class="wrap">
       <p class="eyebrow reveal">Privacy by design</p>
-      <h2 id="priv-title" class="reveal">Your day never leaves your phone.</h2>
+      <h2 id="priv-title" class="reveal">Your day stays on your phone.</h2>
       <p class="section-lede reveal">Lots of apps say they won't share your data. PLANR can't: it ships without Android's internet permission, so it has no way to connect to anything.</p>
       <div class="privacy-band">
         <div class="stat reveal"><b>0</b><span>network connections. There's no internet permission in the manifest.</span></div>
@@ -252,7 +238,7 @@
         <span class="k">&lt;uses-permission</span> android:name="android.permission.USE_EXACT_ALARM" <span class="k">/&gt;</span><br>
         <span class="k">&lt;uses-permission</span> android:name="android.permission.USE_FULL_SCREEN_INTENT" <span class="k">/&gt;</span>
       </div>
-      <p style="margin-top:22px;color:var(--text-2)">The Accessibility service only sees <b style="color:var(--text)">which app is in front</b>. It never reads what's on screen or what you type. <a href="privacy.html">Read the full privacy policy →</a></p>
+      <p style="margin-top:22px;color:var(--text-2)">There's no Accessibility service, no usage access and no device admin either: PLANR <b style="color:var(--text)">doesn't see what else you do on your phone</b>. Only if you turn on AI suggestions does CONECTR, a separate app, take a copy of your plans to your account. <a href="privacy.html">Read the full privacy policy →</a></p>
     </div>
   </section>
 
@@ -284,7 +270,7 @@
           <a class="btn btn-ghost" href="https://github.com/PATILYASHH/PLANR">View the source</a>
         </div>
       </div>
-      <p class="req">Requires Android 11 or newer · Apache 2.0 licence · Currently version <span id="ver">0.6.0</span></p>
+      <p class="req">Requires Android 11 or newer · Apache 2.0 licence · Currently version <span id="ver">0.9.0</span></p>
     </div>
   </section>
 
@@ -293,7 +279,7 @@
     <div class="wrap">
       <p class="eyebrow reveal">The ExoSynk family</p>
       <h2 id="fam-title" class="reveal">Offline-first apps that work together.</h2>
-      <p class="section-lede reveal">Coming next: XPENC card dues and FITNS workouts will appear right in PLANR's calendar, on your phone and only with your approval.</p>
+      <p class="section-lede reveal">XPENC's bills and card dues can show up as reminders in PLANR, passed on by CONECTR on your phone. FITNS workouts are next.</p>
       <div class="family">
         <a class="fam reveal" href="https://github.com/PATILYASHH/XPENC"><b>XPENC</b><p>Track your money. Offline expenses, budgets and card dues.</p></a>
         <a class="fam reveal" href="https://github.com/PATILYASHH/FITNS"><b>FITNS</b><p>Track your fitness. Workouts and progress, on-device.</p></a>
@@ -312,12 +298,12 @@
       <div class="faq reveal" style="margin-top:36px">
         <details><summary>Is PLANR really free?</summary><p>Yes. PLANR is open source under the Apache 2.0 licence, with no ads, trackers, subscriptions or paid tier. If it helps you, you can <a href="https://github.com/sponsors/PATILYASHH">sponsor the project</a> or star it on GitHub.</p></details>
         <details><summary>Does PLANR need the internet?</summary><p>No. PLANR doesn't have Android's internet permission at all. Smart input, contact matching, calendar events and backups all happen on your phone.</p></details>
-        <details><summary>Why does it ask for Accessibility access?</summary><p>So Shields, Focus, schedules and Off-Grid know which app is in front and can show a pause or the lock screen. The service never reads screen content or what you type. Every permission is explained in the first-run walkthrough and in the <a href="privacy.html">privacy policy</a>.</p></details>
-        <details><summary>Could Off-Grid lock me out in an emergency?</summary><p>No. The phone dialer and emergency calls always work, incoming calls come through full screen, and a session lasts 24 hours at most. You can also leave early with the challenge you picked when you started.</p></details>
-        <details><summary>Which phones does it work on?</summary><p>Any Android phone running Android 11 or newer. Some manufacturers aggressively close background apps, so the in-app Alarm setup checklist walks you through the settings that keep alarms reliable.</p></details>
-        <details><summary>I installed an APK before launch. How do I switch to Google Play?</summary><p>Each source is signed differently, so Android won't update across them. Go to Settings → Backup &amp; restore → Export, uninstall, install from Google Play, then restore. It takes about a minute.</p></details>
+        <details><summary>What happened to Shields, Focus and Off-Grid?</summary><p>They left with version 0.9, together with screen time, streaks, Wind Down and Eye Care. PLANR now does one thing: it plans your day. Updating deletes their history from your phone. Your alarms, reminders, notes and routines stay.</p></details>
+        <details><summary>Which permissions does it ask for?</summary><p>Notifications and a few alarm permissions, so that things ring on time. Contacts, your phone's calendar and Do Not Disturb are optional, and PLANR works without them. Each one is explained in the <a href="privacy.html">privacy policy</a>.</p></details>
+        <details><summary>Which phones does it work on?</summary><p>Any Android phone running Android 11 or newer. Some manufacturers aggressively close background apps, so Settings → Notifications shows what your alarms still need and rings a test alarm.</p></details>
+        <details><summary>I installed an APK before launch. How do I switch to Google Play?</summary><p>Each source is signed differently, so Android won't update across them. Go to Settings → Backup &amp; sync → Save a backup file, uninstall, install from Google Play, then restore. It takes about a minute.</p></details>
         <details><summary>Can I use PLANR on two phones?</summary><p>Yes. Point auto-backup at a folder that a sync app keeps up to date on both phones. When the other phone has newer data, PLANR asks whether to use it, and it never overwrites anything without asking.</p></details>
-        <details><summary>Is there an iPhone version?</summary><p>Not at the moment. Off-Grid and Shields depend on Android features that iOS doesn't offer to apps.</p></details>
+        <details><summary>Is there an iPhone version?</summary><p>Not at the moment. PLANR is made for Android.</p></details>
       </div>
     </div>
   </section>
@@ -326,8 +312,8 @@
   <section style="padding-top:0">
     <div class="wrap">
       <div class="final reveal">
-        <h2>Take back an hour a day.</h2>
-        <p class="section-lede" style="margin:0 auto 28px">Join us on 5 December, or start today with the APK.</p>
+        <h2>Start with today.</h2>
+        <p class="section-lede" style="margin:0 auto 28px">Free, open source, and set up in four short steps.</p>
         <div class="cta">
           <a class="btn btn-primary play-link" href="#download"><span class="play-cta">Google Play · 5 Dec</span></a>
           <a class="btn btn-ghost" href="https://github.com/PATILYASHH/PLANR">★ Star on GitHub</a>
@@ -346,7 +332,7 @@
           <svg viewBox="0 0 108 108" aria-hidden="true"><rect width="108" height="108" rx="24" fill="#0E0F13"/><circle cx="54" cy="54" r="24" fill="none" stroke="#7C9CFF" stroke-width="6"/><rect x="51" y="40" width="6" height="16" fill="#fff"/><rect x="51" y="53" width="14" height="6" fill="#fff"/></svg>
           PLANR
         </a>
-        <p style="margin:14px 0 0;max-width:300px">An offline-first day planner and habit guard for Android, built by ExoSynk Labs.</p>
+        <p style="margin:14px 0 0;max-width:300px">An offline-first day planner for Android, built by ExoSynk Labs.</p>
       </div>
       <div>
         <h4>Product</h4>

@@ -18,6 +18,7 @@ import com.exosynk.planr.ui.settings.AboutPage
 import com.exosynk.planr.ui.theme.ClassicLight
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -73,6 +74,13 @@ class AboutScreenTest {
             phone.press("Close")
             phone.waitTill { phone.spoken().none { "SIL OPEN FONT LICENSE" in it } }
         }
+    }
+
+    /** Sharing with AI sends a copy out through CONECTR, so the page can't promise that nothing ever leaves the phone. */
+    @Test fun saysWhenSomethingLeavesThePhone() = screen {
+        val said = phone.spoken().joinToString("\n")
+        assertFalse(said, "Nothing leaves" in said)
+        assertTrue(said, "Only what you turn on under Connected apps leaves PLANR, through CONECTR." in said)
     }
 
     /** A bug report needs the exact build. */

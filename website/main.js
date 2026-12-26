@@ -84,43 +84,13 @@
     return function () { cancelled = true; };
   }
 
-  // ---------- Hero phone: type → item appears ----------
-  var phoneTyped = $("phoneTyped"), agenda = $("agenda");
-  var phoneLines = [
-    { text: "call to Parth at 9 am", icon: "🔔", bg: "#1f2747", title: "Call Parth", sub: "9:00 AM · Reminder", chip: "Call" },
-    { text: "kal 9 baje dawai", icon: "💊", bg: "#2a2a1d", title: "Dawai", sub: "Tomorrow 9:00 AM", chip: "" },
-    { text: "Dentist Tue 4pm", icon: "🦷", bg: "#1d3330", title: "Dentist", sub: "Tue 4:00 PM · Reminder", chip: "" }
-  ];
-  if (phoneTyped && agenda) {
-    var pi = 0;
-    var runPhone = function () {
-      var L = phoneLines[pi % phoneLines.length];
-      typeInto(phoneTyped, L.text, 70, function () {
-        var node = document.createElement("div");
-        node.className = "item new";
-        node.innerHTML =
-          '<div class="ic" style="background:' + L.bg + '">' + L.icon + '</div>' +
-          '<div class="t"><b></b><span></span></div>' + (L.chip ? '<span class="chip"></span>' : "");
-        node.querySelector("b").textContent = L.title;
-        node.querySelector(".t span").textContent = L.sub;
-        if (L.chip) node.querySelector(".chip").textContent = L.chip;
-        agenda.insertBefore(node, agenda.firstChild);
-        while (agenda.children.length > 4) agenda.removeChild(agenda.lastChild);
-        phoneTyped.textContent = "";
-        pi++;
-        if (!reduce) setTimeout(runPhone, 2600);
-      });
-    };
-    setTimeout(runPhone, 900);
-  }
-
   // ---------- Smart input demo ----------
   var examples = [
-    { text: "call to Parth at 9 am", type: "Reminder", when: "Today, 9:00 AM", xl: "Contact", x: "Parth", actions: ["📞 Call", "💬 Message", "WhatsApp"] },
+    { text: "call to Parth at 9 am", type: "Reminder", when: "Today, 9:00 AM", xl: "Contact", x: "Parth", actions: ["📞 Call"] },
     { text: "wake me at 6:30 weekdays", type: "Alarm", when: "6:30 AM", xl: "Repeats", x: "Mon – Fri", actions: ["⏰ Alarm set"] },
-    { text: "kal 9 baje parth ko call karna", type: "Reminder", when: "Tomorrow, 9:00 AM", xl: "Contact", x: "Parth", actions: ["📞 Call", "💬 Message", "WhatsApp"] },
-    { text: "har somvar meeting 10 baje", type: "Reminder", when: "10:00 AM", xl: "Repeats", x: "Every Monday", actions: ["🔁 Weekly"] },
-    { text: "note: milk, eggs, bread", type: "Note", when: "No time", xl: "Format", x: "Checklist · 3 items", actions: ["📝 Saved to Notes"] }
+    { text: "kal 9 baje parth ko call karna", type: "Reminder", when: "Tomorrow, 9:00 AM", xl: "Contact", x: "Parth", actions: ["📞 Call"] },
+    { text: "har somvar meeting 10 baje", type: "Reminder", when: "Monday, 10:00 AM", xl: "Repeats", x: "Every week", actions: ["🔁 Weekly"] },
+    { text: "note: gift ideas for mom", type: "Note", when: "No time", xl: "Title", x: "Gift ideas for mom", actions: ["📝 Saved to Notes"] }
   ];
   var demoTyped = $("demoTyped"), chips = $("demoChips"), actions = $("demoActions");
   if (demoTyped && chips) {
@@ -163,17 +133,5 @@
       var dio = new IntersectionObserver(function (e) { if (e[0].isIntersecting) { start(); dio.disconnect(); } });
       dio.observe(demoTyped);
     } else start();
-  }
-
-  // ---------- Off-Grid ring countdown ----------
-  var ogTime = $("ogTime"), ogRing = $("ogRing");
-  if (ogTime && ogRing && !reduce) {
-    var total = 2 * 3600, left = 1 * 3600 + 24 * 60 + 7, C = 326.7;
-    setInterval(function () {
-      left = left > 0 ? left - 1 : total;
-      var h = Math.floor(left / 3600), m = Math.floor((left % 3600) / 60), s = left % 60;
-      ogTime.textContent = h + ":" + pad(m) + ":" + pad(s);
-      ogRing.setAttribute("stroke-dashoffset", (C * (1 - left / total)).toFixed(1));
-    }, 1000);
   }
 })();

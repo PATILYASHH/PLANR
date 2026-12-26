@@ -1,6 +1,6 @@
 # Privacy
 
-PLANR is offline by design. **It has no `INTERNET` permission**, so it can't send anything anywhere.
+PLANR is offline by design. **It has no `INTERNET` permission**, so it can't go online itself. What leaves it goes where you send it: a backup to the folder you pick, or what you turn on [through CONECTR](#through-conectr).
 
 ## What PLANR stores
 Your alarms, reminders, notes, routines and settings. All of it lives in PLANR's private app storage on your phone. No account, no server, no analytics, no ads.

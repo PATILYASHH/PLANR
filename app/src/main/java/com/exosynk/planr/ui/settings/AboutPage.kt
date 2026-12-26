@@ -113,8 +113,8 @@ fun AboutPage(modifier: Modifier, onBack: () -> Unit) = PlanrPage("About PLANR",
             Text("Private by design", Modifier.semantics { heading() }, style = look.type.cardTitle, color = look.text)
         }
         Text(
-            "Your alarms, reminders, notes and routines stay on this phone. PLANR has no internet permission, no accounts, no ads and no tracking. " +
-                "What you connect goes through CONECTR, on the phone itself. Links on this page open in your browser.",
+            "Your alarms, reminders, notes and routines are kept on this phone. PLANR has no internet permission, no accounts, no ads and no " +
+                "tracking. Only what you turn on under Connected apps leaves PLANR, through CONECTR. Links on this page open in your browser.",
             Modifier.padding(top = 8.dp), style = look.type.body, color = look.text,
         )
     }
@@ -141,7 +141,7 @@ fun AboutPage(modifier: Modifier, onBack: () -> Unit) = PlanrPage("About PLANR",
         RowLine()
         Link(Glyph.BUG, "Report a bug", "Open an issue on GitHub", Links.ISSUES)
         RowLine()
-        Link(Glyph.SHIELD, "Privacy policy", "Nothing leaves your phone", Links.PRIVACY)
+        Link(Glyph.SHIELD, "Privacy policy", "What PLANR keeps, and what it asks for", Links.PRIVACY)
         RowLine()
         Link(Glyph.LICENCE, "Apache License 2.0", "Free and open source", Links.LICENCE)
     }

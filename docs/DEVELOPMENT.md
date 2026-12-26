@@ -43,7 +43,7 @@ every theme's colours.
 To see the screens, name a folder and draw them:
 
 ```bash
-PLANR_SHOTS="$PWD/build/shots" ./gradlew :app:testDebugUnitTest --rerun --tests '*rawnInEvery*'
+PLANR_SHOTS="$PWD/build/shots" ./gradlew :app:testDebugUnitTest --rerun --tests '*InEvery*'
 ```
 
 What a test can't show is how a phone behaves: ringing over the lock screen, exact timing and

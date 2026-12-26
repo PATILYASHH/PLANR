@@ -42,8 +42,8 @@ fun ComposeTestRule.leaveAndReturn() {
 
 /** Shows [content] in [look] on a phone [width] by [height] dp large with text [text] times as large, then runs [check]. */
 fun ComposeTestRule.show(look: Look, text: Float = 1f, width: Int = 360, height: Int = 780, content: @Composable () -> Unit, check: () -> Unit) {
-    // Pictures are drawn at the preview's size, to be put beside it.
-    RuntimeEnvironment.setQualifiers(if (shots == null) "w${width}dp-h${height}dp-xhdpi" else "w390dp-h844dp-xhdpi")
+    // Pictures are drawn at the preview's size, to be put beside it, unless a test needs a higher phone.
+    RuntimeEnvironment.setQualifiers(if (shots == null) "w${width}dp-h${height}dp-xhdpi" else "w390dp-h${maxOf(height, 844)}dp-xhdpi")
     RuntimeEnvironment.setFontScale(text)
     try {
         ActivityScenario.launch(ComponentActivity::class.java).use { phone ->
