@@ -4,9 +4,12 @@ plugins {
     alias(libs.plugins.google.devtools.ksp)
 }
 
-// Release CI passes -PplanrVersionName=1.2.3 -PplanrVersionCode=10203 from the git tag.
-val planrVersionName = (findProperty("planrVersionName") as String?) ?: "0.7.0"
-val planrVersionCode = (findProperty("planrVersionCode") as String?)?.toInt() ?: 700
+// The version is in the VERSION file. Release CI may pass another one, from the git tag:
+// -PplanrVersionName=1.2.3 -PplanrVersionCode=10203
+val planrVersionName = (findProperty("planrVersionName") as String?)
+    ?: providers.fileContents(rootProject.layout.projectDirectory.file("VERSION")).asText.get().trim()
+val planrVersionCode = (findProperty("planrVersionCode") as String?)?.toInt()
+    ?: planrVersionName.split('.').map { it.toInt() }.let { (major, minor, patch) -> major * 10_000 + minor * 100 + patch }
 
 // Release signing comes from environment variables (GitHub secrets). See
 // docs/SIGNING.md and scripts/create-release-key.sh.

@@ -2,7 +2,7 @@
 
 All notable changes to PLANR. Full notes for each release are in [release-notes/](release-notes/) and on the [Releases](https://github.com/PATILYASHH/PLANR/releases) page.
 
-## 0.9.0 (2026-12-25)
+## 0.9.0 (2026-12-26)
 - **PLANR now does one thing: it plans your day.** Habit is gone: app limits and pauses, Focus, Off-Grid, screen time, streaks, Wind Down and Eye Care. **The update deletes its history from your phone.** Alarms, reminders, notes and routines stay.
 - **Far fewer permissions.** No Accessibility service, no usage access, no device admin.
 - **New design.** Today, Reminders, Alarms (with Routines) and Notes, with their names always showing; ➕, Search and Settings on every tab. Today lists what is overdue first, then all-day things, then your day in time order.

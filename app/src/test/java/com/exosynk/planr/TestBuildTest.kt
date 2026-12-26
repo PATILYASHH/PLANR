@@ -8,6 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 
 /** The debug build is a separate app: trying it can't replace the real PLANR or touch its data. */
 @RunWith(RobolectricTestRunner::class)
@@ -19,6 +20,16 @@ class TestBuildTest {
     fun installsBesideTheRealApp() {
         assertEquals("com.exosynk.planr.debug", context.packageName)
         assertEquals("PLANR Test", context.getString(R.string.app_name))
+    }
+
+    /** About shows it, and a bug report from the test version names it. */
+    @Test
+    fun saysWhichVersionItIs() {
+        val version = File("../VERSION").readText().trim()
+        val (major, minor, patch) = version.split('.').map { it.toInt() }
+        val installed = context.packageManager.getPackageInfo(context.packageName, 0)
+        assertEquals(version, installed.versionName)
+        assertEquals(major * 10_000L + minor * 100 + patch, installed.longVersionCode)
     }
 
     @Test
