@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -22,7 +23,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.Alarm
 import com.exosynk.planr.alarm.GroupChoice
@@ -42,6 +47,7 @@ import com.exosynk.planr.ui.components.IconAction
 import com.exosynk.planr.ui.components.ItemRow
 import com.exosynk.planr.ui.components.LevelRow
 import com.exosynk.planr.ui.components.NavRow
+import com.exosynk.planr.ui.components.Permission
 import com.exosynk.planr.ui.components.PickRow
 import com.exosynk.planr.ui.components.PlanrButton
 import com.exosynk.planr.ui.components.PlanrCard
@@ -52,25 +58,29 @@ import com.exosynk.planr.ui.components.SectionHead
 import com.exosynk.planr.ui.components.SwitchRow
 import com.exosynk.planr.ui.components.TimeSheet
 import com.exosynk.planr.ui.components.formSaver
+import com.exosynk.planr.ui.components.rememberPermission
 import com.exosynk.planr.ui.theme.Glyph
 import com.exosynk.planr.ui.theme.PlanrTheme
+import java.time.LocalTime
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.time.LocalTime
 
 // A name can still be empty here, unlike in a backup.
 private val KeptRoutine = formSaver<Routine>({ Backup.json(it) }, { Backup.routine(it)!!.copy(name = it.optString("name")) })
 
 /** What is being chosen: something about the start, a kind of step, or what one is set to. */
-private enum class Choosing { STARTS, AT, UNTIL, ALARM, STEP, DND, SOUND, VOLUME, GROUP, SWITCH, MESSAGE, APP }
+private enum class Choosing { STARTS, AT, UNTIL, ALARM, TAG, STEP, DND, SOUND, VOLUME, GROUP, SWITCH, MESSAGE, APP, DEVICE, DEVICE_VALUE }
 
-private enum class Starts(val title: String) { TIME("At a set time"), ALARM("When you stop an alarm"), HAND("When you run it") }
+private enum class Starts(val title: String) {
+    TIME("At a set time"), ALARM("When you stop an alarm"), TAG("When you tap an NFC tag"), HAND("When you run it"),
+}
 
 private val Trigger.starts: Starts
     get() = when (this) {
         is Trigger.Time -> Starts.TIME
         is Trigger.AlarmDismissed -> Starts.ALARM
+        is Trigger.TagTapped -> Starts.TAG
         Trigger.Manual -> Starts.HAND
     }
 
@@ -91,6 +101,9 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
     var groupId by rememberSaveable { mutableLongStateOf(0) }
     // Why something that was tapped didn't happen.
     var refused by rememberSaveable { mutableStateOf<String?>(null) }
+    // What to do on the computer, until what it needs is filled in.
+    var command by rememberSaveable { mutableStateOf<String?>(null) }
+    val orbtr = rememberOrbtr()
 
     LaunchedEffect(Unit) {
         // Still there after the phone was turned.
@@ -145,11 +158,16 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
                     RowLine()
                     PickRow("Alarm", trigger.alarmId?.let { labels.alarm(it) ?: "Deleted" } ?: "Any alarm", choose(Choosing.ALARM))
                 }
+                is Trigger.TagTapped -> {
+                    RowLine()
+                    PickRow("Tag", RoutineText.tag(trigger) ?: "Any tag", choose(Choosing.TAG), enabled = orbtr.tagsReady)
+                }
                 Trigger.Manual -> Unit
             }
         }
         refused?.let { FormNote(it, warn = true) }
         if (trigger == Trigger.Manual) FormNote("Run it with its button in Routines.")
+        if (trigger is Trigger.TagTapped) TagNotes(trigger, orbtr)
         if (trigger is Trigger.AlarmDismissed && trigger.alarmId != null && labels.alarm(trigger.alarmId) == null) {
             FormNote("The alarm it waits for is deleted, so it won't start. Pick another one.", warn = true)
         }
@@ -167,6 +185,7 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
         }
         PlanrButton("Add a step", { at = steps.size; choosing = Choosing.STEP.name }, Modifier.padding(top = 12.dp), kind = ButtonKind.TONAL, icon = Glyph.ADD)
         if (!silence.ok && steps.any(Action::needsSilence)) NeedsCard("PLANR can't do this yet", listOf(silence), rememberOpen(), Modifier.padding(top = 16.dp))
+        if (steps.any { it is Action.OnDevice }) DeviceNotes(orbtr)
         if (routineId != 0L) {
             PlanrButton(
                 "Delete routine", { app.appScope.launch { Routines.deleteWithUndo(app, routineId) }; onDone() },
@@ -190,6 +209,7 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
             TimeSheet(clock(trigger.end), { t -> if (t.minuteOfDay == trigger.start) refused = SAME_TIME else set(trigger.copy(end = t.minuteOfDay)) }, done, "Until")
         }
         Choosing.ALARM -> alarms?.let { AlarmChoice(it, (trigger as? Trigger.AlarmDismissed)?.alarmId, labels, { id -> set(Trigger.AlarmDismissed(id)) }, done) }
+        Choosing.TAG -> TagChoice(orbtr.tags, (trigger as? Trigger.TagTapped)?.uid, { set(it) }, done)
         Choosing.STEP -> PlanrSheet("Add a step", done) { close ->
             StepKind.entries.forEach { kind ->
                 NavRow(kind.icon, null, kind.title, null, { close { kind.sheet?.let { choosing = it.name } ?: put(Action.TodayBrief) } })
@@ -206,6 +226,16 @@ fun RoutineEditor(modifier: Modifier, routineId: Long, onDone: () -> Unit) {
         )
         Choosing.MESSAGE -> MessageSheet((step as? Action.Notify)?.text.orEmpty(), { put(Action.Notify(it)) }, done)
         Choosing.APP -> AppSheet((step as? Action.OpenApp)?.packageName, { put(Action.OpenApp(it)) }, done)
+        Choosing.DEVICE -> ChoiceSheet(
+            StepKind.DEVICE.title, DeviceCommand.entries.map { it.title }, (step as? Action.OnDevice)?.command?.ordinal ?: -1,
+            { i ->
+                val c = DeviceCommand.entries[i]
+                if (c.asks == null) put(Action.OnDevice(c)) else { command = c.name; choosing = Choosing.DEVICE_VALUE.name }
+            }, done,
+        )
+        Choosing.DEVICE_VALUE -> DeviceCommand.entries.firstOrNull { it.name == command }?.let { c ->
+            DeviceValueSheet(c, (step as? Action.OnDevice)?.takeIf { it.command == c }?.value.orEmpty(), { put(Action.OnDevice(c, it)) }, done)
+        }
     }
 }
 
@@ -220,6 +250,7 @@ private fun startOf(starts: Starts, now: Trigger, before: Routine?): Trigger =
     listOfNotNull(now, before?.parsedTrigger).firstOrNull { it.starts == starts } ?: when (starts) {
         Starts.TIME -> Trigger.Time(7 * 60)
         Starts.ALARM -> Trigger.AlarmDismissed()
+        Starts.TAG -> Trigger.TagTapped()
         Starts.HAND -> Trigger.Manual
     }
 
@@ -233,6 +264,7 @@ private val StepKind.sheet: Choosing?
         StepKind.MESSAGE -> Choosing.MESSAGE
         StepKind.PLAN -> null
         StepKind.APP -> Choosing.APP
+        StepKind.DEVICE -> Choosing.DEVICE
     }
 
 @Composable
@@ -280,4 +312,87 @@ private fun AppSheet(selected: String?, onPick: (String) -> Unit, onDismiss: () 
             ChoiceRow(app.label, app.packageName == selected, pic = { AppIcon(app.packageName, 36.dp) }) { close { onPick(app.packageName) } }
         }
     }
+}
+
+// ── ORBTR: NFC tags and the paired computer ─────────────────────────────
+
+/** What PLANR knows of ORBTR now: whether it is there, what it may do, and the tags that tell PLANR. */
+private class OrbtrState(
+    val installed: Boolean,
+    val tagsAllowed: Permission,
+    val runAllowed: Permission,
+    /** Null while they are read. */
+    val tags: List<Orbtr.Tag>?,
+) {
+    val tagsReady: Boolean get() = installed && tagsAllowed.allowed
+}
+
+@Composable
+private fun rememberOrbtr(): OrbtrState {
+    val context = LocalContext.current
+    var installed by remember { mutableStateOf(Orbtr.installed(context)) }
+    LifecycleResumeEffect(Unit) {
+        installed = Orbtr.installed(context)
+        onPauseOrDispose { }
+    }
+    val hint = "Allow it under Permissions, then come back"
+    val tagsAllowed = rememberPermission(Orbtr.READ_TAGS, hint)
+    val runAllowed = rememberPermission(Orbtr.RUN_ON_DEVICE, hint)
+    val tags by produceState<List<Orbtr.Tag>?>(null, installed, tagsAllowed.allowed) {
+        value = withContext(Dispatchers.IO) { Orbtr.tags(context) }
+    }
+    return OrbtrState(installed, tagsAllowed, runAllowed, tags)
+}
+
+@Composable
+private fun TagNotes(trigger: Trigger.TagTapped, o: OrbtrState) {
+    when {
+        !o.installed -> FormNote("Install ORBTR, ExoSynk's NFC app, then switch on Tell PLANR for a tag in it.", warn = true)
+        !o.tagsAllowed.allowed -> {
+            FormNote("PLANR needs to see which of your tags tell it, and when one is tapped.")
+            PlanrButton("Allow", o.tagsAllowed.ask, Modifier.padding(top = 8.dp), kind = ButtonKind.TONAL, name = "Allow PLANR to see your ORBTR tags")
+        }
+        o.tags == null -> Unit
+        o.tags.isEmpty() -> FormNote("No tag tells PLANR yet. In ORBTR, open a tag and switch on Tell PLANR.")
+        trigger.uid != null && o.tags.none { it.uid == trigger.uid } ->
+            FormNote("This tag doesn't tell PLANR any more. Switch Tell PLANR on for it in ORBTR, or pick another.", warn = true)
+        else -> FormNote("It starts when ORBTR reads the tag.")
+    }
+}
+
+@Composable
+private fun DeviceNotes(o: OrbtrState) {
+    when {
+        !o.installed -> FormNote("Install ORBTR and pair your computer with it to run these steps.", warn = true)
+        !o.runAllowed.allowed -> {
+            FormNote("PLANR needs your OK to ask ORBTR to run steps on your computer.", warn = true)
+            PlanrButton("Allow", o.runAllowed.ask, Modifier.padding(top = 8.dp), kind = ButtonKind.TONAL, name = "Allow PLANR to use ORBTR")
+        }
+        else -> FormNote("ORBTR runs these on the computer paired with this phone, on the same Wi-Fi.")
+    }
+}
+
+@Composable
+private fun TagChoice(tags: List<Orbtr.Tag>?, selected: String?, onPick: (Trigger.TagTapped) -> Unit, onDismiss: () -> Unit) {
+    val list = tags.orEmpty()
+    val picks = listOf(Trigger.TagTapped()) + list.map { Trigger.TagTapped(it.uid, it.name.orEmpty()) }
+    ChoiceSheet(
+        "Tag", listOf("Any tag that tells PLANR") + list.map { it.name ?: it.uid },
+        picks.indexOfFirst { it.uid == selected }, { onPick(picks[it]) }, onDismiss,
+    )
+}
+
+@Composable
+private fun DeviceValueSheet(c: DeviceCommand, value: String, onPick: (String) -> Unit, onDismiss: () -> Unit) = PlanrSheet(c.title, onDismiss) { close ->
+    var now by rememberSaveable { mutableStateOf(value) }
+    val link = c == DeviceCommand.OPEN_LINK
+    val ok = if (link) DeviceCommand.isLink(now) else now.isNotBlank()
+    FormNote(if (link) "It opens in the computer's browser." else "As it's called on the computer, like Spotify or Visual Studio Code.")
+    PlanrField(
+        c.asks.orEmpty(), now, { now = it.take(500) },
+        placeholder = if (link) "https://" else "Spotify",
+        error = if (link && now.isNotBlank() && !ok) "Start it with https://" else null,
+        keyboard = if (link) KeyboardOptions(keyboardType = KeyboardType.Uri) else KeyboardOptions(capitalization = KeyboardCapitalization.Words),
+    )
+    PlanrButton("Done", { close { onPick(now.trim()) } }, Modifier.padding(top = 16.dp), wide = true, enabled = ok)
 }

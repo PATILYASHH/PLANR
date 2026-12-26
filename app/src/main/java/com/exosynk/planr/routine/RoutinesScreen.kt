@@ -163,6 +163,7 @@ private val Routine.isByHand: Boolean get() = parsedTrigger == Trigger.Manual
 private fun tile(t: Trigger): Pair<Glyph, Hue?> = when (t) {
     Trigger.Manual -> Glyph.ROUTINE to null
     is Trigger.AlarmDismissed -> Glyph.SUN to Hue.ORANGE
+    is Trigger.TagTapped -> Glyph.NFC to Hue.TEAL
     is Trigger.Time -> if (t.isWindow && t.end < t.start) Glyph.BEDTIME to Hue.PURPLE else Glyph.SCHEDULE to Hue.BLUE
 }
 

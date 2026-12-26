@@ -23,6 +23,12 @@ sealed interface Trigger {
     /** When an alarm is dismissed ([alarmId] null = any alarm). */
     data class AlarmDismissed(val alarmId: Long? = null) : Trigger
 
+    /**
+     * When an NFC tag is tapped in ORBTR ([uid] null = any tag that tells PLANR).
+     * [name] is the tag's name in ORBTR when it was picked, for when ORBTR can't be asked.
+     */
+    data class TagTapped(val uid: String? = null, val name: String = "") : Trigger
+
     /** True if this trigger describes a condition that later stops being true. */
     val isState: Boolean get() = this is Time && isWindow
 
@@ -43,6 +49,8 @@ sealed interface Action {
     /** Notification with today's alarms and reminders. */
     data object TodayBrief : Action
     data class OpenApp(val packageName: String) : Action
+    /** Hands [command] to ORBTR, which runs it on a computer paired with this phone. */
+    data class OnDevice(val command: DeviceCommand, val value: String = "") : Action
 
     /** Actions whose previous state can be put back when a state trigger ends. */
     val isUndoable: Boolean
@@ -92,6 +100,11 @@ object RoutineCodec {
                 put("type", "alarmDismissed")
                 t.alarmId?.let { put("alarmId", it) }
             }
+            is Trigger.TagTapped -> {
+                put("type", "tagTapped")
+                t.uid?.let { put("uid", it) }
+                put("name", t.name)
+            }
         }
     }.toString()
 
@@ -105,6 +118,10 @@ object RoutineCodec {
                 days = (o.optInt("days", 0b1111111) and 0b1111111).takeIf { it != 0 } ?: 0b1111111,
             )
             "alarmDismissed" -> Trigger.AlarmDismissed(if (o.has("alarmId")) o.optLong("alarmId") else null)
+            "tagTapped" -> Trigger.TagTapped(
+                uid = o.optString("uid").takeIf { o.has("uid") && it.isNotBlank() }?.take(64),
+                name = o.optString("name").take(60),
+            )
             else -> null
         }
     }
@@ -120,6 +137,7 @@ object RoutineCodec {
                     is Action.Notify -> put("type", "notify").put("text", a.text)
                     Action.TodayBrief -> put("type", "todayBrief")
                     is Action.OpenApp -> put("type", "openApp").put("pkg", a.packageName)
+                    is Action.OnDevice -> put("type", "onDevice").put("command", a.command.id).put("value", a.value)
                 }
             })
         }
@@ -139,6 +157,10 @@ object RoutineCodec {
                 "notify" -> o.optString("text").takeIf { it.isNotBlank() }?.let { Action.Notify(it.take(200)) }
                 "todayBrief" -> Action.TodayBrief
                 "openApp" -> o.optString("pkg").takeIf { it.isNotBlank() }?.let { Action.OpenApp(it) }
+                "onDevice" -> DeviceCommand.of(o.optString("command"))?.let { c ->
+                    val value = o.optString("value").take(500)
+                    if (c.asks != null && value.isBlank()) null else Action.OnDevice(c, if (c.asks == null) "" else value)
+                }
                 else -> null
             }
         }

@@ -50,7 +50,7 @@ class ManifestTest {
             .map { it.name.removePrefix("com.exosynk.planr") }
         val kept = listOf(
             ".ui.MainActivity", ".smart.ShareActivity", ".alarm.AlarmRingActivity",
-            ".alarm.AlarmService", ".alarm.AlarmReceiver", ".reminder.ReminderReceiver", ".routine.RoutineReceiver",
+            ".alarm.AlarmService", ".alarm.AlarmReceiver", ".reminder.ReminderReceiver", ".routine.RoutineReceiver", ".routine.TagTapReceiver",
             ".engine.BootReceiver", ".engine.QuickAddTileService",
             ".ui.widget.PlanrWidget", ".ui.widget.TodayWidget", ".ui.widget.QuickAddWidget",
         )

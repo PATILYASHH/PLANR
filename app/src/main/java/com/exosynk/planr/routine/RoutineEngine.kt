@@ -32,6 +32,8 @@ import java.time.LocalDateTime
 sealed interface RoutineEvent {
     data class Manual(val routineId: Long) : RoutineEvent
     data class AlarmDismissed(val alarmId: Long) : RoutineEvent
+    /** ORBTR says the tag [uid] was tapped (already checked against ORBTR's list). */
+    data class TagTapped(val uid: String) : RoutineEvent
     /** Time boundary or periodic check: start and end time windows. */
     data object Evaluate : RoutineEvent
     data class TimeStart(val routineId: Long) : RoutineEvent
@@ -80,6 +82,10 @@ object RoutineEngine {
             is RoutineEvent.AlarmDismissed -> enabled.filter {
                 val t = it.parsedTrigger
                 t is Trigger.AlarmDismissed && (t.alarmId == null || t.alarmId == event.alarmId)
+            }.forEach { run(app, it) }
+            is RoutineEvent.TagTapped -> enabled.filter {
+                val t = it.parsedTrigger
+                t is Trigger.TagTapped && (t.uid == null || t.uid == event.uid)
             }.forEach { run(app, it) }
             RoutineEvent.Evaluate -> Unit
         }
@@ -183,6 +189,13 @@ object RoutineEngine {
             is Action.OpenApp -> {
                 val launch = app.apps.launchIntent(a.packageName)?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) ?: return
                 if (mayOpenApps(app)) app.startActivity(launch) else Notifier.openApp(app, a.packageName, launch)
+            }
+            is Action.OnDevice -> when {
+                !Orbtr.installed(app) -> Notifier.routine(app, "Install ORBTR to ${a.command.title.lowercase()} on your computer.")
+                !Orbtr.allowed(app, Orbtr.RUN_ON_DEVICE) ->
+                    Notifier.routine(app, "PLANR may not use ORBTR yet. Open this routine in PLANR and tap Allow.")
+                mayOpenApps(app) -> app.startActivity(Orbtr.runIntent(a))
+                else -> Notifier.openApp(app, Orbtr.PACKAGE, Orbtr.runIntent(a))
             }
         }
     }

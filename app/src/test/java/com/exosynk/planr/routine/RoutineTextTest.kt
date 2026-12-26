@@ -25,6 +25,9 @@ class RoutineTextTest {
         assertEquals("You stop any alarm", starts(Trigger.AlarmDismissed()))
         assertEquals("You stop the alarm Wake up, 07:00", starts(Trigger.AlarmDismissed(1)))
         assertEquals("You stop an alarm that is deleted", starts(Trigger.AlarmDismissed(2)))
+        assertEquals("You tap any tag that tells PLANR", starts(Trigger.TagTapped()))
+        assertEquals("You tap the tag Desk", starts(Trigger.TagTapped("04:A2", "Desk")))
+        assertEquals("You tap the tag 04:A2", starts(Trigger.TagTapped("04:A2")))
     }
 
     @Test fun whatItDoes() {
@@ -44,6 +47,8 @@ class RoutineTextTest {
             Action.AlarmGroupSwitch(2, true) to "The alarms of a deleted group on",
             Action.TodayBrief to "Show today's plan",
             Action.OpenApp("com.music") to "Open Music",
+            Action.OnDevice(DeviceCommand.LOCK) to "On your computer, lock the screen",
+            Action.OnDevice(DeviceCommand.OPEN_APP, "Spotify") to "On your computer, open Spotify",
         )
         assertEquals(expected, expected.mapValues { (step, _) -> does(step) })
     }

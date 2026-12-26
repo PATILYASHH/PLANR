@@ -15,6 +15,7 @@ enum class StepKind(val title: String, val icon: Glyph) {
     MESSAGE("Show a message", Glyph.MESSAGE),
     PLAN("Show today's plan", Glyph.TODAY),
     APP("Open an app", Glyph.APPS),
+    DEVICE("On your computer", Glyph.COMPUTER),
 }
 
 val Action.kind: StepKind
@@ -26,6 +27,7 @@ val Action.kind: StepKind
         is Action.Notify -> StepKind.MESSAGE
         Action.TodayBrief -> StepKind.PLAN
         is Action.OpenApp -> StepKind.APP
+        is Action.OnDevice -> StepKind.DEVICE
     }
 
 /** Routines in plain words. */
@@ -39,6 +41,14 @@ object RoutineText {
             t.alarmId == null -> "You stop any alarm"
             else -> l.alarm(t.alarmId)?.let { "You stop the alarm $it" } ?: "You stop an alarm that is deleted"
         }
+        is Trigger.TagTapped -> tag(t)?.let { "You tap the tag $it" } ?: "You tap any tag that tells PLANR"
+    }
+
+    /** The tag's name, or null for any tag. */
+    fun tag(t: Trigger.TagTapped): String? = when {
+        t.uid == null -> null
+        t.name.isNotBlank() -> t.name
+        else -> t.uid
     }
 
     /** What it does: "Do Not Disturb off, then show today's plan". */
@@ -58,6 +68,14 @@ object RoutineText {
         is Action.Notify -> "show the message \"${a.text}\""
         Action.TodayBrief -> "show today's plan"
         is Action.OpenApp -> "open ${l.app(a.packageName)}"
+        is Action.OnDevice -> "on your computer, " + device(a).replaceFirstChar(Char::lowercase)
+    }
+
+    /** "Open the link https://…", "Lock the screen". */
+    fun device(a: Action.OnDevice): String = when (a.command) {
+        DeviceCommand.OPEN_LINK -> "Open the link ${a.value}"
+        DeviceCommand.OPEN_APP -> "Open ${a.value}"
+        else -> a.command.title
     }
 
     /** What is set for a step, beside its [StepKind.title]. Null when there is nothing to set. */
@@ -69,6 +87,7 @@ object RoutineText {
         is Action.Notify -> a.text
         Action.TodayBrief -> null
         is Action.OpenApp -> l.app(a.packageName)
+        is Action.OnDevice -> device(a)
     }
 
     private fun onOff(on: Boolean) = if (on) "on" else "off"

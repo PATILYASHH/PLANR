@@ -47,6 +47,7 @@ import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Checklist
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Code
+import androidx.compose.material.icons.outlined.Computer
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Delete
@@ -63,6 +64,7 @@ import androidx.compose.material.icons.outlined.LightMode
 import androidx.compose.material.icons.outlined.Link
 import androidx.compose.material.icons.outlined.Mail
 import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Nfc
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Person
@@ -104,6 +106,7 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.Computer
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Delete
@@ -120,6 +123,7 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Mail
 import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Nfc
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Person
@@ -161,6 +165,7 @@ import androidx.compose.material.icons.sharp.CheckCircle
 import androidx.compose.material.icons.sharp.Checklist
 import androidx.compose.material.icons.sharp.Close
 import androidx.compose.material.icons.sharp.Code
+import androidx.compose.material.icons.sharp.Computer
 import androidx.compose.material.icons.sharp.ContentCopy
 import androidx.compose.material.icons.sharp.DarkMode
 import androidx.compose.material.icons.sharp.Delete
@@ -177,6 +182,7 @@ import androidx.compose.material.icons.sharp.LightMode
 import androidx.compose.material.icons.sharp.Link
 import androidx.compose.material.icons.sharp.Mail
 import androidx.compose.material.icons.sharp.MoreVert
+import androidx.compose.material.icons.sharp.Nfc
 import androidx.compose.material.icons.sharp.Notifications
 import androidx.compose.material.icons.sharp.Palette
 import androidx.compose.material.icons.sharp.Person
@@ -224,6 +230,7 @@ enum class Glyph(
     CHECK_CIRCLE({ Icons.Rounded.CheckCircle }, { Icons.Outlined.CheckCircle }, { Icons.Sharp.CheckCircle }),
     CLOSE({ Icons.Rounded.Close }, { Icons.Outlined.Close }, { Icons.Sharp.Close }),
     CODE({ Icons.Rounded.Code }, { Icons.Outlined.Code }, { Icons.Sharp.Code }),
+    COMPUTER({ Icons.Rounded.Computer }, { Icons.Outlined.Computer }, { Icons.Sharp.Computer }),
     COLLAPSE({ Icons.Rounded.ExpandLess }, { Icons.Outlined.ExpandLess }, { Icons.Sharp.ExpandLess }),
     CONTACT({ Icons.Rounded.Person }, { Icons.Outlined.Person }, { Icons.Sharp.Person }),
     COPY({ Icons.Rounded.ContentCopy }, { Icons.Outlined.ContentCopy }, { Icons.Sharp.ContentCopy }),
@@ -244,6 +251,7 @@ enum class Glyph(
     MESSAGE({ Icons.AutoMirrored.Rounded.Message }, { Icons.AutoMirrored.Outlined.Message }, { Icons.AutoMirrored.Sharp.Message }),
     MORE({ Icons.Rounded.MoreVert }, { Icons.Outlined.MoreVert }, { Icons.Sharp.MoreVert }),
     NEXT({ Icons.AutoMirrored.Rounded.KeyboardArrowRight }, { Icons.AutoMirrored.Outlined.KeyboardArrowRight }, { Icons.AutoMirrored.Sharp.KeyboardArrowRight }),
+    NFC({ Icons.Rounded.Nfc }, { Icons.Outlined.Nfc }, { Icons.Sharp.Nfc }),
     NOTE({ Icons.AutoMirrored.Rounded.StickyNote2 }, { Icons.AutoMirrored.Outlined.StickyNote2 }, { Icons.AutoMirrored.Sharp.StickyNote2 }),
     NOTIFICATIONS({ Icons.Rounded.Notifications }, { Icons.Outlined.Notifications }, { Icons.Sharp.Notifications }),
     OPEN_IN_NEW({ Icons.AutoMirrored.Rounded.OpenInNew }, { Icons.AutoMirrored.Outlined.OpenInNew }, { Icons.AutoMirrored.Sharp.OpenInNew }),

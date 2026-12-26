@@ -49,7 +49,7 @@ Free, open source, and without the internet permission.
 - 📲 **Share into PLANR** — share or select text in any app ("*Dentist Tue 4pm*") and it becomes a reminder; a **Quick Settings tile** and three **widgets** for one-tap adding
 - ✅ **Reminders** — lists, repeats, early and alarm-style alerts, pins, and Undo
 - ⏰ **Alarms** — groups with one switch, skip next, a quiet start, vibration patterns, snooze rules, sums to stop it, today's plan afterwards; wakes the screen and fills it
-- 🔁 **Routines** — at a set time, when you stop an alarm, or with a tap: Do Not Disturb, sound mode, volume, alarm groups, a message, an app. A routine with an end **puts things back**
+- 🔁 **Routines** — at a set time, when you stop an alarm, when you tap an NFC tag, or with a tap: Do Not Disturb, sound mode, volume, alarm groups, a message, an app. A routine with an end **puts things back**, and with ORBTR a step can run on your computer
 - 📝 **Notes** — text and checklists, colours, pins, archive, and reminders linked to a note
 - 🎨 **Three themes** — **Classic** and **Noir**, each light and dark, and **Glass**
 - ♿ **Easy to use for everyone** — readable colours, large touch areas, names for screen readers, text as large as you set it on your phone, and nothing that works only with a swipe
@@ -83,6 +83,7 @@ PLANR is made by **[ExoSynk Labs](https://exosynk.com/exosynk-labs)**, together 
 | **[XPENC](https://github.com/PATILYASHH/XPENC)** | Your money: accounts, budgets, dues | Bills and card dues show up as reminders |
 | **[FITNS](https://github.com/PATILYASHH/FITNS)** | Your fitness: workouts, food, water, steps | Workouts in your day are [planned](docs/exosynk-link.md) |
 | **[CONECTR](https://github.com/PATILYASHH/CONECTR)** | Goes online so that the others don't have to | Backs PLANR up, brings XPENC's dues, and lets the AI app you use suggest reminders and notes |
+| **[ORBTR](https://github.com/PATILYASHH/ORBTR)** | NFC tags, and your phone connected to your computers | A tag tap starts a routine, and a routine can run a step on your computer |
 
 Nothing is shared unless you turn it on, and an AI app's suggestion goes in only when you accept it.
 

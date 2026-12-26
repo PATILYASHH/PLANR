@@ -51,8 +51,8 @@ PLANR has four tabs: **Today**, **Reminders**, **Alarms** (with **Routines**) an
 
 | | |
 |---|---|
-| **Start** | At a set time, when you stop an alarm, or with a tap. |
-| **Steps** | Do Not Disturb, sound mode, media volume, an alarm group, a message, today's plan, an app. |
+| **Start** | At a set time, when you stop an alarm, when you tap an NFC tag in ORBTR, or with a tap. |
+| **Steps** | Do Not Disturb, sound mode, media volume, an alarm group, a message, today's plan, an app, and on your computer through ORBTR: open a link or an app, play or pause, mute, lock, sleep or take a screenshot. |
 | **End** | A routine with an end can put Do Not Disturb, sound, volume and alarm groups back to how they were. |
 | **Ready-made** | A few to add as they are, or to change first. |
 
