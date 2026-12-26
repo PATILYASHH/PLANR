@@ -1,5 +1,6 @@
 package com.exosynk.planr.connect
 
+import android.app.AlarmManager
 import android.app.Application
 import android.content.ContentProvider
 import android.content.pm.PackageInfo
@@ -15,6 +16,7 @@ import com.exosynk.planr.routine.PhoneNow
 import com.exosynk.planr.routine.Routine
 import com.exosynk.planr.routine.RoutineEngine
 import com.exosynk.planr.routine.RoutineEvent
+import com.exosynk.planr.routine.RoutineReceiver
 import com.exosynk.planr.routine.Routines
 import com.exosynk.planr.routine.Trigger
 import com.exosynk.planr.settle
@@ -52,6 +54,7 @@ fun news(places: Map<Pair<String, Int>, Boolean?> = emptyMap(), wifi: Map<String
 
 @RunWith(RobolectricTestRunner::class)
 @Config(application = PlanrApp::class)
+@Suppress("DEPRECATION") // Looking into Android's list of alarms.
 class PlaceNewsTest {
 
     private val app = ApplicationProvider.getApplicationContext<PlanrApp>()
@@ -210,6 +213,38 @@ class PlaceNewsTest {
         FakeConectr.places = news(mapOf("p1" to 150 to false))
         knock(Conectr.PACKAGE)
         until { RoutineEngine.activeIds(app).isEmpty() }
+    }
+
+    private fun nextLook() = shadowOf(app.getSystemService(AlarmManager::class.java)).scheduledAlarms
+        .singleOrNull { shadowOf(it.operation).savedIntent.action == RoutineReceiver.ACTION_LOOK }
+
+    /** ExoMaps was stopped, so nobody tells PLANR anything, and PLANR is closed. */
+    @Test fun aSilentExoMapsEndsItToo() = runBlocking {
+        RoutineEngine.look = PhoneNow::read
+        FakeConectr.installApp(app)
+        hears(news(mapOf("p1" to 150 to false, "p1" to 500 to true)))
+        save(5, home)
+        assertNull("it doesn't run, so nothing has to end", nextLook())
+        hears(news(mapOf("p1" to 150 to true), minutesAgo = 30))
+        RoutineEngine.handleNow(RoutineEvent.Evaluate)
+        assertEquals(setOf(5L), RoutineEngine.activeIds(app))
+        val look = nextLook()!!
+        assertEquals("that never wakes the phone", AlarmManager.RTC, look.type)
+        assertEquals("two hours after ExoMaps looked", 90, Math.round((look.triggerAtMs - System.currentTimeMillis()) / 60_000.0))
+
+        // It is still there, and had nothing new to say.
+        PlaceNews.makeOld(app)
+        FakeConectr.places = news(mapOf("p1" to 150 to true), minutesAgo = 5)
+        app.sendBroadcast(shadowOf(look.operation).savedIntent)
+        until { nextLook().let { it != null && it.triggerAtMs > look.triggerAtMs } }
+        assertEquals(setOf(5L), RoutineEngine.activeIds(app))
+
+        PlaceNews.makeOld(app)
+        FakeConectr.places = news(mapOf("p1" to 150 to true), minutesAgo = 121)
+        app.sendBroadcast(shadowOf(nextLook()!!.operation).savedIntent)
+        until { RoutineEngine.activeIds(app).isEmpty() }
+        app.settle()
+        assertNull(nextLook())
     }
 
     @Test fun nobodyElseCanKnock() = runBlocking {

@@ -54,6 +54,9 @@ object PlaceNews {
         else -> true
     }
 
+    /** Until when PLANR goes by the last word if nothing newer comes. Null when there is none to go by. */
+    fun goodUntil(c: Context): Long? = last(c)?.optJSONObject("news")?.let { it.optLong("at") + GOOD_FOR }?.takeIf { it > System.currentTimeMillis() }
+
     /** Whether CONECTR was asked just now. What it said before that may not be true any more. */
     fun isFresh(c: Context): Boolean = System.currentTimeMillis() - prefs(c).getLong(READ, 0) in 0..ASK_AFTER
 

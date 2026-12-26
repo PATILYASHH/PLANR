@@ -14,6 +14,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.IntentCompat
 import com.exosynk.planr.PlanrApp
 import com.exosynk.planr.alarm.AlarmScheduler
+import com.exosynk.planr.connect.PlaceNews
 import com.exosynk.planr.phone.PairedDevices
 import kotlinx.coroutines.delay
 
@@ -31,6 +32,7 @@ object Waking {
         val on = routines.filter { it.enabled }
         hearDevices(app, on.any { r -> r.parsedTrigger.conditions.any { it is Trigger.Bluetooth } })
         lookAtTheCharger(app, on.any { RoutineLogic.asksForTheCharger(it.parsedTrigger, now, Running(app).waiting(it.id)) })
+        noticeSilence(app, on.any { r -> Running(app).isRunning(r.id) && r.parsedTrigger.conditions.any { it is Trigger.Place || it is Trigger.Wifi } })
     }
 
     private fun hearDevices(app: PlanrApp, wanted: Boolean) {
@@ -41,12 +43,29 @@ object Waking {
 
     private fun lookAtTheCharger(app: PlanrApp, wanted: Boolean) {
         val alarms = app.getSystemService(AlarmManager::class.java) ?: return
-        val look = PendingIntent.getBroadcast(app, 0, Intent(app, RoutineReceiver::class.java).setAction(RoutineReceiver.ACTION_LOOK), PendingIntent.FLAG_IMMUTABLE)
+        val look = look(app, CHARGER)
         if (!wanted) return alarms.cancel(look)
         val at = SystemClock.elapsedRealtime() + LOOK_EVERY
         if (AlarmScheduler.canScheduleExact(app)) alarms.setExact(AlarmManager.ELAPSED_REALTIME, at, look) else alarms.set(AlarmManager.ELAPSED_REALTIME, at, look)
         hearTheCharger(app)
     }
+
+    /**
+     * CONECTR wakes PLANR when you arrive or leave. If ExoMaps is stopped nobody does, and a routine that
+     * runs at a place must not run on for ever. So PLANR looks once more when the last word is too old.
+     */
+    private fun noticeSilence(app: PlanrApp, wanted: Boolean) {
+        val alarms = app.getSystemService(AlarmManager::class.java) ?: return
+        val look = look(app, SILENCE)
+        val at = PlaceNews.goodUntil(app)
+        if (wanted && at != null) alarms.set(AlarmManager.RTC, at + 1_000, look) else alarms.cancel(look)
+    }
+
+    private fun look(app: PlanrApp, why: Int) =
+        PendingIntent.getBroadcast(app, why, Intent(app, RoutineReceiver::class.java).setAction(RoutineReceiver.ACTION_LOOK), PendingIntent.FLAG_IMMUTABLE)
+
+    private const val CHARGER = 0
+    private const val SILENCE = 1
 
     /** While PLANR is there anyway, it hears of the charger at once. */
     private fun hearTheCharger(app: PlanrApp) {
