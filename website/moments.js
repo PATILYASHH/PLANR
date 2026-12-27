@@ -1,4 +1,4 @@
-// "A day with PLANR": six things to try, and the clock and sky that follow the reader through them.
+// "A day with PLANR": seven things to try, and the clock and sky that follow the reader through them.
 // What the parts say and how they behave is taken from the app's own screens.
 
 import { planBox } from './demo.js'
@@ -168,6 +168,60 @@ function shop(root) {
   draw()
 }
 
+// ── 18:15, a routine that notices ───────────────────────────────────────
+
+function drive(root) {
+  // What the routine notices is what the visitor switches here.
+  const world = [
+    { icon: 'car', name: 'Car Audio', yes: 'Connected', no: 'Not connected', is: false },
+    { icon: 'charging', name: 'Charger', yes: 'Plugged in', no: 'Not plugged in', is: false },
+  ]
+  let all = false
+  let runs = false
+  let tried = false
+  // Android leaves this switch to the person, so the routine can only ask: `asks` is what for.
+  const wifi = { on: true, byRoutine: false, asks: null }
+
+  function notice() {
+    const now = all ? world.every((w) => w.is) : world.some((w) => w.is)
+    if (now !== runs) {
+      runs = now
+      tried = true
+      wifi.asks = now ? (wifi.on ? 'off' : null) : wifi.byRoutine ? 'on' : null
+      say(`In the car ${now ? 'is running: sound on.' : 'has ended: the sound is silent again.'}${wifi.asks ? ` Wi-Fi waits for one tap from you.` : ''}`)
+    }
+    draw()
+  }
+  function tapWifi() {
+    wifi.on = wifi.asks === 'on'
+    wifi.byRoutine = !wifi.on
+    wifi.asks = null
+    draw()
+    say(`Wi-Fi is ${wifi.on ? 'on' : 'off'}`)
+  }
+  const what = (name, tile, pic, detail, side) => h('div', { class: 'row' }, h('span', { class: 'tile ' + tile }, icon(pic)), h('span', { class: 'body' }, h('span', { class: 'name' }, name), h('span', { class: 'detail' }, detail)), side)
+  const joined = (text, is) => h('button', { type: 'button', 'aria-pressed': String(all === is), 'data-key': 'joined-' + is, onclick: () => { all = is; notice() } }, text)
+
+  function draw() {
+    redraw(root,
+      h('div', { class: 'quick' }, world.map((w, n) => h('button', {
+        class: 'quick-tile' + (w.is ? ' on' : ''), type: 'button', role: 'switch', 'aria-checked': String(w.is), 'data-key': 'world-' + n, onclick: () => { w.is = !w.is; notice() },
+      }, icon(w.icon), h('span', {}, h('b', {}, w.name), ' ', h('small', {}, w.is ? w.yes : w.no))))),
+      h('div', { class: 'card routine' },
+        h('div', { class: 'routine-top' }, h('span', { class: 'tile blue' }, icon('car')), h('div', {}, h('b', {}, 'In the car'),
+          h('div', { class: 'detail' }, all ? 'Car Audio is connected and the charger is plugged in' : 'Car Audio connects, or you plug in the charger'),
+          h('div', { class: 'detail' + (runs ? ' runs' : '') }, runs ? `Running since ${clock(18.25)}` : 'Not running'))),
+        h('div', { class: 'joined', role: 'group', 'aria-label': 'How the two work together' }, joined('Any of these', false), joined('All of these', true))),
+      h('div', { class: 'card rows' },
+        what('Sound', 'green', 'volume', 'By itself', h('b', {}, runs ? 'On' : 'Silent')),
+        what('Wi-Fi', 'purple', 'wifi', 'One tap from you', wifi.asks
+          ? button('tonal', `Tap to turn ${wifi.asks}`, tapWifi, { 'data-key': 'wifi', 'aria-label': `Tap to turn ${wifi.asks} Wi-Fi` })
+          : h('b', {}, wifi.on ? 'On' : 'Off'))),
+      done(runs ? 'When it ends, both go back.' : !tried ? 'Connect the car, or plug the charger in.' : wifi.asks ? 'One tap more, and all is as before.' : 'Everything is as it was before.'))
+  }
+  draw()
+}
+
 // ── 20:00, suggestions ──────────────────────────────────────────────────
 
 function ideas(root) {
@@ -285,6 +339,6 @@ function followDay() {
 }
 
 export function startDay() {
-  for (const [id, make] of Object.entries({ wake, call, share, shop, ideas, night })) make(by('try-' + id))
+  for (const [id, make] of Object.entries({ wake, call, share, shop, drive, ideas, night })) make(by('try-' + id))
   followDay()
 }

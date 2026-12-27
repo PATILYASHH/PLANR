@@ -84,6 +84,9 @@
   <symbol id="i-next" viewBox="0 0 24 24"><path d="M9.29 6.71a.996.996 0 0 0 0 1.41L13.17 12l-3.88 3.88a.996.996 0 1 0 1.41 1.41l4.59-4.59a.996.996 0 0 0 0-1.41L10.7 6.7c-.38-.38-1.02-.38-1.41.01z"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.71 6.71a.996.996 0 0 0-1.41 0L8.71 11.3a.996.996 0 0 0 0 1.41l4.59 4.59a.996.996 0 1 0 1.41-1.41L10.83 12l3.88-3.88c.39-.39.38-1.03 0-1.41z"/></symbol>
   <symbol id="i-device" viewBox="0 0 24 24"><path d="M17 1.01 7 1c-1.1 0-2 .9-2 2v18c0 1.1.9 2 2 2h10c1.1 0 2-.9 2-2V3c0-1.1-.9-1.99-2-1.99zM17 19H7V5h10v14z"/></symbol>
+  <symbol id="i-car" viewBox="0 0 24 24"><path d="M18.92 6.01C18.72 5.42 18.16 5 17.5 5h-11c-.66 0-1.21.42-1.42 1.01l-1.97 5.67c-.07.21-.11.43-.11.66v7.16c0 .83.67 1.5 1.5 1.5S6 20.33 6 19.5V19h12v.5c0 .82.67 1.5 1.5 1.5.82 0 1.5-.67 1.5-1.5v-7.16c0-.22-.04-.45-.11-.66l-1.97-5.67zM6.5 16c-.83 0-1.5-.67-1.5-1.5S5.67 13 6.5 13s1.5.67 1.5 1.5S7.33 16 6.5 16zm11 0c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5zM5 11l1.27-3.82c.14-.4.52-.68.95-.68h9.56c.43 0 .81.28.95.68L19 11H5z"/></symbol>
+  <symbol id="i-charging" viewBox="0 0 24 24"><path d="M15.67 4H14V3c0-.55-.45-1-1-1h-2c-.55 0-1 .45-1 1v1H8.33C7.6 4 7 4.6 7 5.33v15.33C7 21.4 7.6 22 8.34 22h7.32c.74 0 1.34-.6 1.34-1.33V5.33C17 4.6 16.4 4 15.67 4zm-1.06 9.24-2.67 5c-.24.45-.94.28-.94-.24v-3.5H9.83a.5.5 0 0 1-.44-.74l2.67-5c.24-.45.94-.28.94.24v3.5h1.17c.37 0 .62.4.44.74z"/></symbol>
+  <symbol id="i-wifi" viewBox="0 0 24 24"><path d="M2.06 10.06c.51.51 1.32.56 1.87.1 4.67-3.84 11.45-3.84 16.13-.01.56.46 1.38.42 1.89-.09.59-.59.55-1.57-.1-2.1-5.71-4.67-13.97-4.67-19.69 0-.65.52-.7 1.5-.1 2.1zm7.76 7.76 1.47 1.47c.39.39 1.02.39 1.41 0l1.47-1.47c.47-.47.37-1.28-.23-1.59a4.28 4.28 0 0 0-3.91 0c-.57.31-.68 1.12-.21 1.59zm-3.73-3.73c.49.49 1.26.54 1.83.13a7.064 7.064 0 0 1 8.16 0c.57.4 1.34.36 1.83-.13l.01-.01c.6-.6.56-1.62-.13-2.11-3.44-2.49-8.13-2.49-11.58 0-.69.5-.73 1.51-.12 2.12z"/></symbol>
 </svg>
 
 <header class="top" id="top">
@@ -153,7 +156,7 @@
     <div class="wrap">
       <div class="head">
         <h2 id="day-title">A day with PLANR</h2>
-        <p>Six moments, each with something to try.</p>
+        <p>Seven moments, each with something to try.</p>
       </div>
 
       <div class="day-grid">
@@ -168,6 +171,7 @@
             <a href="#call"><time datetime="09:00">09:00</time>Call Maa</a>
             <a href="#share"><time datetime="13:00">13:00</time>A message from Asha</a>
             <a href="#shop"><time datetime="17:30">17:30</time>Shopping</a>
+            <a href="#drive"><time datetime="18:15">18:15</time>In the car</a>
             <a href="#ideas"><time datetime="20:00">20:00</time>Two suggestions</a>
             <a href="#night"><time datetime="23:00">23:00</time>Bedtime</a>
             <span class="agenda-now" id="agenda-now" aria-hidden="true"></span>
@@ -215,12 +219,22 @@
             <div class="try" id="try-shop"></div>
           </article>
 
+          <article class="moment" id="drive" data-time="18.25">
+            <div class="moment-words">
+              <time class="moment-time" datetime="18:15">18:15</time>
+              <h3>A routine that notices</h3>
+              <p>It can start when your car connects, when you plug the charger in, when you tap an NFC tag, or at a set time. Or only when several of them are true.</p>
+              <p class="quiet">Android keeps a few switches away from apps, such as Wi‑Fi. PLANR then asks you for one tap, and tells you so before you save.</p>
+            </div>
+            <div class="try" id="try-drive"></div>
+          </article>
+
           <article class="moment" id="ideas" data-time="20">
             <div class="moment-words">
               <time class="moment-time" datetime="20:00">20:00</time>
               <h3>AI suggests, you decide</h3>
-              <p>If you like, the AI app you already use can read your plans and suggest reminders and notes. Nothing is added until you accept it.</p>
-              <p class="quiet">This goes through CONECTR, a separate app by ExoSynk Labs, and is off until you turn it on.</p>
+              <p>If you like, the AI app you already use can read your plans and suggest reminders and notes. You choose what it can see, and nothing is added until you accept it.</p>
+              <p class="quiet">This goes through CONECTR, a separate app by ExoSynk Labs, and is off until you turn it on. What you trust it with, you can let in without being asked.</p>
             </div>
             <div class="try" id="try-ideas"></div>
           </article>
@@ -229,7 +243,7 @@
             <div class="moment-words">
               <time class="moment-time" datetime="23:00">23:00</time>
               <h3>One routine for going to bed</h3>
-              <p>A routine changes several things at once: at a set time, when you stop an alarm, or with a tap. When it ends, it can put them back.</p>
+              <p>At eleven it turns Do Not Disturb on and the volume down, all by itself. At seven, both go back to how they were.</p>
               <p class="quiet">Set the volume, then skip through the night.</p>
             </div>
             <div class="try" id="try-night"></div>
@@ -295,6 +309,8 @@
     <div class="wrap more-grid">
       <h2 id="more-title">Also in PLANR</h2>
       <dl>
+        <div><dt>More for routines to do</dt><dd>Bluetooth, brightness, auto-rotate, an alarm group, a message or an app. They can join a Wi‑Fi network and connect your speaker.</dd></div>
+        <div><dt>Your computer, too</dt><dd>Through ORBTR, our app for NFC tags, a routine can open a link, pause the music or lock the screen on your computer.</dd></div>
         <div><dt>Skip next</dt><dd>Leaves out tomorrow’s alarm and keeps the rest of the week.</dd></div>
         <div><dt>Alarm groups</dt><dd>One switch for all your workday alarms.</dd></div>
         <div><dt>Your phone’s calendar</dt><dd>Events from Google, Samsung and others stand in the same day, if you want them there. PLANR only reads them.</dd></div>
@@ -322,6 +338,8 @@
             <div><dt>Contacts, if you allow it</dt><dd>To put a Call button on “call Maa”.</dd></div>
             <div><dt>Calendar, if you turn it on</dt><dd>To show your events in the day. It only reads them.</dd></div>
             <div><dt>Do Not Disturb, for routines</dt><dd>To switch it on and off again.</dd></div>
+            <div><dt>Nearby devices, for routines</dt><dd>To see when your car or speaker connects, and to connect it.</dd></div>
+            <div><dt>System settings, for routines</dt><dd>To change the brightness and auto-rotate.</dd></div>
           </dl>
         </div>
         <div>
@@ -375,6 +393,8 @@
         <details><summary>Is PLANR really free?</summary><p>Yes. It’s open source under the Apache 2.0 licence, with no ads, no subscription and no paid version. If it helps you, you can <a href="https://github.com/sponsors/PATILYASHH">sponsor the project</a>.</p></details>
         <details><summary>What happened to Shields, Focus and Off-Grid?</summary><p>They left with version 0.9, together with screen time, streaks, Wind Down and Eye Care. PLANR now does one thing: it plans your day. Updating deletes their history from your phone. Your alarms, reminders, notes and routines stay.</p></details>
         <details><summary>Will alarms ring on every phone?</summary><p>PLANR rings on time, over the lock screen and after a restart. Some makers close background apps to save battery, though. Settings, then Notifications, tells you what your phone still needs and rings a test alarm.</p></details>
+        <details><summary>Why does a routine ask me to tap for Wi‑Fi?</summary><p>Since Android 10, no normal app may switch Wi‑Fi, and since Android 13 none may switch Bluetooth. A notification brings you to Android’s own switch with one tap. Do Not Disturb, sound, volume, brightness and connecting your speaker need no tap.</p></details>
+        <details><summary>Can a routine start when I get home?</summary><p>Soon. PLANR is ready for it, and still won’t know where you are: ExoMaps, a maps app by ExoSynk Labs, will notice the place and pass on only its name. ExoMaps isn’t published yet.</p></details>
         <details><summary>Does Hinglish work without the internet?</summary><p>Yes. The rules that read what you type are part of the app. The box at the top of this page follows the same ones, so what you see there is what the app does.</p></details>
         <details><summary>Can I use PLANR on two phones?</summary><p>Yes. Point auto-backup at a folder that a sync app keeps up to date on both phones. When the other phone has newer data, PLANR asks whether to use it.</p></details>
         <details><summary>Can I switch to Google Play later?</summary><p>Yes, once it’s there. Each source signs the app differently, so Android won’t update across them. Save a backup file in Settings, under Backup and sync, uninstall PLANR, install it from Google Play, then restore the file.</p></details>
@@ -393,6 +413,7 @@
         <dl class="family">
           <div><dt><a href="https://github.com/PATILYASHH/XPENC">XPENC</a></dt><dd>Money. Its bills and card dues can show up in your day.</dd></div>
           <div><dt><a href="https://github.com/PATILYASHH/FITNS">FITNS</a></dt><dd>Fitness, on your phone.</dd></div>
+          <div><dt><a href="https://github.com/PATILYASHH/ORBTR">ORBTR</a></dt><dd>NFC tags and your computers. A tag can start a routine.</dd></div>
           <div><dt><a href="https://exosynk.com/exosynk-labs">CONECTR</a></dt><dd>Connects them, and your AI app if you want it to.</dd></div>
         </dl>
       </div>

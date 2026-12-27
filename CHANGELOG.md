@@ -2,9 +2,16 @@
 
 All notable changes to PLANR. Full notes for each release are in [release-notes/](release-notes/) and on the [Releases](https://github.com/PATILYASHH/PLANR/releases) page.
 
-## Unreleased
+## 0.10.0 (2026-12-27)
+- **Routines that notice more.** A routine starts from one or more conditions, joined by *All of these* or *Any of these*: a time and days, an alarm you stop, a Bluetooth device, the charger, an NFC tag, or its own button. It runs as long as they are true, says so on its card, can be stopped, and then puts back everything it changed.
+- **New steps:** turn Wi-Fi or Bluetooth on or off, join a Wi-Fi network, connect a Bluetooth speaker, headphones or car, set the brightness, turn auto-rotate on or off. PLANR says beforehand what happens by itself and what takes one tap from you: Android 10 and newer keep the Wi-Fi switch away from apps, Android 13 and newer the Bluetooth switch too.
 - **Routines can start from an NFC tag.** In [ORBTR](https://github.com/PATILYASHH/ORBTR) (ExoSynk's NFC app, was NFCC), switch on *Tell PLANR* for a tag, then add the condition *You tap an NFC tag*. A tap counts only if ORBTR itself saw it just now.
-- **Steps on your computer.** A new step, *On your computer*, has ORBTR open a link or an app, play or pause, skip a track, mute, lock, sleep or take a screenshot on the computer paired with your phone. PLANR still has no internet permission: ORBTR does the talking.
+- **Steps on your computer.** *On your computer* has ORBTR open a link or an app, play or pause, skip a track, mute, lock, sleep or take a screenshot on the computer paired with your phone. PLANR still has no internet permission: ORBTR does the talking.
+- **Six ready-made routines** to start from, such as *In the car* and *Bedtime*. What only you know, like which car, you choose before saving.
+- **Places and Wi-Fi networks** can be conditions too. ExoMaps notices them and CONECTR tells PLANR, so PLANR itself needs no location permission. They start working with the next version of CONECTR and once ExoMaps is published; *Set up places* shows what is still missing.
+- **AI apps have a page of their own** (Settings → Connected apps → Share with AI through CONECTR). You choose what they can see, and which changes may happen without asking you. Deleting always asks. PLANR now takes suggestions for everything it does, with alarms, routines, lists and the look. CONECTR passes those on from its next version; until then it is reminders and notes, as before.
+- **New permissions, asked for only when a routine needs them:** Nearby devices (to see and connect your Bluetooth devices) and Modify system settings (brightness, auto-rotate). Still no internet and no location.
+- **Backups:** PLANR 0.9 can't read a backup whose routines use something new. Update every phone that shares a sync folder.
 
 ## 0.9.0 (2026-12-26)
 - **PLANR now does one thing: it plans your day.** Habit is gone: app limits and pauses, Focus, Off-Grid, screen time, streaks, Wind Down and Eye Care. **The update deletes its history from your phone.** Alarms, reminders, notes and routines stay.

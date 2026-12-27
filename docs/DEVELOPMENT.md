@@ -62,7 +62,7 @@ node --test website-tests/*.test.mjs
 - `parser.js` reads what a visitor types as the app does: it is `smart/` in JavaScript.
   `app/src/test/resources/typed-plans.tsv` lists typed plans and what comes of them, and both sides
   are tested against it. When you change how PLANR reads plans, add a line there and change both.
-- `demo.js` is the small PLANR beside the title, `moments.js` the six moments of the day, and
+- `demo.js` is the small PLANR beside the title, `moments.js` the seven moments of the day, and
   `main.js` the themes, the text size and the box to type in.
 - `screens/` holds the app's own screens, drawn with `PLANR_SHOTS` as above. Draw them again when
   the look of a tab changes.
@@ -76,11 +76,21 @@ node --test website-tests/*.test.mjs
 - **Alarms and reminders.** `AlarmScheduler` and `ReminderScheduler` set the next exact alarm for
   each. `AlarmReceiver` starts `AlarmService`, which rings, and `AlarmRingActivity` fills the
   screen. Everything is set again when the phone starts, the clock or time zone changes, or PLANR is updated.
-- **Routines.** `RoutineEngine` runs the steps, remembers how things were, and puts them back when
-  the routine ends.
+- **Routines.** A `Trigger` is one condition or `Several`, joined by all or any. `RoutineLogic` decides
+  from them and from `PhoneNow` (what the phone is connected to, the charger, the place) whether a routine
+  should run. `RoutineEngine` runs the steps, remembers how things were in `Running`, and puts them back at the
+  end. What Android lets no app do by itself goes out as a notification with one tap (`OneTapActivity`).
+- **What wakes a routine** is in `Waking`: exact alarms for times, Bluetooth and charger broadcasts, and a knock
+  from CONECTR for places and Wi-Fi networks. Android tells a closed app nothing about the charger, so PLANR
+  looks every 7 minutes while a routine asks for it, without waking the phone.
+- **What a routine switches on the phone** is in `Steps`, with the parts that Android makes hard in `phone/`.
+- **AI apps.** `AiSnapshot` is what they see, `AiChange` what they may suggest, and `AiApply` checks it and does
+  it, once it is accepted or when the person allows that kind without asking. `AiWorld` has everything an app
+  can name. Hidden names go out as signs (`#1a2b3c4d`), different on every phone.
 - **About once an hour** `HourlyJob` saves the day's backup, brings in XPENC's dues, writes the
   widgets again and looks whether a routine should have started or ended.
-- **Backups.** `data/Backup.kt` writes format version 3. Versions 1 and 2 can still be restored;
+- **Backups.** `data/Backup.kt` writes format version 3, or 4 as soon as a routine uses something that 0.9
+  doesn't know, so that an older PLANR refuses it and loses nothing. Versions 1 and 2 can still be restored;
   what they hold about Habit is left out. PLANR 0.8 and older refuse a version 3 backup.
 - **Database.** Room, version 7. Every change needs a `Migration` and the exported schema in
   `app/schemas/`. `MigrationTest` runs the update on a database from an older version.
@@ -96,12 +106,13 @@ app/src/main/java/com/exosynk/planr/
 ├── today/                       Today: the order of a day, day picker, the phone's calendar
 ├── reminder/                    reminders & lists: scheduler, receiver, screens
 ├── alarm/                       alarms & groups: scheduler, ringing service, ringing screen, screens
-├── routine/                     routines: model/codec, engine (start, steps, put back), screens
+├── routine/                     routines: conditions and steps, engine (start, steps, put back), screens
+├── phone/                       Wi-Fi, Bluetooth, sound and screen: what routines switch
 ├── notes/                       notes & checklists
 ├── smart/                       smart input, contact lookup, Add sheet, share target
-├── connect/                     CONECTR: XPENC dues, AI suggestions, pulled backups
+├── connect/                     CONECTR: XPENC dues, AI apps, news about places, pulled backups
 ├── data/                        Room database, settings, backup, auto-backup, crash log
-├── engine/                      notifications, hourly job, start after a restart, Quick add tile
+├── engine/                      notifications, hourly job, start after a restart, CONECTR's knock, Quick add tile
 ├── time/                        times and dates in words, time windows
 └── ui/                          Compose: tabs and pages, theme, components, settings, search, first run, widgets
 ```

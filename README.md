@@ -34,13 +34,14 @@ Free, open source, and without the internet permission.
 > the contact. No `INTERNET` permission — enforced in the manifest, so PLANR
 > can't go online by itself.
 
-## New in 0.9
+## New in 0.10
 
-- **PLANR does one thing now: it plans your day.** Habit (app limits, Focus, Off-Grid, screen time, streaks) is gone, and so are the Accessibility, usage-access and device-admin permissions.
-- **A new design** in three themes, made to be easy to read, to tap and to hear.
-- **Coming from 0.8 or older?** Your alarms, reminders, notes and routines stay. Updating deletes Habit's history.
+- **Routines that notice more.** They start from a time, an alarm you stop, a Bluetooth device, the charger or an NFC tag, alone or several together, and put everything back when they end.
+- **New steps:** Wi-Fi, Bluetooth, joining a network, connecting a speaker or your car, brightness, auto-rotate, and steps on your computer.
+- **A page for AI apps:** you choose what they can see, and what may happen without asking you.
+- **Coming from 0.8 or older?** Your alarms, reminders, notes and routines stay. Habit (app limits, Focus, screen time, streaks) is gone since 0.9, and updating deletes its history.
 
-[Release notes](release-notes/v0.9.0.md) · [Changelog](CHANGELOG.md)
+[Release notes](release-notes/v0.10.0.md) · [Changelog](CHANGELOG.md)
 
 ## Highlights
 
@@ -49,11 +50,11 @@ Free, open source, and without the internet permission.
 - 📲 **Share into PLANR** — share or select text in any app ("*Dentist Tue 4pm*") and it becomes a reminder; a **Quick Settings tile** and three **widgets** for one-tap adding
 - ✅ **Reminders** — lists, repeats, early and alarm-style alerts, pins, and Undo
 - ⏰ **Alarms** — groups with one switch, skip next, a quiet start, vibration patterns, snooze rules, sums to stop it, today's plan afterwards; wakes the screen and fills it
-- 🔁 **Routines** — at a set time, when you stop an alarm, or with a tap: Do Not Disturb, sound mode, volume, alarm groups, a message, an app. A routine with an end **puts things back**
+- 🔁 **Routines** — *when* something is true (a time, an alarm you stop, your car's Bluetooth, the charger, an NFC tag, or several of them), *then* do several things: Do Not Disturb, volume, brightness, Wi-Fi, Bluetooth, connect a speaker, open an app and more. When it ends, it **puts everything back**. PLANR tells you what happens by itself and what takes one tap from you
 - 📝 **Notes** — text and checklists, colours, pins, archive, and reminders linked to a note
 - 🎨 **Three themes** — **Classic** and **Noir**, each light and dark, and **Glass**
 - ♿ **Easy to use for everyone** — readable colours, large touch areas, names for screen readers, text as large as you set it on your phone, and nothing that works only with a swipe
-- 🔗 **Connected apps** — XPENC's bills and dues as reminders, and suggestions from the AI app you use, through CONECTR. A suggestion goes in only when you accept it
+- 🔗 **Connected apps** — XPENC's bills and dues as reminders, and suggestions from the AI app you use, through CONECTR. You choose what it can see; a suggestion goes in when you accept it, unless you allow that kind without asking
 - 💾 **Backup** — one file, or a folder that PLANR saves to after every change
 
 Full feature list: [docs/FEATURES.md](docs/FEATURES.md) · [CHANGELOG.md](CHANGELOG.md) · [ROADMAP.md](ROADMAP.md)
@@ -72,7 +73,7 @@ Full feature list: [docs/FEATURES.md](docs/FEATURES.md) · [CHANGELOG.md](CHANGE
 
 ## Privacy
 
-Everything lives in the app's private on-device database. No `INTERNET` permission, no accounts, no analytics, and no Accessibility service or usage access: PLANR doesn't see what else you do on your phone. [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md)
+Everything lives in the app's private on-device database. No `INTERNET` permission, no location permission, no accounts, no analytics, and no Accessibility service or usage access: PLANR doesn't see where you are or what else you do on your phone. [PRIVACY.md](PRIVACY.md) · [SECURITY.md](SECURITY.md)
 
 ## Part of the ExoSynk family
 
@@ -85,7 +86,7 @@ PLANR is made by **[ExoSynk Labs](https://exosynk.com/exosynk-labs)**, together 
 | **[CONECTR](https://github.com/PATILYASHH/CONECTR)** | Goes online so that the others don't have to | Backs PLANR up, brings XPENC's dues, and lets the AI app you use suggest reminders and notes |
 | **[ORBTR](https://github.com/PATILYASHH/ORBTR)** | NFC tags, and your phone connected to your computers | A tag tap starts a routine, and a routine can run a step on your computer |
 
-Nothing is shared unless you turn it on, and an AI app's suggestion goes in only when you accept it.
+Nothing is shared unless you turn it on, and an AI app only suggests: you decide per kind whether PLANR asks you first. Deleting always asks.
 
 **[🌐 exosynk.com](https://exosynk.com)** · **[More from ExoSynk Labs](https://exosynk.com/exosynk-labs)**
 

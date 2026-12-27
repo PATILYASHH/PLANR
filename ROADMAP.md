@@ -9,7 +9,7 @@ what to remember, on one calm screen that everyone can use. What it does today i
 ## What stays
 
 - **Offline.** No `INTERNET` permission, no account, no analytics.
-- **Only what a planner needs.** No Accessibility service, no usage access, no watching other apps.
+- **Only what a planner needs.** No location permission, no Accessibility service, no usage access, no watching other apps.
 - **For everyone.** Every screen works with a screen reader, with large text and in every theme.
 - **Free.** Apache 2.0, no ads, no paid tier.
 
@@ -18,12 +18,15 @@ what to remember, on one calm screen that everyone can use. What it does today i
 Status: 🔜 next · 💡 idea
 
 ### Planning
-- 🔜 Location-based reminders and routines (needs location permission; deliberately left out for now)
+- 🔜 Reminders at a place, as routines have them: through ExoMaps, without a location permission in PLANR
 - 🔜 Images and attachments in notes
 
 ### Alarms
 - 🔜 Stopwatch, timer and world clock
 - 🔜 Bedtime alarm with sleep sounds and a wake-up check
+
+### Routines
+- 🔜 **PLANR Switches**, a small extra app for those who want it: Wi-Fi and Bluetooth on or off without a tap
 
 ### Connected apps
 - 🔜 FITNS workouts in PLANR's calendar and alarms ([plan](docs/exosynk-link.md))
