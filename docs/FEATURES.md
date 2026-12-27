@@ -51,10 +51,15 @@ PLANR has four tabs: **Today**, **Reminders**, **Alarms** (with **Routines**) an
 
 | | |
 |---|---|
-| **Start** | At a set time, when you stop an alarm, when you tap an NFC tag in ORBTR, or with a tap. |
-| **Steps** | Do Not Disturb, sound mode, media volume, an alarm group, a message, today's plan, an app, and on your computer through ORBTR: open a link or an app, play or pause, skip a track, mute, lock, sleep or take a screenshot. |
-| **End** | A routine with an end can put Do Not Disturb, sound, volume and alarm groups back to how they were. |
-| **Ready-made** | A few to add as they are, or to change first. |
+| **When** | A time and days, an alarm you stop, a Bluetooth device that connects or goes, the charger, an NFC tag you tap in ORBTR, or the routine's own button. |
+| **Several conditions** | *All of these* or *Any of these*. PLANR says in words what they mean together. |
+| **Places and Wi-Fi networks** | Conditions as well, once ExoMaps and CONECTR are set up: ExoMaps notices, CONECTR tells PLANR, on your phone. PLANR has no location permission. Needs CONECTR's next version, and ExoMaps, which isn't published yet. |
+| **Then** | Wi-Fi or Bluetooth on or off, join a Wi-Fi network, connect a speaker, headphones or your car, Do Not Disturb, sound mode, media volume, brightness, auto-rotate, an alarm group, a message, today's plan, an app. On your computer through ORBTR: open a link or an app, play or pause, skip a track, mute, lock, sleep or take a screenshot. |
+| **By itself, or one tap** | Each step says which. Android 10 and newer let no normal app switch Wi-Fi, and Android 13 and newer no app switch Bluetooth, so a notification asks for one tap. |
+| **While it runs** | The card says since when, and **Stop** ends it. If two routines change the same thing, the one that started later keeps it. |
+| **When it ends** | Everything it changed goes back to how it was, unless you turn that off. |
+| **What is missing** | The card says it, as in "Not allowed yet: Nearby devices", with a button that fixes it. |
+| **Ready-made** | Evening at home, Leaving home, In the car, Bedtime, Good morning, Pack for tomorrow. Each opens filled in, for you to change. |
 
 ## Notes
 
@@ -83,7 +88,8 @@ PLANR has four tabs: **Today**, **Reminders**, **Alarms** (with **Routines**) an
 | **Backup by hand** | One JSON file that you save where you like, and restore. |
 | **Auto-backup & sync folder** | Saves to a folder you pick after every change and keeps the last 7 days. With the same folder on a second phone, PLANR offers you the newer data and never replaces anything without asking. |
 | **Search** | Through reminders, notes, alarms and routines. |
-| **Connected apps** | Through CONECTR: XPENC's dues as reminders, and sharing with an AI app that can suggest reminders and notes. Each has its own switch. |
-| **Privacy** | No internet permission, no account, no analytics. See [PRIVACY.md](../PRIVACY.md). |
+| **Connected apps** | Through CONECTR: XPENC's dues as reminders, and sharing with the AI app you use. Each has its own switch. |
+| **AI apps** | You choose what they can see: reminders and notes, alarms and routines, and names of places, networks and devices. And what may happen without asking you: reminders, alarms, routines, notes. Everything asks until you change that, and deleting always asks. Suggestions for alarms and routines need CONECTR's next version. |
+| **Privacy** | No internet permission, no location permission, no account, no analytics. See [PRIVACY.md](../PRIVACY.md). |
 
 See [ROADMAP.md](../ROADMAP.md) for what may come next.

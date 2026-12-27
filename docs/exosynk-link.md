@@ -5,6 +5,17 @@
 > → CONECTR → `PlanrProvider.call("dues")` → PLANR reminders keyed `xpenc:<kind>:<id>`.
 > See `app/src/main/java/com/exosynk/planr/connect/` and CONECTR's
 > docs/ARCHITECTURE.md. Step 0 (signing) still blocks release builds.
+>
+> **Update 2026-12-27:** signing is solved (see [SIGNING.md](SIGNING.md)). Two more things go through
+> CONECTR:
+> - **Places and Wi-Fi networks for routines**, on the phone only: ExoMaps → CONECTR → PLANR. PLANR asks CONECTR's provider
+>   `com.yash.xpenc.conectr.planr` with `call("places")` and says with `call("watch", json)` which places and
+>   networks its routines ask for. When there is news, CONECTR knocks at PLANR with
+>   `content://com.exosynk.planr.wake`, `call("wake", "places")`. The knock carries nothing: PLANR then asks.
+> - **AI apps:** `call("wake", "ai")` tells PLANR that a suggestion is there. What AI apps may see and do is in
+>   `connect/AiSnapshot.kt` and `connect/AiChange.kt`.
+>
+> What a routine does on a computer goes to ORBTR instead: `routine/Orbtr.kt`.
 
 Status: **plan**, nothing built yet. Written 2026-11-11 from the code of
 PLANR 0.5.1, XPENC (`com.yash.xpenc`), FITNS (`com.trakvrs.fitns`) and

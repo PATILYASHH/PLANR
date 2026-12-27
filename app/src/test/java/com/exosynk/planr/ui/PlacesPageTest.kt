@@ -96,7 +96,9 @@ class PlacesPageTest {
         phone.leaveAndReturn()
         phone.waitTill { steps() == listOf("$conectr, Installed", "$exoMaps, Installed", "3, $yes", "Open ExoMaps") }
         phone.press("Open ExoMaps")
-        assertEquals(PlaceNews.EXOMAPS, shadowOf(app).nextStartedActivity.component?.packageName)
+        val opened = shadowOf(app).nextStartedActivity
+        assertEquals(PlaceNews.EXOMAPS, opened.component?.packageName)
+        assertTrue("so that ExoMaps asks its question", opened.getBooleanExtra("com.exosynk.exomaps.extra.TELL_PLANR", false))
 
         FakeConectr.places = news()
         phone.leaveAndReturn()

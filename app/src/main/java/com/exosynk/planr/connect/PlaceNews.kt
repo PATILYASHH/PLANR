@@ -18,6 +18,9 @@ object PlaceNews {
 
     const val EXOMAPS = "com.exosynk.exomaps"
 
+    /** Keep in step with MainActivity in ExoMaps. */
+    private const val TELL_PLANR = "com.exosynk.exomaps.extra.TELL_PLANR"
+
     data class Place(val id: String, val name: String)
 
     /** The next thing to set up before PLANR hears anything. */
@@ -54,6 +57,9 @@ object PlaceNews {
         else -> true
     }
 
+    /** Until when PLANR goes by the last word if nothing newer comes. Null when there is none to go by. */
+    fun goodUntil(c: Context): Long? = last(c)?.optJSONObject("news")?.let { it.optLong("at") + GOOD_FOR }?.takeIf { it > System.currentTimeMillis() }
+
     /** Whether CONECTR was asked just now. What it said before that may not be true any more. */
     fun isFresh(c: Context): Boolean = System.currentTimeMillis() - prefs(c).getLong(READ, 0) in 0..ASK_AFTER
 
@@ -83,7 +89,8 @@ object PlaceNews {
         if (list != told && Conectr.watch(c, list)) prefs(c).edit { putString(TOLD, list) }
     }
 
-    fun openExoMaps(c: Context): Intent? = c.packageManager.getLaunchIntentForPackage(EXOMAPS)
+    /** ExoMaps, which then asks whether PLANR may hear when you arrive or leave, or says that it does. */
+    fun openExoMaps(c: Context): Intent? = c.packageManager.getLaunchIntentForPackage(EXOMAPS)?.putExtra(TELL_PLANR, true)
 
     fun hasExoMaps(c: Context): Boolean = try {
         c.packageManager.getPackageInfo(EXOMAPS, 0)
